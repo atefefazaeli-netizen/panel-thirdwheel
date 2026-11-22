@@ -280,6 +280,16 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
     <span className="flex flex-col gap-0.5">
       <span className={result.status === 'updated' ? 'text-xs text-warning' : 'text-xs text-success'}>{what}</span>
       {held}
+      {result.limits?.length ? (
+        <span className="flex flex-col text-xs text-destructive" aria-label="Content limits">
+          <span>Breaks its template: approval refuses it until fixed</span>
+          {result.limits.map((l) => (
+            <span key={l} className="font-mono">
+              {l}
+            </span>
+          ))}
+        </span>
+      ) : null}
     </span>
   );
 }

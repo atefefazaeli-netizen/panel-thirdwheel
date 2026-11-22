@@ -18,6 +18,7 @@ import {
   useApproveContent,
   useContentFacets,
   useContentItem,
+  useContentLimits,
   useDiscardDraft,
   useRequestChanges,
   useRestoreContent,
@@ -35,7 +36,7 @@ import { DeckTab } from '../components/deck-tab';
 import { HistoryTab } from '../components/history-tab';
 import { PreviewPanel } from '../components/preview-panel';
 import {
-  DeckTooShortAlert,
+  ApproveRefusedAlert,
   HeldBadge,
   HeldBanner,
   NeedsReviewBadge,
@@ -43,10 +44,12 @@ import {
 } from '../components/review-status';
 import { StepsTab } from '../components/steps-tab';
 import { WorkflowBar } from '../components/workflow-bar';
-import { editableSnapshot, useContentEditor } from '../hooks/use-content-editor';
+import { editableSnapshot, itemTemplate, useContentEditor } from '../hooks/use-content-editor';
+import { TemplateForm } from '../components/template-form';
+import type { ContentLimitsSpec } from '../lib/limits';
 import { useUnsavedGuard } from '../hooks/use-unsaved-guard';
 import { contentState, KIND_LABEL, PILLAR_LABEL, playsField } from '../lib/labels';
-import { deckTooShortMessage, detailsToFieldErrors, isConflict } from '../lib/review';
+import { approveRefusal, detailsToFieldErrors, isConflict, type ApproveRefusal } from '../lib/review';
 import { workflowFor } from '../lib/workflow';
 import { formToSnapshot, snapshotBytes, LIMITS, type EditorValues } from '../schemas/editor';
 
@@ -55,9 +58,11 @@ const route = getRouteApi('/_app/content/$id');
 export function ContentItemPage() {
   const { id } = route.useParams();
   const item = useContentItem(id);
+  // The templates (GET admin/content/limits) decide the form: wait for them, but never block on them.
+  const limits = useContentLimits();
   if (item.error)
     return <ErrorState error={item.error} title="Could not load this item" onRetry={() => void item.refetch()} />;
-  if (!item.data)
+  if (!item.data || (limits.isPending && !limits.error))
     return (
       <div className="flex flex-col gap-4" aria-busy="true">
         <Skeleton className="h-8 w-72" />
@@ -65,7 +70,7 @@ export function ContentItemPage() {
         <Skeleton className="h-96 w-full" />
       </div>
     );
-  return <Editor key={item.data.id} item={item.data} />;
+  return <Editor key={item.data.id} item={item.data} spec={limits.data} specError={!!limits.error} />;
 }
 
 function serverProblems(e: unknown): string[] | null {
@@ -74,7 +79,7 @@ function serverProblems(e: unknown): string[] | null {
     : null;
 }
 
-function Editor({ item }: { item: ContentItem }) {
+function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLimitsSpec; specError: boolean }) {
   const { tab = 'catalog' } = route.useSearch();
   const navigate = route.useNavigate();
   const qc = useQueryClient();
@@ -82,12 +87,13 @@ function Editor({ item }: { item: ContentItem }) {
   const permissions = usePermissions();
   const canEdit = useCan('content.edit');
   const facets = useContentFacets();
-  const { form, baseRev, stale, markConflict, resetTo, setWriting } = useContentEditor(item);
+  const { form, baseRev, stale, markConflict, resetTo, setWriting } = useContentEditor(item, spec);
+  const template = itemTemplate(item, spec);
   const { isDirty, isValid } = useFormState({ control: form.control });
   const [problems, setProblems] = React.useState<string[] | null>(null);
   const [reloading, setReloading] = React.useState(false);
-  // 409 DECK_TOO_SHORT from approve (app v2.5.0): the server's message until the next write.
-  const [tooShort, setTooShort] = React.useState<string | null>(null);
+  // 409 DECK_TOO_SHORT / CONTENT_LIMIT from approve: the server's answer until the next write.
+  const [refusal, setRefusal] = React.useState<ApproveRefusal | null>(null);
 
   const save = useSaveDraft(item.id);
   const discard = useDiscardDraft(item.id);
@@ -102,8 +108,13 @@ function Editor({ item }: { item: ContentItem }) {
   const readOnly = !canEdit;
   const wf = workflowFor(item, [...permissions], { dirty: isDirty, valid: isValid, busy, stale });
   const blocker = useUnsavedGuard(isDirty && !readOnly);
-  const deckType = (editableSnapshot(item).body?.deck as { type?: unknown } | undefined)?.type;
-  const plays = playsField(item.kind, typeof deckType === 'string' ? deckType : null);
+  const plays = playsField(item.kind);
+  const tabValue =
+    template && (tab === 'cards' || tab === 'steps' || tab === 'deck')
+      ? 'content'
+      : !template && tab === 'content'
+        ? 'catalog'
+        : tab;
   const title = (editableSnapshot(item).catalog.title as string) || item.id;
   const categories = [
     ...new Set([
@@ -122,16 +133,16 @@ function Editor({ item }: { item: ContentItem }) {
     try {
       const saved = await fn(baseRev);
       resetTo(saved);
-      setTooShort(null);
+      setRefusal(null);
       if (done) toast.success(done);
     } catch (e) {
       if (isConflict(e)) {
         markConflict();
         return;
       }
-      const short = deckTooShortMessage(e);
-      if (short) {
-        setTooShort(short);
+      const refused = approveRefusal(e);
+      if (refused) {
+        setRefusal(refused);
         return;
       }
       toast.error(errorMessage(e));
@@ -219,7 +230,25 @@ function Editor({ item }: { item: ContentItem }) {
       {stale && <ConflictBanner localJson={localJson} onReload={() => void reload()} reloading={reloading} />}
       {item.heldMatch && <HeldBanner match={item.heldMatch} />}
       <ProvenancePanel item={item} />
-      {tooShort && <DeckTooShortAlert body={null} message={tooShort} itemId={item.id} showLink={false} />}
+      {refusal && <ApproveRefusedAlert refusal={refusal} itemId={item.id} showLink={false} />}
+      {specError && (
+        <Alert>
+          <InfoIcon />
+          <AlertTitle>Templates not available</AlertTitle>
+          <AlertDescription>
+            The content limits could not be loaded, so this item opens in the general editor. Approve still checks them.
+          </AlertDescription>
+        </Alert>
+      )}
+      {spec && !template && (
+        <Alert>
+          <InfoIcon />
+          <AlertTitle>This item fits no template</AlertTitle>
+          <AlertDescription>
+            It keeps its Release 1 format, so it opens in the general editor. New items always start from a template.
+          </AlertDescription>
+        </Alert>
+      )}
       {readOnly && (
         <Alert>
           <InfoIcon />
@@ -244,25 +273,51 @@ function Editor({ item }: { item: ContentItem }) {
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          <Tabs value={tab} onValueChange={(t) => void navigate({ search: { tab: t as typeof tab }, replace: true })}>
-            <TabsList className="w-full justify-start overflow-x-auto sm:w-fit" aria-label="Editor sections">
-              <TabsTrigger value="catalog">Catalog</TabsTrigger>
-              <TabsTrigger value="cards">
-                Cards {plays === 'cards' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
-              </TabsTrigger>
-              <TabsTrigger value="steps">
-                Steps {plays === 'steps' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
-              </TabsTrigger>
-              <TabsTrigger value="deck">
-                Deck {plays === 'deck' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
-              </TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-            </TabsList>
+          <Tabs
+            value={tabValue}
+            onValueChange={(t) => void navigate({ search: { tab: t as typeof tab }, replace: true })}
+          >
+            {template && spec ? (
+              <TabsList className="w-full justify-start overflow-x-auto sm:w-fit" aria-label="Editor sections">
+                <TabsTrigger value="catalog">Catalog</TabsTrigger>
+                <TabsTrigger value="content">Content</TabsTrigger>
+                <TabsTrigger value="history">History</TabsTrigger>
+              </TabsList>
+            ) : (
+              <TabsList className="w-full justify-start overflow-x-auto sm:w-fit" aria-label="Editor sections">
+                <TabsTrigger value="catalog">Catalog</TabsTrigger>
+                <TabsTrigger value="cards">
+                  Cards {plays === 'cards' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
+                </TabsTrigger>
+                <TabsTrigger value="steps">
+                  Steps {plays === 'steps' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
+                </TabsTrigger>
+                <TabsTrigger value="deck">
+                  Deck {plays === 'deck' && <span className="size-1.5 rounded-full bg-brand" aria-label="(plays)" />}
+                </TabsTrigger>
+                <TabsTrigger value="history">History</TabsTrigger>
+              </TabsList>
+            )}
             <TabsContent value="catalog" className="mt-2">
               <fieldset disabled={readOnly} className="min-w-0">
-                <CatalogTab categories={categories} kind={item.kind} />
+                <CatalogTab
+                  categories={categories}
+                  kind={item.kind}
+                  lockedSub={template ? (form.getValues('recipe')?.catalog?.sub as string | undefined) : undefined}
+                />
               </fieldset>
             </TabsContent>
+            {template && spec && (
+              <TabsContent value="content" className="mt-2">
+                <TemplateForm
+                  spec={spec}
+                  template={template}
+                  pillar={item.pillar}
+                  live={item.live}
+                  readOnly={readOnly}
+                />
+              </TabsContent>
+            )}
             <TabsContent value="cards" className="mt-2">
               <fieldset disabled={readOnly} className="min-w-0">
                 <CardsTab readOnly={readOnly} plays={plays === 'cards'} />
@@ -275,11 +330,7 @@ function Editor({ item }: { item: ContentItem }) {
             </TabsContent>
             <TabsContent value="deck" className="mt-2">
               <fieldset disabled={readOnly} className="min-w-0">
-                <DeckTab
-                  readOnly={readOnly}
-                  required={plays === 'deck'}
-                  onOpenCards={() => void navigate({ search: { tab: 'cards' }, replace: true })}
-                />
+                <DeckTab readOnly={readOnly} required={plays === 'deck'} />
               </fieldset>
             </TabsContent>
             <TabsContent value="history" className="mt-2">
@@ -294,7 +345,7 @@ function Editor({ item }: { item: ContentItem }) {
           </Tabs>
         </div>
         <aside className="xl:sticky xl:top-32">
-          <PreviewPanel kind={item.kind} />
+          <PreviewPanel kind={item.kind} template={template} spec={spec} pillar={item.pillar} />
         </aside>
       </div>
       <ConfirmDialog

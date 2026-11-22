@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { FileJsonIcon, SendIcon } from 'lucide-react';
+import { FileJsonIcon, PlusIcon, SendIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Can, DataTable, PageHeader, type FacetedFilterConfig } from '@/components/shared';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,6 @@ import { contentApi } from '../api/content-api';
 import { contentKeys, useContentFacets, useContentList } from '../api/queries';
 import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
 import { contentColumns } from '../components/content-columns';
-import { NewItemDialog } from '../components/new-item-dialog';
 import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
 import type { ContentSearch } from '../schemas/search';
 
@@ -109,8 +108,18 @@ export function ContentListPage() {
                 Import
               </Link>
             </Button>
-            <NewItemDialog defaultPillar={search.pillar ?? 'quiz'} />
+            <Button asChild>
+              <Link to="/content/new">
+                <PlusIcon />
+                New item
+              </Link>
+            </Button>
           </Can>
+        }
+        meta={
+          <Button variant="link" size="sm" asChild>
+            <Link to="/content/limits">Limits report</Link>
+          </Button>
         }
       />
       <Tabs

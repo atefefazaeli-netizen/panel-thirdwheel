@@ -13,7 +13,16 @@ import { ONLY_VALUES, WHERES } from '../api/types';
 import { categoryLabel, ONLY_LABEL, WHERE_LABEL } from '../lib/labels';
 import { HOW_YOU_PLAY, LIMITS, PLAY_VALUES, VIBES, type EditorValues } from '../schemas/editor';
 
-export function CatalogTab({ categories, kind }: { categories: string[]; kind: string }) {
+export function CatalogTab({
+  categories,
+  kind,
+  lockedSub,
+}: {
+  categories: string[];
+  kind: string;
+  /** Template mode: the sub-category that keeps the item on its board (Cook together). */
+  lockedSub?: string;
+}) {
   const { control } = useFormContext<EditorValues>();
   const isGame = kind.startsWith('play') || kind === 'type-play';
   return (
@@ -66,6 +75,8 @@ export function CatalogTab({ categories, kind }: { categories: string[]; kind: s
             label="Sub-category"
             placeholder="The Basics"
             className="md:col-span-3"
+            disabled={!!lockedSub}
+            description={lockedSub ? `Set by the template: ${lockedSub}.` : undefined}
           />
           <FormFieldNumber
             control={control}

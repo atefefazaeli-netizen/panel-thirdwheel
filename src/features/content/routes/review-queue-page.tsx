@@ -1,12 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import {
-  AlertTriangleIcon,
-  BookOpenCheckIcon,
-  CheckCircle2Icon,
-  ExternalLinkIcon,
-  MessageSquareWarningIcon,
-} from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { BookOpenCheckIcon, CheckCircle2Icon, ExternalLinkIcon, MessageSquareWarningIcon } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -19,28 +12,29 @@ import { errorMessage } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
-import { useApproveContent, useContentItem, useContentItems, useContentList, useRequestChanges } from '../api/queries';
+import {
+  useApproveContent,
+  useContentItem,
+  useContentItems,
+  useContentLimits,
+  useContentList,
+  useRequestChanges,
+} from '../api/queries';
 import type { ContentItem } from '../api/types';
 import { ApproveDialog } from '../components/approve-dialog';
 import { ConflictBanner } from '../components/conflict-banner';
 import { DiffView } from '../components/diff-view';
 import {
-  DeckTooShortAlert,
+  ApproveRefusedAlert,
   HeldBadge,
   HeldBanner,
+  ItemLimitsPanel,
+  LimitBlocksBadge,
   NeedsReviewBadge,
   ProvenancePanel,
 } from '../components/review-status';
-import {
-  boardOfSnapshot,
-  boardPreview,
-  BOARD_LABEL,
-  goLiveShortfall,
-  PREVIEW_NAMES,
-  sessionShortfalls,
-  shortfallText,
-} from '../lib/boards';
-import { deckTooShortMessage, isConflict, sourceLabel } from '../lib/review';
+import { templateOf } from '../lib/limits';
+import { approveRefusal, isConflict, sourceLabel, type ApproveRefusal } from '../lib/review';
 import { REVIEW_SOURCES } from '../schemas/search';
 import { KIND_LABEL } from '../lib/labels';
 
@@ -140,7 +134,7 @@ export function ReviewQueuePage() {
                         <span className="font-mono">{i.code ?? 'New'}</span> · {KIND_LABEL[i.kind] ?? i.kind} ·{' '}
                         {formatRelative(i.updatedAt)}
                       </span>
-                      <QueueFlags item={detailOf.get(i.id)} />
+                      <QueueFlags item={detailOf.get(i.id)} limitBlocks={i.limitBlocks ?? 0} />
                     </button>
                   </li>
                 ))}
@@ -171,8 +165,9 @@ function ReviewPane({ id, first }: { id: string; first: ContentItem }) {
   // request changes carry its revision, and a change shows the conflict banner instead.
   const [pinned, setPinned] = React.useState<ContentItem>(first);
   const [conflict, setConflict] = React.useState(false);
-  // 409 DECK_TOO_SHORT: approve refused because the board has under 5 cards (app v2.5.0).
-  const [tooShort, setTooShort] = React.useState<string | null>(null);
+  // 409 DECK_TOO_SHORT / CONTENT_LIMIT: approve refused because of the content itself.
+  const [refusal, setRefusal] = React.useState<ApproveRefusal | null>(null);
+  const limits = useContentLimits();
   const moved = conflict || (!!item.data && item.data.rev !== pinned.rev);
   const d = pinned.draft;
   const inReview = d?.state === 'in_review';
@@ -186,9 +181,9 @@ function ReviewPane({ id, first }: { id: string; first: ContentItem }) {
         setConflict(true);
         return;
       }
-      const short = deckTooShortMessage(e);
-      if (short) {
-        setTooShort(short);
+      const refused = approveRefusal(e);
+      if (refused) {
+        setRefusal(refused);
         setDialog(null);
         return;
       }
@@ -257,8 +252,13 @@ function ReviewPane({ id, first }: { id: string; first: ContentItem }) {
         {moved && <ConflictBanner localJson={null} onReload={() => void reload()} />}
         {pinned.heldMatch && <HeldBanner match={pinned.heldMatch} />}
         {pinned.needsReview && <ProvenancePanel item={pinned} />}
-        {d && inReview && <DeckTooShortAlert body={d.snapshot.body} message={tooShort} itemId={pinned.id} />}
-        {d && <BoardSummary snapshot={d.snapshot} />}
+        {refusal && <ApproveRefusedAlert refusal={refusal} itemId={pinned.id} />}
+        {pinned.limits && (
+          <ItemLimitsPanel
+            limits={pinned.limits}
+            templateName={templateOf(limits.data, pinned.limits.template)?.name ?? null}
+          />
+        )}
         {!inReview ? (
           <EmptyState title="Not in review any more" description="Someone already acted on this draft." />
         ) : (
@@ -295,66 +295,17 @@ function ReviewPane({ id, first }: { id: string; first: ContentItem }) {
   );
 }
 
-/** Source and session warnings on a queue row (once its detail has loaded). */
-function QueueFlags({ item }: { item: ContentItem | undefined }) {
-  if (!item) return null;
-  const b = boardOfSnapshot(item.draft?.snapshot);
-  const short = b ? sessionShortfalls(b.board, b.cards.length).length > 0 : false;
-  const tooShort = !!goLiveShortfall(item.draft?.snapshot.body);
+/** Source and limits on a queue row (the source once its detail has loaded). */
+function QueueFlags({ item, limitBlocks }: { item: ContentItem | undefined; limitBlocks: number }) {
+  if (!item && !limitBlocks) return null;
   return (
     <span className="mt-1 flex flex-wrap gap-1">
-      <Badge variant="outline" className="text-[10px]">
-        {sourceLabel(item.provenance?.source)}
-      </Badge>
-      {tooShort && (
-        <Badge variant="outline" className="border-destructive/50 text-[10px]">
-          <AlertTriangleIcon className="size-3" />
-          Too short to go live
+      {item && (
+        <Badge variant="outline" className="text-[10px]">
+          {sourceLabel(item.provenance?.source)}
         </Badge>
       )}
-      {short && (
-        <Badge variant="outline" className="border-warning/50 text-[10px]">
-          <AlertTriangleIcon className="size-3" />
-          Deck shorter than the session
-        </Badge>
-      )}
+      {limitBlocks > 0 && <LimitBlocksBadge count={limitBlocks} className="text-[10px]" />}
     </span>
-  );
-}
-
-/** A board draft in words for the reviewer: its text and any deck shorter than the session. */
-function BoardSummary({ snapshot }: { snapshot: ContentItem['live'] }) {
-  const b = boardOfSnapshot(snapshot);
-  if (!b) return null;
-  const shortfalls = sessionShortfalls(b.board, b.cards.length);
-  const sections = boardPreview(b.board, b.cards);
-  return (
-    <>
-      {shortfalls.map((sf) => (
-        <Alert key={`${sf.field}-${sf.deckName ?? ''}`} variant="warning">
-          <AlertTriangleIcon />
-          <AlertTitle>Deck shorter than the session</AlertTitle>
-          <AlertDescription>{shortfallText(sf)}</AlertDescription>
-        </Alert>
-      ))}
-      <section className="rounded-lg border p-3" aria-label="Board text">
-        <h3 className="text-sm font-medium">{BOARD_LABEL[b.board.type]}: what the couple reads</h3>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Sample names: {PREVIEW_NAMES.me} (you) and {PREVIEW_NAMES.partner} (partner).
-        </p>
-        <div className="flex flex-col gap-3">
-          {sections.map((sec) => (
-            <div key={sec.title}>
-              <p className="text-xs font-medium text-muted-foreground">{sec.title}</p>
-              <ul className="list-disc pl-4 text-sm">
-                {sec.lines.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-    </>
   );
 }

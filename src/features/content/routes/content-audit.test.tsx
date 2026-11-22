@@ -161,7 +161,7 @@ describe('content audit (mock API)', () => {
     const rows = within(table)
       .getAllByRole('row')
       .filter((r) => within(r).queryAllByRole('cell').length > 0);
-    expect(rows.length).toBe(37); // 30 seeded items held for review + 7 Do drafts from the Figma board
+    expect(rows.length).toBe(36); // 30 seeded items held for review + 6 Do drafts from the Figma board
     for (const r of rows) expect(within(r).getByText('Needs clinical review')).toBeInTheDocument();
   });
 
@@ -194,6 +194,8 @@ describe('content audit (mock API)', () => {
     await user.click(screen.getByRole('button', { name: 'Check against the server' }));
     expect(await within(table).findByText('New item')).toBeInTheDocument();
     expect(within(table).getByText('Exists: becomes its draft in review')).toBeInTheDocument();
+    // Import `limits` (a warning): every quiz needs its description, so approval would refuse it.
+    expect(within(table).getAllByText('body.intro: Description: required.').length).toBeGreaterThan(0);
     expect(db().content.items.has('brand-new')).toBe(false);
     await user.click(screen.getByRole('button', { name: /as drafts in review/ }));
     const results = await screen.findByRole('list', { name: 'Import results' });

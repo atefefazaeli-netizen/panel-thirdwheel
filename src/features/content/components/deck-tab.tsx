@@ -15,28 +15,15 @@ import {
   type DeckQuestion,
   type StructuredDeck,
 } from '../lib/deck';
-import { boardDeckText, parseBoardDeck } from '../lib/boards';
 import { deckIssues, type EditorValues } from '../schemas/editor';
-import { BoardDeckEditor } from './board-deck-editor';
 
-export function DeckTab({
-  readOnly,
-  required,
-  onOpenCards,
-}: {
-  readOnly: boolean;
-  required: boolean;
-  onOpenCards?: () => void;
-}) {
-  const { control, setValue } = useFormContext<EditorValues>();
+export function DeckTab({ readOnly, required }: { readOnly: boolean; required: boolean }) {
+  const { control } = useFormContext<EditorValues>();
   const deckText = useWatch({ control, name: 'body.deckText' });
   const cardForms = useWatch({ control, name: 'body.cards' });
   const cards = React.useMemo(() => cardForms.map((c) => c.text), [cardForms]);
-  const board = React.useMemo(() => parseBoardDeck(deckText), [deckText]);
-  const structured = React.useMemo(() => (board ? null : parseStructuredDeck(deckText)), [board, deckText]);
-  const [view, setView] = React.useState<'questions' | 'board' | 'json'>(
-    board ? 'board' : structured ? 'questions' : 'json',
-  );
+  const structured = React.useMemo(() => parseStructuredDeck(deckText), [deckText]);
+  const [view, setView] = React.useState<'questions' | 'json'>(structured ? 'questions' : 'json');
 
   const json = (
     <Controller
@@ -63,29 +50,6 @@ export function DeckTab({
       )}
     />
   );
-  if (board)
-    return (
-      <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
-        <TabsList aria-label="Deck editor">
-          <TabsTrigger value="board">Board</TabsTrigger>
-          <TabsTrigger value="json">JSON</TabsTrigger>
-        </TabsList>
-        <TabsContent value="board" className="mt-2">
-          <BoardDeckEditor
-            board={board}
-            cards={cards}
-            readOnly={readOnly}
-            onOpenCards={onOpenCards}
-            onChange={(deck) =>
-              setValue('body.deckText', boardDeckText(deck), { shouldDirty: true, shouldValidate: true })
-            }
-          />
-        </TabsContent>
-        <TabsContent value="json" className="mt-2">
-          {json}
-        </TabsContent>
-      </Tabs>
-    );
   if (!structured) return json;
   return (
     <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
