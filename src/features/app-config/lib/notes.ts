@@ -2,9 +2,9 @@
 // text (shown above each switch) doesn't say it yet. Panel copy only; the API owns the behaviour.
 
 export const FEATURE_NOTES: Partial<Record<string, string>> = {
-  // v2.5.0 round 2: POST ai/dishes "Needs the aiCreate switch".
+  // v2.5.0 round 2: POST ai/dishes "Needs the aiCreate switch"; owner, 22 Nov: off until zero data retention.
   aiCreate:
-    'Since app v2.5.0 it also switches AI dishes (Cook together recipes, POST ai/dishes). Making a dish counts toward no limit.',
+    'It also switches AI dishes (Cook together recipes, POST ai/dishes). The server keeps them off until zero data retention with the AI provider is signed (AI_ZERO_DATA_RETENTION); cooking ideas then come from the curated dishes.',
   // v2.5.0 round 2: THIRD_EAR_FAIR_USE_DAILY, default 50, a server setting.
   thirdEar:
     'Plus daily cap: 50 messages a day, set on the server (THIRD_EAR_FAIR_USE_DAILY), not here. Past it Third Ear pauses until midnight ("Back at midnight"); vent and crisis never pause.',

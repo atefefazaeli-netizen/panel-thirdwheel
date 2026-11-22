@@ -95,7 +95,7 @@ describe('Remote Config page (mock API, reconciled with v2.0.0)', () => {
     expect(within(fieldset).getByText(/Mic transcription and voice recordings/)).toBeInTheDocument();
     // v2.5.0: what the server text doesn't say yet (AI dishes on aiCreate; the Third Ear cap is env).
     expect(
-      within(fieldset).getByText(/also switches AI dishes \(Cook together recipes, POST ai\/dishes\)/),
+      within(fieldset).getByText(/also switches AI dishes \(Cook together recipes, POST ai\/dishes\)\. The server keeps them off until zero data retention/),
     ).toBeInTheDocument();
     expect(
       within(fieldset).getByText(

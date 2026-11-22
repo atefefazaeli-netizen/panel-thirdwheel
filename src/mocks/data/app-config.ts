@@ -39,7 +39,7 @@ export const MOCK_FEATURES: FeatureInfo[] = [
     key: 'league',
     label: 'Our league',
     description:
-      'League write routes (series, shelf, stakes, phone stack, results, rematch, share). Reading and deleting stay open.',
+      'League write routes (series, shelf, stakes, phone stack, results, share). Reading and deleting stay open.',
   },
   {
     key: 'calendarSync',
