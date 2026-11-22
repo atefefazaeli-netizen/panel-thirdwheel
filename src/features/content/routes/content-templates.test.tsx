@@ -119,6 +119,24 @@ describe('template-first content (GET admin/content/limits)', () => {
     expect(screen.queryByRole('tab', { name: 'Content' })).toBeNull();
   });
 
+  it('Cook together: ingredients and steps; a step has the title saving needs and the text the template needs', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together', { roles: ['content_editor'] });
+    expect(await screen.findByRole('textbox', { name: /^Sub-category/ })).toBeDisabled();
+    await user.click(screen.getByRole('tab', { name: 'Content' }));
+    expect(screen.getByTestId('issues-body.ingredients')).toHaveTextContent(
+      'at least 1 ingredients, has 0. (blocks approval)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add step' }));
+    const step = screen.getByText('Step 1').closest('li')!;
+    expect(within(step).getByLabelText(/^Step title/)).toBeInTheDocument();
+    expect(within(step).getByLabelText(/^Step text/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
+    expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
+    expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
+  });
+
   it('limits report: live content that breaks its template, linked to the item', async () => {
     const user = userEvent.setup();
     renderRoute('/content/limits', { roles: ['content_reviewer'] });

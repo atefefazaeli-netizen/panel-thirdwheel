@@ -25,7 +25,19 @@ export function templateFields(spec: ContentLimitsSpec, t: TemplateLimits, pilla
             (t.row === 'quiz' || f.rule !== 'number-matches-count'),
         )
       : [];
-  return [...detail, ...t.fields];
+  const own = [...t.fields];
+  // The server's save rules (ADMIN_API.md › Content › Validation) need a title on every step; a
+  // template that lists steps by their text alone still gets the title field, right before it.
+  const stepText = own.findIndex((f) => f.field.startsWith('body.steps[].'));
+  if (stepText >= 0 && !own.some((f) => f.field === 'body.steps[].title'))
+    own.splice(stepText, 0, {
+      field: 'body.steps[].title',
+      label: 'Step title',
+      rule: 'required',
+      severity: 'error',
+      figma: 'Saving needs it (step title 1 to 200 characters)',
+    });
+  return [...detail, ...own];
 }
 
 /** The draft's issues while typing, gated against live like approve does. */
