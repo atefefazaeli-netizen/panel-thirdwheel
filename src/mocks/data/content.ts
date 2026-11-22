@@ -131,12 +131,14 @@ export function seedContent(): ContentState {
     ),
   );
   apply(submitDraft(get('my-perfect-day'), 'Clearer meta line', LEAD, daysAgo(6)));
-  apply(approveDraft(get('my-perfect-day'), 'Fine to ship.', DOCTOR, daysAgo(5)));
+  apply(approveDraft(get('my-perfect-day'), 'Fine to ship.', DOCTOR, daysAgo(5), false, true));
   apply(
     saveDraft(
       get('my-perfect-day'),
       edit('my-perfect-day', (s) => {
         deckQuestions(s)[2]!.q = 'Describe my ideal weekend. Spare no details!';
+        // Every quiz needs its description to go live (content limits 2026-11-20.2, owner answer 4).
+        s.body.intro = 'Guess what a perfect day looks like for your partner, then compare.';
         deckQuestions(s).push({ q: 'What would make a rainy Sunday perfect for me?' });
       }),
       LEAD,
@@ -211,7 +213,7 @@ export function seedContent(): ContentState {
     ),
   );
   apply(submitDraft(get('guess-my-order'), null, LEAD, daysAgo(9)));
-  apply(approveDraft(get('guess-my-order'), null, DOCTOR, daysAgo(8)));
+  apply(approveDraft(get('guess-my-order'), null, DOCTOR, daysAgo(8), false, true));
   apply(
     rollbackTo(
       get('guess-my-order'),
