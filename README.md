@@ -10,7 +10,7 @@ It is a single-page app built against the staff and admin API contract ([docs/AP
 
 ```bash
 npm ci
-VITE_API_URL=https://api.thirdwheel.app/api/v1 npm run build   # writes dist/
+VITE_API_URL=https://api.3thwheel.com/api/v1 npm run build    # writes dist/ (production: panel.3thwheel.com)
 npm run check:prod-bundle                                      # CI: builds again and scans dist/
 ```
 
