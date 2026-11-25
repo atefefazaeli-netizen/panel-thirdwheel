@@ -11,6 +11,7 @@ import { contentApi } from '../api/content-api';
 import { contentKeys, useContentFacets, useContentList } from '../api/queries';
 import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
 import { contentColumns } from '../components/content-columns';
+import { RemoveTestItems } from '../components/remove-test-items';
 import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
 import type { ContentSearch } from '../schemas/search';
 
@@ -101,25 +102,33 @@ export function ContentListPage() {
         title="Content"
         description="Release 1 quizzes, games and Do cards. Every change is a draft until a content reviewer approves it. Seeded content is not a clinician sign-off: filter Clinical review to see what still needs one."
         actions={
-          <Can perm="content.edit">
-            <Button variant="outline" asChild>
-              <Link to="/content/import">
-                <FileJsonIcon />
-                Import
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/content/new">
-                <PlusIcon />
-                New item
-              </Link>
-            </Button>
-          </Can>
+          <>
+            <RemoveTestItems />
+            <Can perm="content.edit">
+              <Button variant="outline" asChild>
+                <Link to="/content/import">
+                  <FileJsonIcon />
+                  Import
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/content/new">
+                  <PlusIcon />
+                  New item
+                </Link>
+              </Button>
+            </Can>
+          </>
         }
         meta={
-          <Button variant="link" size="sm" asChild>
-            <Link to="/content/limits">Limits report</Link>
-          </Button>
+          <>
+            <Button variant="link" size="sm" asChild>
+              <Link to="/content/limits">Limits report</Link>
+            </Button>
+            <Button variant="link" size="sm" onClick={() => set({ q: 'TEST' })}>
+              Test items
+            </Button>
+          </>
         }
       />
       <Tabs
