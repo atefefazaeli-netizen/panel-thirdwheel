@@ -5,7 +5,7 @@
 // quizzes need a card). Keys the form does not edit are carried through untouched.
 import { z } from 'zod';
 import { parseJson } from '@/lib/json';
-import type { CreateRecipe } from '../lib/limits';
+import { isSpicy, recipeCatalog, type CreateRecipe } from '../lib/limits';
 import { parseStructuredDeck, structuredIssues } from '../lib/deck';
 import { WHERES, type ContentCard, type ContentSnapshot, type DoPlanStep } from '../api/types';
 
@@ -20,6 +20,12 @@ export const LIMITS = {
   snapshotBytes: 256 * 1024,
 } as const;
 export const VIBES = ['calm', 'romantic', 'playful', 'adventurous', 'social'] as const;
+/** The backend's RANK_TAGS (content.ts): Explore ranking tags, lift only, never shown. */
+export const RANK_TAGS = {
+  occasion: ['anniversary', 'birthday', 'celebration', 'gift'],
+  time: ['evening', 'weekend', 'late'],
+  audience: ['women', 'men'],
+} as const;
 export const PLAY_VALUES = ['one-phone', 'two-phones'] as const;
 export const HOW_YOU_PLAY = ['One phone', 'Two phones'] as const;
 
@@ -84,6 +90,21 @@ export const catalogFormSchema = z.object({
   only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
   price: z.number().min(0, 'Not below 0.').nullable(),
   sensitive: z.boolean(),
+  /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
+  occasion: z.enum(RANK_TAGS.occasion).nullable(),
+  time: z.enum(RANK_TAGS.time).nullable(),
+  audience: z.enum(RANK_TAGS.audience).nullable(),
+  /** Other Explore tabs the item shows on (owner, 23 Nov): at most 2, never its own tab. */
+  alsoPillars: z
+    .array(
+      z.object({
+        pillar: z.enum(['quiz', 'play', 'do']),
+        category: z.string().trim().min(1, 'Pick the tile on that tab.').max(40, 'At most 40 characters.'),
+        sub: z.string().trim().max(60, 'At most 60 characters.'),
+      }),
+    )
+    .max(2, 'At most two extra tabs.')
+    .refine((l) => new Set(l.map((x) => x.pillar)).size === l.length, { message: 'Each tab only once.' }),
 });
 export type CatalogForm = z.infer<typeof catalogFormSchema>;
 
@@ -231,6 +252,10 @@ const CARD_KEYS = [
 ];
 const STEP_KEYS = ['title', 'body', 'minutes', 'swapAt', 'lead', 'swap'];
 const CATALOG_KEYS = [
+  'occasion',
+  'time',
+  'audience',
+  'alsoPillars',
   'title',
   'meta',
   'emoji',
@@ -351,6 +376,14 @@ export function snapshotToForm(
       only: c.only === 'spicy' || c.only === 'kids' || c.only === 'ld' || c.only === 'opt-in' ? c.only : null,
       price: num(c.price),
       sensitive: c.sensitive === true,
+      occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
+      time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
+      audience: (RANK_TAGS.audience as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
+        pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
+        category: str(x.category),
+        sub: str(x.sub),
+      })),
     },
     body: {
       intro: str(b.intro),
@@ -392,12 +425,17 @@ export function formToSnapshot(
   put(catalog, bc, 'only', c.only, !c.only);
   put(catalog, bc, 'price', c.price, c.price == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);
+  put(catalog, bc, 'occasion', c.occasion, !c.occasion);
+  put(catalog, bc, 'time', c.time, !c.time);
+  put(catalog, bc, 'audience', c.audience, !c.audience);
+  const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
+  put(catalog, bc, 'alsoPillars', also, also.length === 0);
 
   if (v.template && v.raw) {
     // Template mode: the body exactly as the template form left it, with the markers that keep it
     // on its board (deck type, screen, sub) put back, and Fill the blank halves in step with the text.
     const recipe = v.recipe ?? null;
-    if (recipe?.catalog) Object.assign(catalog, recipe.catalog);
+    if (recipe) Object.assign(catalog, recipeCatalog(recipe, isSpicy(catalog)));
     let raw: Json = v.raw;
     if (recipe?.deckType) raw = { ...raw, deck: { ...(isObj(raw.deck) ? raw.deck : {}), type: recipe.deckType } };
     if (Array.isArray(raw.cards))

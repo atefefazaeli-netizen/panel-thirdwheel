@@ -204,32 +204,84 @@ export function boardOf(
 export interface CreateRecipe {
   pillar: 'quiz' | 'play' | 'do';
   kind: string;
+  /** Catalog markers the server's `boardOf` and the app's `variantOfRow` read (`screen`, `type`, `sub`). */
   catalog?: Json;
+  /** Markers that replace `catalog` ones on the Spicy skin (Hold the heart: `V-YNM`, light `Result`). */
+  spicyCatalog?: Json;
   deckType?: string;
+  /** Shown before and while creating: what the app can't do with this template yet. */
+  caveat?: string;
 }
+// The app routes a panel card without a content code by its row's `screen` (variants.ts
+// `variantOfRow`, `isDoGame`), like the Figma drafts carry: so every recipe sets it.
+const deckBoard = (type: string): CreateRecipe => ({
+  pillar: 'do',
+  kind: 'do-home',
+  deckType: type,
+  catalog: { screen: type },
+});
 const RECIPES: Record<string, CreateRecipe> = {
   'pick-one': { pillar: 'quiz', kind: 'quiz-turn', catalog: { screen: 'Quiz 4' } },
-  'fill-the-blank': { pillar: 'quiz', kind: 'quiz-turn', deckType: 'fill-the-blank' },
-  'hold-the-heart': { pillar: 'quiz', kind: 'type-quiz', deckType: 'V-YNM' },
-  'swipe-to-choose': { pillar: 'quiz', kind: 'quiz-turn', deckType: 'swipe-to-choose' },
-  'spin-the-bottle': { pillar: 'quiz', kind: 'quiz-turn', deckType: 'spin-the-bottle' },
-  'never-have-i-ever': { pillar: 'quiz', kind: 'type-quiz', deckType: 'V-NH' },
-  'open-answer': { pillar: 'quiz', kind: 'type-quiz', deckType: 'V-TX' },
-  'pick-a-card': { pillar: 'do', kind: 'do-home', deckType: 'pick-a-card' },
-  'scratch-and-do': { pillar: 'do', kind: 'do-home', deckType: 'scratch-and-do' },
-  'spin-and-play': { pillar: 'do', kind: 'do-home', deckType: 'spin-and-play' },
-  'date-slots': { pillar: 'do', kind: 'do-home', deckType: 'date-slots' },
-  'beat-the-clock': { pillar: 'do', kind: 'do-home', deckType: 'beat-the-clock' },
-  'draw-it': { pillar: 'do', kind: 'do-home', deckType: 'draw-it' },
-  'rock-paper-scissors': { pillar: 'do', kind: 'do-home', deckType: 'rock-paper-scissors' },
-  shelf: { pillar: 'play', kind: 'play-shelf', catalog: { screen: 'Play 9' } },
-  'cook-together': { pillar: 'do', kind: 'do-home', catalog: { sub: 'Cook together' } },
-  outdoor: { pillar: 'do', kind: 'do-outside', catalog: { screen: 'Do 3' } },
+  'fill-the-blank': {
+    pillar: 'quiz',
+    kind: 'quiz-turn',
+    deckType: 'fill-the-blank',
+    catalog: { screen: 'fill-the-blank' },
+  },
+  'hold-the-heart': {
+    pillar: 'quiz',
+    kind: 'type-quiz',
+    deckType: 'V-YNM',
+    catalog: { screen: 'Result', type: 'V-YNM' },
+    spicyCatalog: { screen: 'V-YNM', type: 'V-YNM' },
+  },
+  'swipe-to-choose': {
+    pillar: 'quiz',
+    kind: 'quiz-turn',
+    deckType: 'swipe-to-choose',
+    catalog: { screen: 'swipe-to-choose' },
+  },
+  'spin-the-bottle': {
+    pillar: 'quiz',
+    kind: 'quiz-turn',
+    deckType: 'spin-the-bottle',
+    catalog: { screen: 'spin-the-bottle' },
+  },
+  'never-have-i-ever': {
+    pillar: 'quiz',
+    kind: 'type-quiz',
+    deckType: 'V-NH',
+    catalog: { screen: 'V-NH', type: 'V-NH' },
+  },
+  'open-answer': { pillar: 'quiz', kind: 'type-quiz', deckType: 'V-TX', catalog: { screen: 'V-TX', type: 'V-TX' } },
+  'pick-a-card': deckBoard('pick-a-card'),
+  'scratch-and-do': deckBoard('scratch-and-do'),
+  'spin-and-play': deckBoard('spin-and-play'),
+  'date-slots': deckBoard('date-slots'),
+  'beat-the-clock': deckBoard('beat-the-clock'),
+  'draw-it': deckBoard('draw-it'),
+  'rock-paper-scissors': deckBoard('rock-paper-scissors'),
+  'cook-together': {
+    pillar: 'do',
+    kind: 'do-home',
+    catalog: { sub: 'Cook together', screen: 'Do 1' },
+    caveat:
+      'The app plays its own written recipes and the curated dishes today. A recipe made here shows in the app only once the app reads recipes from published content.',
+  },
+  outdoor: {
+    pillar: 'do',
+    kind: 'do-outside',
+    catalog: { screen: 'Do 3' },
+    caveat:
+      'Place, best time, budget for two and distance are not in the content model yet, so this form has only the Catalog tab. A description and steps can come in through Import (see the sample test items).',
+  },
 };
 const NOT_CREATABLE: Record<string, string> = {
   'act-it-out': 'Only Charades: Our Memories (G-1-07) plays this deck. Edit that item instead.',
   'partner-picks':
     'Only Two Truths & a Lie, Pick-up Duel and Posting us online play this board, each with its own behaviour. Edit those items instead.',
+  shelf:
+    'Couples add their own Shelf games; the defaults (Backgammon, Chess) are built into the app, not panel content.',
 };
 
 export function createRecipe(t: TemplateLimits): { recipe: CreateRecipe } | { reason: string } {
@@ -238,6 +290,12 @@ export function createRecipe(t: TemplateLimits): { recipe: CreateRecipe } | { re
   const recipe = RECIPES[t.template];
   return recipe ? { recipe } : { reason: 'The panel doesn’t know how to start this template yet.' };
 }
+
+/** The catalog markers a new item of this recipe carries, for its skin. */
+export const recipeCatalog = (recipe: CreateRecipe, spicy: boolean): Json => ({
+  ...(recipe.catalog ?? {}),
+  ...(spicy ? (recipe.spicyCatalog ?? {}) : {}),
+});
 
 /* ---------- Paths ---------- */
 

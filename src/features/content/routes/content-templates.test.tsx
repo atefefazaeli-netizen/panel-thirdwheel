@@ -15,13 +15,27 @@ describe('template-first content (GET admin/content/limits)', () => {
   it('New item: pick a template and skin, fill only its fields with inline checks, create the draft', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/content/new', { roles: ['content_editor'] });
-    // Boards only some existing items play can't be started.
-    expect(await screen.findByRole('button', { name: 'Use Card deck · Act It Out deck' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Quiz · Pick one: Spicy' }));
+    // The content guide's 16 templates, by its names and order; Shelf has nothing to enter.
+    const quizRow = await screen.findByRole('region', { name: 'Quiz templates' });
+    expect([...quizRow.querySelectorAll('[data-slot=card-title]')].map((h) => h.textContent)).toEqual([
+      '1. Pick one',
+      '2. Fill the blank',
+      '3. Hold the heart',
+      '4. You or Me',
+      '5. Never have I ever',
+      '6. Open answer',
+    ]);
+    const play = screen.getByRole('region', { name: 'Play templates' });
+    expect(within(play).getByText(/Nothing to enter: couples add their own games/)).toBeInTheDocument();
+    expect(within(play).queryByRole('button')).toBeNull();
+    expect(screen.getByText('Act It Out: edit Charades: Our Memories.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pick one: Spicy' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ template: 'pick-one', skin: 'spicy' }));
 
     await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'Late night picks');
-    expect(screen.getByLabelText('Id')).toHaveValue('late-night-picks');
+    // A test entry by default: "TEST · " title and "test-" id.
+    expect(screen.getByRole('switch', { name: 'Test entry' })).toBeChecked();
+    expect(screen.getByLabelText('Id')).toHaveValue('test-late-night-picks');
     await user.click(screen.getByRole('tab', { name: 'Content' }));
 
     expect(screen.getByRole('group', { name: 'Skin' })).toBeInTheDocument();
@@ -36,7 +50,7 @@ describe('template-first content (GET admin/content/limits)', () => {
     // The server needs a card text to save: creating is blocked until it's there.
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     expect(await screen.findByText('Card text is required to save.')).toBeInTheDocument();
-    expect(db().content.items.has('late-night-picks')).toBe(false);
+    expect(db().content.items.has('test-late-night-picks')).toBe(false);
 
     await user.type(screen.getByLabelText(/^Description/), 'Pick what tonight feels like');
     await user.type(screen.getByLabelText(/^Question/), 'What would you pick first?');
@@ -46,15 +60,19 @@ describe('template-first content (GET admin/content/limits)', () => {
     expect(screen.getByTestId('issues-body.cards')).toHaveTextContent('5 to 20 questions, has 1. (blocks approval)');
 
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
-    await waitFor(() => expect(db().content.items.has('late-night-picks')).toBe(true));
-    const item = db().content.items.get('late-night-picks')!;
+    await waitFor(() => expect(db().content.items.has('test-late-night-picks')).toBe(true));
+    const item = db().content.items.get('test-late-night-picks')!;
     expect(item).toMatchObject({ pillar: 'quiz', kind: 'quiz-turn', live: null, draft: { state: 'editing' } });
-    expect(item.draft!.snapshot.catalog).toMatchObject({ title: 'Late night picks', screen: 'Quiz 4', only: 'spicy' });
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      title: 'TEST · Late night picks',
+      screen: 'Quiz 4',
+      only: 'spicy',
+    });
     expect(item.draft!.snapshot.body).toEqual({
       cards: [{ text: 'What would you pick first?', pick: ['Choice 1', 'Choice 2', 'Choice 3'] }],
       intro: 'Pick what tonight feels like',
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/content/late-night-picks'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/content/test-late-night-picks'));
     expect(await screen.findByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
   });
 

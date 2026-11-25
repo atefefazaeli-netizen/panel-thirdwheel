@@ -12,8 +12,8 @@ export const STATE_LABEL: Record<ContentListState, string> = {
 
 export const ONLY_LABEL: Record<string, string> = {
   spicy: 'Spicy',
-  kids: 'Kids at home',
-  ld: 'Long distance',
+  kids: 'Couples with kids (family)',
+  ld: 'Long distance only (apart-only)',
   'opt-in': 'Opt-in',
 };
 

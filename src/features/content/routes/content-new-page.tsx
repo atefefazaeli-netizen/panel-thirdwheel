@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from 'lucide-react';
 import * as React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { EmptyState, ErrorState, PageHeader } from '@/components/shared';
+import { ErrorState, PageHeader } from '@/components/shared';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,29 +13,30 @@ import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useContentFacets, useContentLimits, useCreateContent } from '../api/queries';
 import { CatalogTab } from '../components/catalog-tab';
 import { TemplateForm } from '../components/template-form';
+import { GUIDE_GROUP_LABEL, GUIDE_TEMPLATES, type GuideGroup } from '../lib/guide';
 import {
-  boardTemplates,
   createRecipe,
   hasSkinChoice,
   MODE_LABEL,
-  ROW_LABEL,
+  recipeCatalog,
   starterBody,
   templateOf,
+  type ContentLimitsSpec,
   type CreateRecipe,
   type TemplateLimits,
-  type TemplateRow,
 } from '../lib/limits';
+import { testId, testTitle } from '../lib/test-items';
 import { KIND_LABEL, PILLAR_LABEL } from '../lib/labels';
 import { editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
-const ROWS: TemplateRow[] = ['quiz', 'games', 'play', 'do'];
 
 /**
  * New content, template first: pick the template (and its skin where it has both), then fill in only
@@ -61,16 +62,17 @@ export function ContentNewPage() {
         spicy={skin === 'spicy' || t.spicy === 'only'}
       />
     );
-  return <TemplatePicker templates={boardTemplates(limits.data)} picked={t?.template} />;
+  return <TemplatePicker spec={limits.data} picked={t?.template} />;
 }
 
-function TemplatePicker({ templates, picked }: { templates: TemplateLimits[]; picked?: string }) {
+function TemplatePicker({ spec, picked }: { spec: ContentLimitsSpec; picked?: string }) {
   const navigate = route.useNavigate();
+  const groups: GuideGroup[] = ['quiz', 'game', 'play', 'do'];
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="New content item"
-        description="Pick its template first. The form then shows only that template’s fields, with its counts and rules. Content that fits no template can’t be created."
+        description="Pick its template first (the 16 templates of the content guide). The form then shows only that template’s fields, with its counts and rules. Content that fits no template can’t be created."
         actions={
           <Button variant="ghost" asChild>
             <Link to="/content">
@@ -80,73 +82,74 @@ function TemplatePicker({ templates, picked }: { templates: TemplateLimits[]; pi
           </Button>
         }
       />
-      {templates.length === 0 && <EmptyState title="No templates" description="The API sent no templates." />}
-      {ROWS.map((row) => {
-        const list = templates.filter((x) => x.row === row);
-        if (!list.length) return null;
-        return (
-          <section key={row} className="flex flex-col gap-3" aria-label={`${ROW_LABEL[row]} templates`}>
-            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{ROW_LABEL[row]}</h2>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {list.map((t) => {
-                const made = createRecipe(t);
-                const can = 'recipe' in made;
-                return (
-                  <Card key={t.template} className={picked === t.template ? 'ring-2 ring-primary' : undefined}>
-                    <CardHeader>
-                      <CardTitle className="text-base">{t.name}</CardTitle>
-                      <CardDescription>{t.appliesTo}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-2 text-xs text-muted-foreground">
-                      <p>{t.modes.map((m) => MODE_LABEL[m]).join(' · ')}</p>
-                      <div className="flex flex-wrap gap-1">
-                        <Badge variant="outline">{t.type}</Badge>
-                        <Badge variant="outline">
-                          {t.spicy === 'only'
-                            ? 'Spicy only'
-                            : t.spicy === 'never'
-                              ? 'No spicy version'
-                              : 'Light or Spicy'}
-                        </Badge>
-                        {t.fields.length > 0 && (
-                          <Badge variant="outline">
-                            {t.fields.length} {t.fields.length === 1 ? 'rule' : 'rules'}
-                          </Badge>
-                        )}
-                      </div>
-                      {!can && <p>{made.reason}</p>}
-                    </CardContent>
-                    <CardFooter className="mt-auto flex gap-2">
-                      {can && hasSkinChoice(t) ? (
-                        (['light', 'spicy'] as const).map((s) => (
-                          <Button
-                            key={s}
-                            size="sm"
-                            variant={s === 'light' ? 'default' : 'outline'}
-                            aria-label={`${t.name}: ${s === 'light' ? 'Light' : 'Spicy'}`}
-                            onClick={() => void navigate({ search: { template: t.template, skin: s } })}
-                          >
-                            {s === 'light' ? 'Light' : 'Spicy'}
-                          </Button>
-                        ))
-                      ) : (
+      {groups.map((g) => (
+        <section key={g} className="flex flex-col gap-3" aria-label={`${GUIDE_GROUP_LABEL[g]} templates`}>
+          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+            {GUIDE_GROUP_LABEL[g]}
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {GUIDE_TEMPLATES.filter((x) => x.group === g).map((gt) => {
+              const options = gt.variants.map((v) => {
+                const t = templateOf(spec, v.template);
+                const made = t ? createRecipe(t) : null;
+                return {
+                  v,
+                  t,
+                  ok: !!made && 'recipe' in made,
+                  reason: made && 'reason' in made ? made.reason : !t ? 'Not in the API’s templates yet.' : null,
+                };
+              });
+              const first = options.find((o) => o.t)?.t;
+              const caveat = options
+                .map((o) => (o.t ? createRecipe(o.t) : null))
+                .find((m) => m && 'recipe' in m && m.recipe.caveat);
+              return (
+                <Card
+                  key={gt.n}
+                  className={options.some((o) => o.v.template === picked) ? 'ring-2 ring-primary' : undefined}
+                >
+                  <CardHeader>
+                    <CardTitle className="text-base">
+                      {gt.n}. {gt.name}
+                    </CardTitle>
+                    <CardDescription>{gt.what}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-2 text-xs text-muted-foreground">
+                    {first && <p>{first.modes.map((m) => MODE_LABEL[m]).join(' · ')}</p>}
+                    {gt.note && <p>{gt.note}</p>}
+                    {caveat && 'recipe' in caveat && <p className="text-warning">{caveat.recipe.caveat}</p>}
+                    {options
+                      .filter((o) => !o.ok && o.reason)
+                      .map((o) => (
+                        <p key={o.v.label}>{o.reason}</p>
+                      ))}
+                  </CardContent>
+                  {options.length > 0 && (
+                    <CardFooter className="mt-auto flex flex-wrap gap-2">
+                      {options.map((o, i) => (
                         <Button
+                          key={o.v.label}
                           size="sm"
-                          disabled={!can}
-                          aria-label={`Use ${t.name}`}
-                          onClick={() => void navigate({ search: { template: t.template } })}
+                          variant={i === 0 ? 'default' : 'outline'}
+                          disabled={!o.ok}
+                          aria-label={`${gt.name}: ${o.v.label}`}
+                          onClick={() =>
+                            void navigate({
+                              search: { template: o.v.template, ...(o.v.skin ? { skin: o.v.skin } : {}) },
+                            })
+                          }
                         >
-                          Use this template
+                          {o.v.label}
                         </Button>
-                      )}
+                      ))}
                     </CardFooter>
-                  </Card>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -169,6 +172,8 @@ function NewItemForm({
   const [code, setCode] = React.useState('');
   const [tab, setTab] = React.useState<'catalog' | 'content'>('catalog');
   const [problems, setProblems] = React.useState<string[] | null>(null);
+  // A test entry for the TestFlight build: "TEST · " title and "test-" id, removed in one step later.
+  const [test, setTest] = React.useState(true);
 
   const schema = React.useMemo(() => editorSchema(recipe.kind), [recipe.kind]);
   const defaults = React.useMemo(() => {
@@ -180,7 +185,7 @@ function NewItemForm({
         minutes: recipe.pillar === 'do' ? 45 : 5,
         vibes: [],
         price: null,
-        ...(recipe.catalog ?? {}),
+        ...recipeCatalog(recipe, spicy),
         ...(spicy ? { only: 'spicy' } : {}),
       },
       body: starterBody(t, recipe),
@@ -189,7 +194,8 @@ function NewItemForm({
   }, [t, recipe, spicy]);
   const form = useForm<EditorValues>({ resolver: zodResolver(schema), defaultValues: defaults, mode: 'onChange' });
   const title = useWatch({ control: form.control, name: 'catalog.title' });
-  const slug = idTouched ? id : slugify(title ?? '');
+  const typed = idTouched ? id : slugify(title ?? '');
+  const slug = test && typed ? testId(typed) : typed;
   const idOk = /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug);
   const codeOk = /^([A-Z][A-Z0-9-]{0,19})?$/.test(code);
   const categories = [...new Set([...(facets.data?.categories ?? []), ...(spicy ? ['spicy'] : [])])];
@@ -202,12 +208,14 @@ function NewItemForm({
       }
       setProblems(null);
       try {
+        const snapshot = formToSnapshot(values);
+        if (test) snapshot.catalog = { ...snapshot.catalog, title: testTitle(snapshot.catalog.title) };
         const item = await create.mutateAsync({
           id: slug,
           code: code || null,
           pillar: recipe.pillar,
           kind: recipe.kind,
-          snapshot: formToSnapshot(values),
+          snapshot,
         });
         toast.success(`Created ${item.id} as a draft`);
         await navigate({ to: '/content/$id', params: { id: item.id }, search: { tab: 'content' } });
@@ -241,6 +249,23 @@ function NewItemForm({
           </>
         }
       />
+      {recipe.caveat && (
+        <Alert>
+          <AlertTitle>Before you enter it</AlertTitle>
+          <AlertDescription>{recipe.caveat}</AlertDescription>
+        </Alert>
+      )}
+      <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <Switch checked={test} onCheckedChange={setTest} aria-label="Test entry" />
+        <span>
+          <span className="font-medium">Test entry</span>
+          <span className="block text-muted-foreground">
+            {test
+              ? `Saved as “${testTitle(title || 'Title')}” with the id ${slug || 'test-…'}. Remove every test item in one step from Content before launch.`
+              : 'A real item: no TEST mark.'}
+          </span>
+        </span>
+      </label>
       {problems && (
         <Alert variant="destructive">
           <AlertTitle>The server did not accept this item</AlertTitle>
@@ -262,7 +287,7 @@ function NewItemForm({
             aria-invalid={!!slug && !idOk}
             onChange={(e) => {
               setIdTouched(true);
-              setId(e.target.value);
+              setId(e.target.value.replace(/^test-/, ''));
             }}
           />
           <p className={idOk || !slug ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
@@ -292,7 +317,9 @@ function NewItemForm({
           <CatalogTab
             categories={categories}
             kind={recipe.kind}
-            lockedSub={recipe.catalog?.sub as string | undefined}
+            pillar={recipe.pillar}
+            templateMode
+            lockedSub={recipeCatalog(recipe, spicy).sub as string | undefined}
           />
         </TabsContent>
         <TabsContent value="content" className="mt-2">

@@ -303,7 +303,9 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
                 <CatalogTab
                   categories={categories}
                   kind={item.kind}
-                  lockedSub={template ? (form.getValues('recipe')?.catalog?.sub as string | undefined) : undefined}
+                  pillar={item.pillar}
+                  templateMode={!!template}
+                  lockedSub={template?.template === 'cook-together' ? 'Cook together' : undefined}
                 />
               </fieldset>
             </TabsContent>

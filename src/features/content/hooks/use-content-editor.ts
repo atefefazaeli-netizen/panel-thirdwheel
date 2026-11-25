@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as React from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import type { ContentItem, ContentSnapshot } from '../api/types';
-import { boardOf, createRecipe, templateOf, type ContentLimitsSpec, type TemplateLimits } from '../lib/limits';
+import { boardOf, templateOf, type ContentLimitsSpec, type TemplateLimits } from '../lib/limits';
 import { editorSchema, snapshotToForm, type EditorValues } from '../schemas/editor';
 
 const EMPTY: ContentSnapshot = { catalog: { title: '' }, body: {} };
@@ -24,9 +24,8 @@ export function itemTemplate(item: ContentItem, spec: ContentLimitsSpec | undefi
 export function editorValues(item: ContentItem, spec: ContentLimitsSpec | undefined) {
   const v = snapshotToForm(editableSnapshot(item));
   const t = itemTemplate(item, spec);
-  if (!t) return v;
-  const made = createRecipe(t);
-  return { ...v, template: t.template, recipe: 'recipe' in made ? made.recipe : null };
+  // An existing item keeps its own markers exactly as they are (no recipe rewrites them).
+  return t ? { ...v, template: t.template, recipe: null } : v;
 }
 
 /**
