@@ -47,6 +47,17 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     apply(importDraft(null, sample('test-scratch') as never, null, LEAD, now(), 'panel'));
     apply(approveDraft(db().content.items.get('test-scratch')!, null, DOCTOR, now()));
     apply(importDraft(null, sample('test-slots') as never, null, LEAD, now(), 'panel'));
+    // Real content that only looks like a test item is listed but never touched.
+    const real = db().content.items.get('my-perfect-day')!;
+    const realDraft = {
+      ...real.draft!,
+      snapshot: {
+        ...real.draft!.snapshot,
+        catalog: { ...real.draft!.snapshot.catalog, title: 'TEST · My perfect day' },
+      },
+    };
+    db().content.items.set('my-perfect-day', { ...real, draft: realDraft });
+    const before = structuredClone(db().content.items.get('my-perfect-day'));
     const user = userEvent.setup();
     renderRoute('/content', { roles: ['owner'] });
     await user.click(await screen.findByRole('button', { name: 'Remove test items' }));
@@ -67,6 +78,8 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(db().content.items.get('test-slots')!.draft).toBeNull();
     expect(db().content.items.get('scratch-and-do')!.draft).not.toBeNull();
     expect(within(list).getByText('Unpublished')).toBeInTheDocument();
+    expect(within(list).getByText('TEST · My perfect day').closest('li')).toHaveTextContent('Not touched');
+    expect(db().content.items.get('my-perfect-day')).toEqual(before);
   });
 
   it('a reviewer-less editor never sees Remove test items (it needs content.unpublish)', async () => {

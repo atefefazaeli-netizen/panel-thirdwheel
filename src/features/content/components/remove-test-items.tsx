@@ -17,7 +17,7 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys } from '../api/queries';
 import type { ContentSummary } from '../api/types';
-import { isTestItem, planFor, TEST_ID_PREFIX, TEST_TITLE_PREFIX, type Plan } from '../lib/test-items';
+import { isTestItem, looksLikeTest, planFor, TEST_ID_PREFIX, TEST_TITLE_PREFIX, type Plan } from '../lib/test-items';
 
 interface Row {
   item: ContentSummary;
@@ -32,6 +32,7 @@ const PLAN_LABEL: Record<Plan, string> = {
   unpublish: 'Unpublish (hidden from the app)',
   discard: 'Discard its draft (never published)',
   nothing: 'Already hidden',
+  skip: 'Not touched: it carries only one test mark (or is seeded content). Check it by hand.',
 };
 
 /** Every content item marked as a test entry ("TEST · " title or "test-" id), all pages. */
@@ -45,7 +46,7 @@ async function loadTestItems(): Promise<ContentSummary[]> {
     }
   }
   const seen = new Set<string>();
-  return out.filter((i) => isTestItem(i) && !seen.has(i.id) && seen.add(i.id));
+  return out.filter((i) => (isTestItem(i) || looksLikeTest(i)) && !seen.has(i.id) && seen.add(i.id));
 }
 
 /**
@@ -82,7 +83,7 @@ export function RemoveTestItems() {
     setRunning(true);
     const next = [...rows];
     for (const [i, r] of next.entries()) {
-      if (r.plan === 'nothing' || r.ok) continue;
+      if (r.plan === 'nothing' || r.plan === 'skip' || r.ok) continue;
       if (r.plan === 'discard' && !canEdit) {
         next[i] = { ...r, ok: false, result: 'Needs the content edit permission' };
         continue;
@@ -100,7 +101,7 @@ export function RemoveTestItems() {
     void qc.invalidateQueries({ queryKey: contentKeys.all });
   };
 
-  const todo = rows?.filter((r) => r.plan !== 'nothing' && !r.ok).length ?? 0;
+  const todo = rows?.filter((r) => (r.plan === 'unpublish' || r.plan === 'discard') && !r.ok).length ?? 0;
   const done = rows?.some((r) => r.result) ?? false;
 
   return (
@@ -114,9 +115,9 @@ export function RemoveTestItems() {
           <DialogHeader>
             <DialogTitle>Remove test items</DialogTitle>
             <DialogDescription>
-              Every item whose title starts with “{TEST_TITLE_PREFIX.trim()}” or whose id starts with “{TEST_ID_PREFIX}
-              ”. Live ones are unpublished (hidden from the app, kept in the history); drafts never published are
-              discarded.
+              Only items whose id starts with “{TEST_ID_PREFIX}” and whose title starts with “{TEST_TITLE_PREFIX.trim()}
+              ”. Live ones are unpublished (hidden from the app, can be restored); drafts never published are discarded.
+              Nothing is deleted from the database, and real content is never touched.
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}
