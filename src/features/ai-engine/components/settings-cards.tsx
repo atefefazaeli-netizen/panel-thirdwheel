@@ -10,8 +10,18 @@ import type { AiSettingsForm } from '../schemas/ai';
 const PROVIDER_COPY: Record<AiProviderName, { title: string; line: string }> = {
   anthropic: { title: 'Anthropic', line: 'Effort controls depth; no temperature.' },
   openai: { title: 'OpenAI', line: 'Temperature is optional.' },
-  none: { title: 'None', line: 'AI off: the app uses its built-in copy.' },
+  none: { title: 'None', line: 'AI off for the features above: they use their built-in copy.' },
 };
+
+/**
+ * What these settings reach (server: every module that injects LLM_CLIENT, the runtime client that
+ * reads them). AI dishes (DISH_LLM_CLIENT) and server voice to text (TRANSCRIBER) are built from the
+ * API's environment only, so None and Fallback only never reach them.
+ */
+const COVERED_FEATURES =
+  'Third Ear replies, AI-made quizzes and games, quiz results, talk summaries, hints for a partner and text rewrites';
+const NOT_COVERED_NOTE =
+  'AI dishes for Cook together and voice to text on the server are set on the API server, not here. None and Fallback only don’t turn them off.';
 
 export function ProviderCard({ view, readOnly }: { view: AiSettingsView; readOnly: boolean }) {
   const { control } = useFormContext<AiSettingsForm>();
@@ -22,7 +32,7 @@ export function ProviderCard({ view, readOnly }: { view: AiSettingsView; readOnl
       <CardHeader>
         <CardTitle>Provider</CardTitle>
         <CardDescription>
-          Which model answers Third Ear and writes quiz results. API keys stay on the server and are never shown.
+          Which model writes the AI text for {COVERED_FEATURES}. API keys stay on the server and are never shown.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -66,9 +76,10 @@ export function ProviderCard({ view, readOnly }: { view: AiSettingsView; readOnl
           control={control}
           name="fallbackOnly"
           label="Fallback only"
-          description="Skip the model everywhere and answer with the built-in copy. Safety checks still run."
+          description="Skip the model for the features above and answer with their built-in copy. Safety checks still run."
           disabled={readOnly}
         />
+        <p className="text-xs text-muted-foreground">{NOT_COVERED_NOTE}</p>
       </CardContent>
     </Card>
   );
