@@ -178,7 +178,7 @@ export interface EntryTemplate extends GuideTemplate {
   /** Extra tabs the template can play on (`catalog.alsoPillars`). */
   also: Tab[];
   placement: Placement;
-  /** The template produces a winner, so its result could count in Our league (needs a server field). */
+  /** The template produces a winner: the league checkbox goes on these once the server stores it (docs/CONTENT_ENTRY_SERVER_NEEDS.md). */
   winner: boolean;
 }
 
@@ -402,7 +402,7 @@ export const OCCASION_WORDS = {
 } as const;
 export const TIME_WORDS = { evening: 'Evening', weekend: 'Weekend', late: 'Late night' } as const;
 export const AUDIENCE_WORDS = { women: 'Women', men: 'Men' } as const;
-/** Relationship stage (owner, 27 Nov): needs a content field and a ranking rule on the server first. */
+/** Relationship stage (owner, 27 Nov): not in the form until the server has its field (docs/CONTENT_ENTRY_SERVER_NEEDS.md). */
 export const STAGES = ['0 to 6 months', '6 months to 1 year', '1 to 3 years', 'More than 3 years'] as const;
 
 /* ---------- Time and the card's meta line, from the template ---------- */

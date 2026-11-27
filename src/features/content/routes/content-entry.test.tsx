@@ -221,7 +221,8 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.paste('Our first flat\nThe airport\nMoving day\nThe beach\nMeeting the parents\nThe proposal');
     await user.click(screen.getByRole('button', { name: /^Add 6/ }));
     await waitFor(() => expect(send).toBeEnabled());
-    expect(screen.getByText(/Our league/)).toBeInTheDocument();
+    // Our league and relationship stage wait for the server (docs/CONTENT_ENTRY_SERVER_NEEDS.md).
+    expect(screen.queryByText(/Our league|Most relevant for couples/)).toBeNull();
     await user.click(send);
     await waitFor(() => expect(db().content.items.get('test-our-places')?.draft?.state).toBe('in_review'));
   });

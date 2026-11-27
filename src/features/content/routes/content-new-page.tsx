@@ -212,7 +212,7 @@ function EntryForm({
             onWhere={setWhere}
           />
           <WhoStep et={et} skin={skin} placement={placement} who={who} onWho={setWho} />
-          <RankingStep et={et} occasion={rank[0]} time={rank[1]} audience={rank[2]} onChange={setRank} />
+          <RankingStep occasion={rank[0]} time={rank[1]} audience={rank[2]} onChange={setRank} />
           <Step
             n={6}
             title="Content"

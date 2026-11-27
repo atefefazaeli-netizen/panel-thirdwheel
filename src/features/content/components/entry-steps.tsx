@@ -13,7 +13,6 @@ import {
   NIGHTS_IN_COOK,
   NIGHTS_IN_GAMES,
   OCCASION_WORDS,
-  STAGES,
   storedHome,
   TAB_LABEL,
   TABS,
@@ -583,13 +582,11 @@ function OneOf<K extends string>({
 }
 
 export function RankingStep({
-  et,
   occasion,
   time,
   audience,
   onChange,
 }: {
-  et: EntryTemplate;
   occasion: One<keyof typeof OCCASION_WORDS>;
   time: One<keyof typeof TIME_WORDS>;
   audience: One<keyof typeof AUDIENCE_WORDS>;
@@ -606,21 +603,6 @@ export function RankingStep({
       tag="Optional"
       hint="Never shown to users. A tag only lifts the item for the couples it suits most; nothing is hidden. One value per tag for now."
     >
-      <div className="flex flex-col gap-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-          Most relevant for couples together
-          <Badge variant="outline" className="font-normal">
-            Needs the server update
-          </Badge>
-        </p>
-        <div className="flex flex-wrap gap-1.5" aria-label="Relationship stage">
-          {STAGES.map((s) => (
-            <Chip key={s} on={false} disabled>
-              {s}
-            </Chip>
-          ))}
-        </div>
-      </div>
       <OneOf
         label="Occasion · rises in the 14 days before"
         words={OCCASION_WORDS}
@@ -639,17 +621,6 @@ export function RankingStep({
         value={audience}
         onChange={(v) => onChange({ audience: v })}
       />
-      {et.winner && (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-semibold">Our league</span>
-          <Badge variant="outline" className="font-normal">
-            Needs the server update
-          </Badge>
-          <span className="text-muted-foreground">
-            This game has a winner, so it can count once the server stores it.
-          </span>
-        </p>
-      )}
     </Step>
   );
 }
