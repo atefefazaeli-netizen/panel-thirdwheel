@@ -35,6 +35,7 @@ import {
   type GatedIssue,
   type TemplateLimits,
 } from '../lib/limits';
+import { pasteLines } from '../lib/entry';
 import { templateFields, useTemplateIssues } from '../hooks/use-template-issues';
 import type { EditorValues } from '../schemas/editor';
 
@@ -222,6 +223,95 @@ function FixedNode({
   );
 }
 
+/**
+ * A pasted line as a new entry of this list: text entries take the whole line; object entries fill
+ * their fields in order, "|" between them, and a list field (Pick one's options) takes the rest.
+ */
+function pastedEntry(node: Extract<FormNode, { kind: 'list' }>, parts: string[]): unknown {
+  if (node.item === 'text') return parts.join(' | ');
+  const entry = emptyEntry(node) as Json;
+  let at = 0;
+  for (const child of node.item) {
+    const key = child.path.split('.').pop()!.replace(/\[\]$/, '');
+    if (child.kind === 'text') entry[key] = parts[at++] ?? '';
+    else if (child.kind === 'number') {
+      const n = Number(parts[at++]);
+      if (Number.isFinite(n) && parts[at - 1] !== '') entry[key] = n;
+    } else if (child.kind === 'list' && child.item === 'text') {
+      const rest = parts.slice(at).filter(Boolean);
+      at = parts.length;
+      const now = Array.isArray(entry[key]) ? (entry[key] as unknown[]) : [];
+      entry[key] = rest.length ? [...rest, ...now.slice(rest.length)] : now;
+    }
+  }
+  return entry;
+}
+
+/** What one pasted line holds, in field order: "Question | Option 1 | Option 2 | Option 3". */
+function pasteShape(node: Extract<FormNode, { kind: 'list' }>): string | null {
+  if (node.item === 'text') return node.itemLabel;
+  const parts: string[] = [];
+  for (const child of node.item) {
+    if (child.kind === 'text' || child.kind === 'number') parts.push(child.label);
+    else if (child.kind === 'list' && child.item === 'text') {
+      parts.push(`${child.itemLabel} 1`, `${child.itemLabel} 2`, '…');
+      break;
+    } else if (child.kind === 'list') return null;
+  }
+  return parts.length ? parts.join(' | ') : null;
+}
+
+function PasteBox({
+  node,
+  list,
+  max,
+  ctx,
+  path,
+}: {
+  node: Extract<FormNode, { kind: 'list' }>;
+  list: unknown[];
+  max: number | undefined;
+  ctx: Ctx;
+  path: string;
+}) {
+  const [text, setText] = React.useState('');
+  const shape = pasteShape(node);
+  if (!shape) return null;
+  const id = `paste-${path}`;
+  const room = max === undefined ? Infinity : max - list.length;
+  return (
+    <details className="rounded-md border border-dashed p-2 text-sm">
+      <summary className="cursor-pointer text-xs font-medium">Paste several at once</summary>
+      <div className="mt-2 flex flex-col gap-2">
+        <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
+          One {node.itemLabel.toLowerCase()} per line{shape.includes('|') ? `, written as: ${shape}` : ''}
+        </Label>
+        <Textarea id={id} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={shape} />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="w-fit"
+          disabled={!text.trim() || room <= 0}
+          onClick={() => {
+            const lines = pasteLines(text).slice(0, room);
+            ctx.set(path, [...list, ...lines.map((parts) => pastedEntry(node, parts))]);
+            setText('');
+          }}
+        >
+          Add {Math.min(pasteLines(text).length, room === Infinity ? Number.MAX_SAFE_INTEGER : room) || ''}{' '}
+          {node.label.toLowerCase()}
+        </Button>
+        {Number.isFinite(room) && pasteLines(text).length > room && (
+          <p className="text-xs text-warning">
+            Only {room} more fit: this list takes at most {max}.
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
 /** The text of a list entry: a string, or the first text key of an object entry (older formats). */
 const entryTextKey = (entry: unknown) =>
   isObj(entry)
@@ -367,6 +457,9 @@ function ListNode({ node, indexes, ctx }: { node: Extract<FormNode, { kind: 'lis
           Add {node.itemLabel.toLowerCase()}
         </Button>
       )}
+      {!ctx.readOnly && !node.fixedLength && indexes.length === 0 && (
+        <PasteBox node={node} list={list} max={max} ctx={ctx} path={path} />
+      )}
     </fieldset>
   );
 }
@@ -478,6 +571,7 @@ export function TemplateForm({
   pillar,
   live,
   readOnly,
+  entry = false,
 }: {
   spec: ContentLimitsSpec;
   template: TemplateLimits;
@@ -485,6 +579,8 @@ export function TemplateForm({
   /** Live, the baseline approve measures against (null for a new item). */
   live: ContentSnapshot | null;
   readOnly: boolean;
+  /** The new-item flow: skin and template were chosen earlier, so neither is repeated here. */
+  entry?: boolean;
 }) {
   const { control, setValue, getValues } = useFormContext<EditorValues>();
   const raw = useWatch({ control, name: 'raw' });
@@ -516,10 +612,11 @@ export function TemplateForm({
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Template</p>
             <p className="font-medium">{t.name}</p>
             <p className="text-xs text-muted-foreground">
-              {t.type} · {t.modes.map((m) => MODE_LABEL[m]).join(', ')} · ends: {t.ending}
+              {entry ? '' : `${t.type} · `}
+              {t.modes.map((m) => MODE_LABEL[m]).join(', ')} · ends: {t.ending}
             </p>
           </div>
-          <SkinControl t={t} readOnly={readOnly} issues={issues} />
+          {!entry && <SkinControl t={t} readOnly={readOnly} issues={issues} />}
         </div>
         <p className="text-sm" role="status">
           {blocking ? (
@@ -560,7 +657,9 @@ export function TemplateForm({
       {nodes.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg border p-3 text-sm text-muted-foreground">
           <InfoIcon className="size-4" />
-          This template has no content to enter: the app fixes its copy. Fill in the Catalog tab.
+          {entry
+            ? 'Nothing else to write: the app fixes this template’s copy.'
+            : 'This template has no content to enter: the app fixes its copy. Fill in the Catalog tab.'}
         </p>
       ) : (
         <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">

@@ -1,0 +1,425 @@
+// The content entry flow (owner, 27 Nov, "Content entry flow" v2): skin first, then the template,
+// where it shows, who sees it, ranking, the content and a review as the app shows it. Pure: this file
+// turns the person's choices into the catalog fields the API stores, so nobody types a technical
+// value. World and category keys are the app's own (app src/features/explore/catalog.ts `TILES`,
+// labels from sections.ts `SECTION_LABEL`); the person sees the labels, the snapshot keeps the keys.
+
+import { GUIDE_TEMPLATES, type GuideTemplate } from './guide';
+
+export type Tab = 'quiz' | 'play' | 'do';
+export type Skin = 'light' | 'spicy';
+export const TABS: readonly Tab[] = ['quiz', 'play', 'do'];
+export const TAB_LABEL: Record<Tab, string> = { quiz: 'Quiz', play: 'Play', do: 'Do' };
+
+type Json = Record<string, unknown>;
+
+export interface Category {
+  /** The stored key (`catalog.sub`). */
+  key: string;
+  /** What the app shows. */
+  label: string;
+}
+export interface World {
+  id: string;
+  label: string;
+  /** Empty: the world has no categories inside (Play worlds, Thoughtful surprises, Family days). */
+  cats: Category[];
+}
+
+const c = (key: string, label = key): Category => ({ key, label });
+
+/** Quiz worlds and their categories, in the app's order (Clear the air is hidden in Release 1). */
+export const QUIZ_WORLDS: readonly World[] = [
+  {
+    id: 'laughs',
+    label: 'Laughs',
+    cats: [
+      c('Guess My Answer'),
+      c('Would You Rather'),
+      c('Hot Takes'),
+      c('Never Have I Ever'),
+      c('Story with a Twist'),
+    ],
+  },
+  {
+    id: 'know-me',
+    label: 'Know Me',
+    cats: [
+      c('The Basics', 'A little about me'),
+      c('Before Us', 'Life before we met'),
+      c('Ways I Feel Loved', 'How I feel loved'),
+      c('36 Questions'),
+      c('Growing Up'),
+      c('Inner World'),
+      c('Moods & Stress', 'Moods & stress'),
+      c('Personality Play', 'My personality'),
+    ],
+  },
+  {
+    id: 'us',
+    label: 'Us two',
+    cats: [
+      c('Our Story'),
+      c('Check-in'),
+      c('Appreciation', 'What I love about you'),
+      c('Rules of Us', 'Our ground rules'),
+      c('Everyday Us', 'Everyday us'),
+      c('Picking Your Battles'),
+    ],
+  },
+  {
+    id: 'real-life',
+    label: 'Real Life',
+    cats: [
+      c('Money Talks', 'Money matters'),
+      c('Home & Chores', 'Sharing chores'),
+      c('In-laws & Family'),
+      c('Work & Ambition', 'Work & ambitions'),
+      c('Health & Body', 'Health & body'),
+      c('Time & Space', 'Together & apart'),
+      c('Phones & Socials', 'Phones & social media'),
+      c('Friends & Social Life'),
+    ],
+  },
+  {
+    id: 'future',
+    label: 'Future',
+    cats: [
+      c('Bucket List'),
+      c('Kids & Family Plans'),
+      c('Next Steps'),
+      c('Future Us', 'Our future'),
+      c('My Dreams, Your Dreams', 'Our individual dreams'),
+      c('Values', 'Values & choices'),
+      c('Faith & Meaning', 'Beliefs & meaning'),
+      c('Culture & Roots', 'Culture & roots'),
+      c('Someday Talks', 'Someday Talks (opt-in)'),
+      c('World & Us'),
+      c('Legacy', 'Our legacy'),
+    ],
+  },
+];
+
+/** The Spicy world: the only world a Spicy item lives in. */
+export const SPICY_WORLD: World = {
+  id: 'spicy',
+  label: 'Spicy',
+  cats: [
+    c('Our ground rules', 'Intimacy boundaries'),
+    c('Peak Moments', 'Favorite moments'),
+    c('Strangers Again', 'Rediscovering us'),
+    c('Grey Area'),
+    c('Off Limits'),
+    c('Just Imagine'),
+    c('Slow Burn'),
+    c('In Their Element', 'What draws me to you'),
+    c('Say It To Me'),
+    c('You or Me'),
+    c('Never Have I Ever'),
+  ],
+};
+
+/** Play worlds: the quiz worlds' tiles, with no categories inside. */
+export const PLAY_WORLDS: readonly World[] = QUIZ_WORLDS.map((w) => ({ id: w.id, label: w.label, cats: [] }));
+
+/** Do worlds an Outdoor item can sit in (Nights in is for games and Cook together; Spicy is never Out). */
+export const OUT_WORLDS: readonly World[] = [
+  {
+    id: 'eat-drink',
+    label: 'Eat & drink',
+    cats: ['Restaurants', 'Brunch', 'Bars', 'Cafés', 'Tastings', 'Food trucks'].map((k) => c(k)),
+  },
+  {
+    id: 'events',
+    label: 'Events',
+    cats: ['Concerts', 'Comedy', 'Theater', 'Cinema', 'Festivals', 'Markets', 'Exhibitions', 'Sports'].map((k) => c(k)),
+  },
+  {
+    id: 'outdoors',
+    label: 'Outdoors',
+    cats: ['Walks', 'Hikes', 'Picnics', 'Beach', 'Parks & gardens', 'Stargazing', 'On the water'].map((k) => c(k)),
+  },
+  { id: 'move', label: 'Move', cats: ['Racket sports', 'Climbing', 'Dance', 'Bike', 'Run', 'Yoga'].map((k) => c(k)) },
+  {
+    id: 'make',
+    label: 'Make',
+    cats: ['Pottery', 'Cooking class', 'Paint & sip', 'Workshops', 'Kits'].map((k) => c(k)),
+  },
+  {
+    id: 'relax',
+    label: 'Relax',
+    cats: [c('Spa'), c('Massage'), c('Sauna'), c('Hot springs'), c('Slow day', 'Take it easy')],
+  },
+  {
+    id: 'getaways',
+    label: 'Getaways',
+    cats: ['Day trips', 'One night away', 'Cabins', 'City breaks', 'Road trips'].map((k) => c(k)),
+  },
+  { id: 'send', label: 'Thoughtful surprises', cats: [] },
+  { id: 'family', label: 'Family days', cats: [] },
+];
+
+/** Where a Do game or Cook together sits on the Do tab: set by the template, never chosen. */
+export const NIGHTS_IN_GAMES = {
+  world: 'nights-in',
+  worldLabel: 'Nights in',
+  cat: c('From your quizzes', 'From our quiz answers'),
+};
+export const NIGHTS_IN_COOK = { world: 'nights-in', worldLabel: 'Nights in', cat: c('Cook together') };
+
+/** How an entry template is placed on its home tab. */
+export type Placement = 'worlds' | 'nights-in-games' | 'cook' | 'outdoor';
+
+export interface EntryTemplate extends GuideTemplate {
+  /** The guide's home tab. */
+  home: Tab;
+  /** The tab the item is saved with today (`pillar`), when it differs from the guide's home tab. */
+  savedHome?: Tab;
+  /** Extra tabs the template can play on (`catalog.alsoPillars`). */
+  also: Tab[];
+  placement: Placement;
+  /** The template produces a winner, so its result could count in Our league (needs a server field). */
+  winner: boolean;
+}
+
+const META: Record<number, Pick<EntryTemplate, 'home' | 'also' | 'placement' | 'winner' | 'savedHome'>> = {
+  1: { home: 'quiz', also: [], placement: 'worlds', winner: false },
+  2: { home: 'quiz', also: [], placement: 'worlds', winner: false },
+  3: { home: 'quiz', also: [], placement: 'worlds', winner: false },
+  4: { home: 'quiz', also: ['play'], placement: 'worlds', winner: false },
+  5: { home: 'quiz', also: [], placement: 'worlds', winner: false },
+  6: { home: 'quiz', also: [], placement: 'worlds', winner: false },
+  // Card deck, Draw & guess and Rock paper scissors: Play in the guide. New items are saved on Do
+  // (the shape the app was tested with on 26 Nov) and listed on Play as an extra tab, until the app
+  // is checked with Play as their home.
+  7: { home: 'play', savedHome: 'do', also: ['do'], placement: 'nights-in-games', winner: false },
+  8: { home: 'do', also: ['play'], placement: 'nights-in-games', winner: false },
+  9: { home: 'do', also: ['play'], placement: 'nights-in-games', winner: false },
+  10: { home: 'do', also: ['play'], placement: 'nights-in-games', winner: false },
+  11: { home: 'do', also: ['play'], placement: 'nights-in-games', winner: false },
+  12: { home: 'play', savedHome: 'do', also: ['do'], placement: 'nights-in-games', winner: true },
+  13: { home: 'play', savedHome: 'do', also: ['do'], placement: 'nights-in-games', winner: true },
+  14: { home: 'play', also: [], placement: 'worlds', winner: true },
+  15: { home: 'do', also: [], placement: 'cook', winner: false },
+  16: { home: 'do', also: [], placement: 'outdoor', winner: false },
+};
+
+export const ENTRY_TEMPLATES: readonly EntryTemplate[] = GUIDE_TEMPLATES.map((g) => ({ ...g, ...META[g.n]! }));
+
+/** The tab an item of this template is stored on (`pillar`). */
+export const storedHome = (t: EntryTemplate): Tab => t.savedHome ?? t.home;
+/** The tabs it shows on besides its stored home: the guide's also-tabs, plus the guide's home when stored elsewhere. */
+export const extraTabs = (t: EntryTemplate): Tab[] => {
+  const home = storedHome(t);
+  return TABS.filter((k) => k !== home && (k === t.home || t.also.includes(k)));
+};
+
+/** The API template key a guide template opens for a skin, or null when it has no such skin. */
+export function variantFor(t: GuideTemplate, skin: Skin): { template: string; label: string } | null {
+  if (!t.variants.length) return null;
+  const own = t.variants.find((v) => v.skin === skin);
+  if (own) return { template: own.template, label: own.label };
+  // You or Me: one template per skin, named in the label.
+  if (t.n === 4) {
+    const v = t.variants[skin === 'light' ? 0 : 1];
+    return v ? { template: v.template, label: v.label } : null;
+  }
+  // Templates without a skin choice are Light only.
+  return skin === 'light' && !t.variants.some((v) => v.skin)
+    ? { template: t.variants[0]!.template, label: t.variants[0]!.label }
+    : null;
+}
+
+/** Templates listed under a tab for a skin: the ones whose guide home or extra tabs include it. */
+export function templatesFor(tab: Tab, skin: Skin): EntryTemplate[] {
+  return ENTRY_TEMPLATES.filter(
+    (t) =>
+      (t.home === tab || t.also.includes(tab)) && (variantFor(t, skin) || (!t.variants.length && skin === 'light')),
+  );
+}
+
+export const entryTemplateOf = (apiTemplate: string | undefined | null): EntryTemplate | null =>
+  (apiTemplate && ENTRY_TEMPLATES.find((t) => t.variants.some((v) => v.template === apiTemplate))) || null;
+
+/* ---------- Where it shows ---------- */
+
+/** What the person ticked, per tab. Home-tab worlds and categories can be many; an extra tab holds one world and at most one category. */
+export interface PlacementChoice {
+  /** Home tab: ticked category keys (Quiz, Outdoor), in tick order. */
+  cats: string[];
+  /** Home tab: ticked worlds without categories (Play worlds, Thoughtful surprises, Family days). */
+  worlds: string[];
+  /** Extra tabs switched on, with their one world (and category). */
+  extra: Partial<Record<Tab, { world: string; cat?: string } | null>>;
+}
+
+export const emptyPlacement = (): PlacementChoice => ({ cats: [], worlds: [], extra: {} });
+
+/** The worlds a home tab offers for this template and skin. */
+export function homeWorlds(t: EntryTemplate, skin: Skin): readonly World[] {
+  if (skin === 'spicy') return [SPICY_WORLD];
+  const home = storedHome(t);
+  if (t.placement === 'outdoor') return OUT_WORLDS;
+  if (home === 'quiz') return QUIZ_WORLDS;
+  if (home === 'play') return PLAY_WORLDS;
+  return [];
+}
+
+/** The worlds an extra tab offers. Do extra tabs are fixed (Nights in › From our quiz answers). */
+export function extraWorlds(tab: Tab, skin: Skin): readonly World[] {
+  if (tab === 'do') return [];
+  if (skin === 'spicy') return [{ ...SPICY_WORLD, cats: tab === 'play' ? [] : SPICY_WORLD.cats }];
+  return tab === 'play' ? PLAY_WORLDS : QUIZ_WORLDS;
+}
+
+const worldOfCat = (worlds: readonly World[], key: string) => worlds.find((w) => w.cats.some((x) => x.key === key));
+
+/** The catalog fields for where the item shows. */
+export function placementCatalog(t: EntryTemplate, skin: Skin, p: PlacementChoice): Json {
+  const out: Json = {};
+  if (t.placement === 'nights-in-games' && storedHome(t) === 'do') {
+    out.category = NIGHTS_IN_GAMES.world;
+    out.sub = NIGHTS_IN_GAMES.cat.key;
+  } else if (t.placement === 'cook') {
+    out.category = NIGHTS_IN_COOK.world;
+    out.sub = NIGHTS_IN_COOK.cat.key;
+  } else {
+    const worlds = homeWorlds(t, skin);
+    const fromCats = p.cats.map((k) => worldOfCat(worlds, k)?.id).filter((x): x is string => !!x);
+    const ticked = [...new Set([...fromCats, ...p.worlds.filter((w) => worlds.some((x) => x.id === w))])];
+    const cats = p.cats.filter((k) => !!worldOfCat(worlds, k));
+    if (ticked.length) out.category = ticked[0];
+    if (ticked.length > 1) out.alsoIn = ticked.slice(1);
+    if (cats.length) out.sub = cats[0];
+    if (cats.length > 1) out.alsoSubs = cats.slice(1);
+  }
+  const also: Json[] = [];
+  for (const tab of extraTabs(t)) {
+    const e = p.extra[tab];
+    if (!e) continue;
+    if (tab === 'do') also.push({ pillar: 'do', category: NIGHTS_IN_GAMES.world, sub: NIGHTS_IN_GAMES.cat.key });
+    else if (e.world)
+      also.push({ pillar: tab, category: skin === 'spicy' ? 'spicy' : e.world, ...(e.cat ? { sub: e.cat } : {}) });
+  }
+  out.alsoPillars = also;
+  return out;
+}
+
+/** What still needs a choice before the item can be saved, in words. */
+export function placementProblems(t: EntryTemplate, skin: Skin, p: PlacementChoice): string[] {
+  const out: string[] = [];
+  const cat = placementCatalog(t, skin, p);
+  if (!cat.category)
+    out.push(
+      `Where it shows: tick at least one ${homeWorlds(t, skin).some((w) => w.cats.length) ? 'category' : 'world'} on ${TAB_LABEL[storedHome(t)]}.`,
+    );
+  for (const tab of extraTabs(t)) {
+    const e = p.extra[tab];
+    if (e && tab !== 'do' && !e.world)
+      out.push(`Where it shows: pick a world on ${TAB_LABEL[tab]}, or switch ${TAB_LABEL[tab]} off.`);
+  }
+  return out;
+}
+
+/** The categories and worlds ticked, as the app labels them (for the review line). */
+export function placementLines(t: EntryTemplate, skin: Skin, p: PlacementChoice): string[] {
+  const cat = placementCatalog(t, skin, p);
+  const lines: string[] = [];
+  const label = (worlds: readonly World[], id: unknown) => worlds.find((w) => w.id === id)?.label ?? String(id ?? '');
+  const catLabel = (key: string) =>
+    [...QUIZ_WORLDS, SPICY_WORLD, ...OUT_WORLDS].flatMap((w) => w.cats).find((x) => x.key === key)?.label ??
+    (key === NIGHTS_IN_GAMES.cat.key ? NIGHTS_IN_GAMES.cat.label : key);
+  const home = storedHome(t);
+  if (cat.category) {
+    const worlds =
+      cat.category === 'nights-in' ? [{ id: 'nights-in', label: 'Nights in', cats: [] }] : homeWorlds(t, skin);
+    const ws = [cat.category, ...((cat.alsoIn as string[]) ?? [])].map((w) => label(worlds, w)).join(', ');
+    const cs = [cat.sub, ...((cat.alsoSubs as string[]) ?? [])].filter((x): x is string => !!x).map(catLabel);
+    lines.push(`${TAB_LABEL[home]} › ${ws}${cs.length ? ` › ${cs.join(', ')}` : ''}`);
+  }
+  for (const a of (cat.alsoPillars as { pillar: Tab; category: string; sub?: string }[]) ?? []) {
+    const worlds =
+      a.pillar === 'do'
+        ? [{ id: 'nights-in', label: 'Nights in', cats: [] }]
+        : [...extraWorlds(a.pillar, skin), SPICY_WORLD];
+    lines.push(`${TAB_LABEL[a.pillar]} › ${label(worlds, a.category)}${a.sub ? ` › ${catLabel(a.sub)}` : ''}`);
+  }
+  return lines;
+}
+
+/* ---------- Where pill ---------- */
+
+export type WhereValue = 'anywhere' | 'home' | 'out' | 'outside' | 'apart';
+export const WHERE_WORDS: Record<WhereValue, string> = {
+  anywhere: 'Anywhere',
+  home: 'At home',
+  out: 'Out (venues)',
+  outside: 'Outside (free places)',
+  apart: 'Apart',
+};
+
+/** The places this template can be played (Anywhere is always on). */
+export const whereOptions = (t: EntryTemplate): WhereValue[] =>
+  t.placement === 'outdoor' ? ['anywhere', 'out', 'outside'] : ['anywhere', 'home', 'apart'];
+
+export function defaultWhere(t: EntryTemplate): WhereValue[] {
+  if (t.placement === 'outdoor') return ['anywhere', 'outside'];
+  if (t.placement === 'nights-in-games') return ['anywhere', 'home'];
+  return ['anywhere', 'home', 'apart'];
+}
+
+/* ---------- Who sees it ---------- */
+
+export type Who = 'everyone' | 'kids' | 'ld';
+export const WHO_LABEL: Record<Who, string> = {
+  everyone: 'Everyone',
+  kids: 'Families with kids only',
+  ld: 'Long-distance couples only',
+};
+
+/** When the skin or a ticked category already decides who sees it: the stored value and why. */
+export function forcedWho(skin: Skin, p: PlacementChoice, t: EntryTemplate): { only: string; why: string } | null {
+  if (skin === 'spicy')
+    return { only: 'spicy', why: 'Adults with Spicy on. Never in Family mode, Out or notifications.' };
+  if (t.placement === 'outdoor' && p.worlds.includes('send'))
+    return { only: 'ld', why: 'Long-distance couples only: Thoughtful surprises is their world.' };
+  if (t.placement === 'outdoor' && p.worlds.includes('family'))
+    return { only: 'kids', why: 'Families with kids only: Family days is their world.' };
+  if (p.cats.includes('Someday Talks')) return { only: 'opt-in', why: 'Couples who turned on Someday Talks.' };
+  return null;
+}
+
+export const onlyFor = (skin: Skin, p: PlacementChoice, t: EntryTemplate, who: Who): string | null =>
+  forcedWho(skin, p, t)?.only ?? (who === 'everyone' ? null : who);
+
+/* ---------- Ranking (one value each today: ADMIN_API.md › Content › Validation) ---------- */
+
+export const OCCASION_WORDS = {
+  anniversary: 'Anniversary',
+  birthday: 'Birthday',
+  celebration: 'Celebration',
+  gift: 'Gift',
+} as const;
+export const TIME_WORDS = { evening: 'Evening', weekend: 'Weekend', late: 'Late night' } as const;
+export const AUDIENCE_WORDS = { women: 'Women', men: 'Men' } as const;
+/** Relationship stage (owner, 27 Nov): needs a content field and a ranking rule on the server first. */
+export const STAGES = ['0 to 6 months', '6 months to 1 year', '1 to 3 years', 'More than 3 years'] as const;
+
+/* ---------- Time and the card's meta line, from the template ---------- */
+
+export function timing(t: EntryTemplate): { minutes: number; duration: string; meta: string } {
+  if (t.placement === 'outdoor') return { minutes: 45, duration: 'Under 1 hr', meta: 'Under 1 hr · Outside' };
+  if (t.placement === 'cook') return { minutes: 35, duration: 'Under 1 hr', meta: 'Under 1 hr · At home' };
+  if (t.group === 'quiz') return { minutes: 5, duration: 'Under 5 min', meta: 'Under 5 min · One phone' };
+  return { minutes: 20, duration: 'Under 30 min', meta: 'Under 30 min · At home' };
+}
+
+/* ---------- Paste several ---------- */
+
+/** One pasted line split into parts: "Question | Option 1 | Option 2". */
+export const pasteLines = (text: string): string[][] =>
+  text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => l.split('|').map((x) => x.trim()));

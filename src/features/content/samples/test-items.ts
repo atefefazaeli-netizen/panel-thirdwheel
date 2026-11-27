@@ -82,7 +82,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'pick-one-spicy',
     'Pick one: After dark',
     'quiz-turn',
-    { ...spicy, sub: 'Rediscovering us', screen: 'Quiz 4' },
+    { ...spicy, sub: 'Strangers Again', screen: 'Quiz 4' },
     {
       intro: 'Pick what feels right tonight. Pass is always fine.',
       cards: [
@@ -114,7 +114,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'fill-the-blank',
     'Fill the blank: How we do things',
     'quiz-turn',
-    { category: 'us', sub: 'Everyday us', screen: 'fill-the-blank' },
+    { category: 'us', sub: 'Everyday Us', screen: 'fill-the-blank' },
     {
       intro: 'Finish each sentence so it’s true for you.',
       cards: [
@@ -204,7 +204,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'you-or-me-spicy',
     'You or Me: After dark',
     'quiz-turn',
-    { ...spicy, sub: 'Rediscovering us', screen: 'spin-the-bottle' },
+    { ...spicy, sub: 'Strangers Again', screen: 'spin-the-bottle' },
     {
       intro: 'Tap who the bottle should point at. Pass is always fine.',
       cards: [
@@ -249,7 +249,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'never-have-i-ever-spicy',
     'Never have I ever: Late night',
     'type-quiz',
-    { ...spicy, sub: 'Favorite moments', screen: 'V-NH', type: 'V-NH' },
+    { ...spicy, sub: 'Peak Moments', screen: 'V-NH', type: 'V-NH' },
     {
       intro: 'Hold the card to peek, then answer. Pass is always fine.',
       deck: {
@@ -274,7 +274,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'open-answer',
     'Open answer: Little things',
     'type-quiz',
-    { category: 'know-me', sub: 'A little about me', screen: 'V-TX', type: 'V-TX', meta: 'Under 5 min · Two phones' },
+    { category: 'know-me', sub: 'The Basics', screen: 'V-TX', type: 'V-TX', meta: 'Under 5 min · Two phones' },
     {
       intro: 'Answer in your own words, then read each other’s.',
       deck: {
@@ -296,7 +296,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
     'open-answer-spicy',
     'Open answer: What draws me to you',
     'type-quiz',
-    { ...spicy, sub: 'What draws me to you', screen: 'V-TX', type: 'V-TX', meta: 'Under 5 min · Two phones' },
+    { ...spicy, sub: 'In Their Element', screen: 'V-TX', type: 'V-TX', meta: 'Under 5 min · Two phones' },
     {
       intro: 'Answer in your own words. Pass is always fine.',
       deck: {

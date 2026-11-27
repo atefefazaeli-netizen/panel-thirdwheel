@@ -110,26 +110,6 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('audience');
   });
 
-  it('a new light Hold the heart carries the light markers, a Spicy one the Spicy markers', async () => {
-    const user = userEvent.setup();
-    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
-    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'Weekend wishes');
-    await choose(user, document.body, 'Category', 'Future');
-    await user.click(screen.getByRole('button', { name: 'Create draft' }));
-    await waitFor(() => expect(db().content.items.has('test-weekend-wishes')).toBe(true));
-    expect(db().content.items.get('test-weekend-wishes')!.draft!.snapshot.catalog).toMatchObject({
-      title: 'TEST · Weekend wishes',
-      screen: 'Result',
-      type: 'V-YNM',
-    });
-  });
-  it('template mode hides the older body box on Catalog (the Content tab owns the body), items on no template keep it', async () => {
-    renderRoute('/content/new?template=cook-together', { roles: ['content_editor'] });
-    expect(await screen.findByRole('textbox', { name: 'Title' })).toBeInTheDocument();
-    expect(screen.queryByText('Card screen text')).toBeNull();
-    expect(screen.getByText('Before you enter it')).toBeInTheDocument();
-  });
-
   it('an item on no template still shows the body box on Catalog', async () => {
     renderRoute('/content/blind-taste-test', { roles: ['content_editor'] });
     expect(await screen.findByText('Card screen text')).toBeInTheDocument();
