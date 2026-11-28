@@ -54,6 +54,7 @@ export function ReviewQueuePage() {
   const details = useContentItems(all.map((i) => i.id));
   const detailOf = new Map(details.flatMap((q) => (q.data ? [[q.data.id, q.data] as const] : [])));
   const loadingSources = details.some((q) => q.isPending);
+  const failedSources = details.some((q) => q.isError);
   const counts = new Map<QueueSource, number>();
   for (const i of all) {
     const src = sourceOfItem(detailOf.get(i.id));
@@ -95,6 +96,8 @@ export function ReviewQueuePage() {
                 );
               })}
             </div>
+            {loadingSources && <p className="text-xs text-muted-foreground">Loading source filters gradually…</p>}
+            {failedSources && <p className="text-xs text-destructive">Some sources could not be loaded. Refresh to retry; source filters may be incomplete.</p>}
             {(queue.data?.meta.total ?? 0) > all.length && (
               <p className="text-xs text-muted-foreground">
                 Showing the first {all.length} of {queue.data?.meta.total}. The source filter covers these.

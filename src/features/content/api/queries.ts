@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useQueries } from '@tanstack/react-query';
 import { contentApi } from './content-api';
+import { ApiError } from '@/lib/api/errors';
 import type { ContentImportItem, ContentItem, ContentListQuery, ContentSnapshot, CreateContentInput } from './types';
 
 /** Query keys for the content feature. Invalidate `all` after any write. */
@@ -31,11 +32,33 @@ export const useLimitReport = () => useQuery({ queryKey: contentKeys.limitReport
 
 /**
  * Details for several items at once (the review queue needs each draft's provenance, which list
- * rows don't carry). Same cache entries as useContentItem.
+ * rows don't carry). Keep these separate from the selected item's query so selecting a row is not
+ * delayed behind the queue's background requests.
  */
-export const useContentItems = (ids: readonly string[]) =>
+let nextReviewRequest = 0;
+async function pacedReviewItem(id: string, signal: AbortSignal) {
+  const now = Date.now();
+  const slot = Math.max(now, nextReviewRequest);
+  nextReviewRequest = slot + (import.meta.env.MODE === 'test' ? 0 : 1000);
+  if (slot > now) await new Promise<void>((resolve) => setTimeout(resolve, slot - now));
+  if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+  return contentApi.get(id);
+}
+
+export const useContentItems = (ids: readonly string[], enabled = true) =>
   useQueries({
-    queries: ids.map((id) => ({ queryKey: contentKeys.item(id), queryFn: () => contentApi.get(id) })),
+    queries: ids.map((id) => ({
+      queryKey: [...contentKeys.item(id), 'review-source'] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => pacedReviewItem(id, signal),
+      enabled,
+      staleTime: 5 * 60_000,
+      retry: (count: number, error: Error) => error instanceof ApiError && error.status === 429 && count < 2,
+      retryDelay: (_attempt: number, error: Error) => {
+        if (!(error instanceof ApiError)) return 1000;
+        const at = typeof error.retryAt === 'number' ? error.retryAt : Date.parse(error.retryAt ?? '');
+        return Number.isFinite(at) ? Math.max(1000, at - Date.now()) : 60_000;
+      },
+    })),
   });
 
 export const useContentItem = (id: string) =>
