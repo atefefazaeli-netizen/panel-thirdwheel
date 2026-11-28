@@ -10,7 +10,7 @@ It is a single-page app built against the staff and admin API contract ([docs/AP
 
 ```bash
 npm ci
-VITE_API_URL=https://api.thirdwheel.app/api/v1 npm run build   # writes dist/
+VITE_API_URL=https://api.3thwheel.com/api/v1 npm run build    # writes dist/ (production today: panel.3thwheel.com; domain move: docs/DOMAIN_CHANGE.md)
 npm run check:prod-bundle                                      # CI: builds again and scans dist/
 ```
 
@@ -114,6 +114,8 @@ Every page and button is gated by the **permissions** the API sends with the ses
 | My account                                | `/account`                                    | any staff session                                                                                                                              |
 | Dashboard                                 | `/`                                           | `dashboard.read` (each count also needs its area's read permission)                                                                            |
 | Content (Catalog & Workbook CMS)          | `/content`, `/content/$id`, `/content/import` | `content.read`; edit/import `content.edit`, submit `content.submit`, approve `content.approve`, unpublish/restore/rollback `content.unpublish` |
+| New item (template first)                 | `/content/new`                                | `content.edit`; templates from `GET admin/content/limits`                                                                                      |
+| Limits report                             | `/content/limits`                             | `content.read`; live content that breaks its template                                                                                          |
 | Review queue (filter by source)           | `/review`                                     | `content.read`; approve and request changes `content.approve`                                                                                  |
 | Users and couples                         | `/users`, `/users/$id`                        | `users.read`; actions `users.signout`, `.suspend`, `.tags`, `.unlink`, `.delete`, `.plus`                                                      |
 | Safety log                                | `/safety`, `/safety/$id`                      | `safety.read`; review, notes, escalate `safety.handle`                                                                                         |

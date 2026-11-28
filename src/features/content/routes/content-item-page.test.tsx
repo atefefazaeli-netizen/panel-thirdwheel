@@ -38,7 +38,7 @@ describe('content item editor (mock API)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Approve and publish' }));
     expect(await screen.findByText('Not approved: the deck is too short')).toBeInTheDocument();
     expect(screen.getByText('This deck has 3 cards. Add at least 5 before it goes live.')).toBeInTheDocument();
-    expect(screen.getByText('Add cards in the editor and save, then send it for review again.')).toBeInTheDocument();
+    expect(screen.getByText('Fix it in the editor and save, then send it for review again.')).toBeInTheDocument();
     expect(db().content.items.get('scratch-and-do')!.live).toBeNull();
   });
 

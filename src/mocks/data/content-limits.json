@@ -1,0 +1,1206 @@
+{
+ "version": "2026-11-21.1",
+ "source": "Figma 9LtIKRlz23eCyhh9HarWzd › 1775:7 › Content to enter 1959:11793, content matrix 1816:18349, template tags 2087:*",
+ "templates": [
+  {
+   "template": "detail-page",
+   "name": "Detail page (every quiz and game)",
+   "row": "quiz",
+   "section": "1779:312",
+   "kind": "flow-part",
+   "type": "Flow part · every quiz & game",
+   "appliesTo": "Every item on a quiz or game board",
+   "modes": [
+    "together",
+    "later",
+    "solo",
+    "bothPhones"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Start opens the board",
+   "fields": [
+    {
+     "field": "catalog.title",
+     "label": "Title",
+     "rule": "required",
+     "figma": "title",
+     "severity": "error"
+    },
+    {
+     "field": "body.intro",
+     "alt": [
+      "body.howItPlays"
+     ],
+     "label": "Description",
+     "rule": "required",
+     "strict": true,
+     "severity": "error",
+     "figma": "description (required on every quiz; hidden until it is filled)"
+    },
+    {
+     "field": "body.intro",
+     "label": "Description",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "description (one line; any number must match the card count)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.intro",
+     "label": "Description",
+     "rule": "number-matches-count",
+     "optional": true,
+     "countOf": [],
+     "figma": "description (one line; any number must match the card count)",
+     "severity": "advice"
+    }
+   ],
+   "fixed": [
+    "Mode rows show the label only; the explanation lives in the steps",
+    "Last mode used is pre-selected (no content)"
+   ],
+   "notInModel": [
+    "Hero image (1 per card, 300 tall, Cut-out zine)",
+    "How it works: 3 steps per mode offered",
+    "Time is worked out from the card count (info only)"
+   ]
+  },
+  {
+   "template": "pick-one",
+   "name": "Quiz · Pick one",
+   "row": "quiz",
+   "section": "1779:318",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Quiz 4 Your turn quizzes (quiz-turn, screen \"Quiz 4\"), normal and spicy",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.cards",
+     "label": "questions",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards",
+     "label": "questions",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.cards[].text",
+     "label": "Question",
+     "rule": "required",
+     "figma": "per question: question",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards[].pick",
+     "label": "options",
+     "rule": "count",
+     "min": 3,
+     "max": 3,
+     "skipWhen": "scale",
+     "figma": "3 options (always), each a label; the app numbers them by position",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Hint “Choose one answer”",
+    "Options numbered 1, 2, 3 by position",
+    "“Something else” as the last option card (your own words, saved as free text)",
+    "Skip question (Spicy: Pass) on every card"
+   ],
+   "notInModel": [
+    "Something else allowed: `body.ownAnswer` (true / false, default true)",
+    "Overline (optional, e.g. TONIGHT): today the card `label` or `intro`"
+   ]
+  },
+  {
+   "template": "fill-the-blank",
+   "name": "Quiz · Fill the blank",
+   "row": "quiz",
+   "section": "1775:8",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Decks of type fill-the-blank (quiz-turn)",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.cards[].text",
+     "label": "Statement",
+     "rule": "required",
+     "figma": "per statement: sentence with the blank position marked",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards[].text",
+     "label": "Statement",
+     "rule": "blank",
+     "figma": "sentence with the blank position marked (“We ___ agree on…”)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.words",
+     "label": "Word set",
+     "rule": "fixed",
+     "values": [
+      "Always",
+      "Usually",
+      "Sometimes",
+      "Rarely",
+      "Never"
+     ],
+     "ordered": true,
+     "optional": true,
+     "figma": "Word set fixed: Always · Usually · Sometimes · Rarely · Never",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Word set: Always · Usually · Sometimes · Rarely · Never",
+    "Skip question (one skip per card)",
+    "Card colour follows the fixed order"
+   ],
+   "notInModel": [
+    "Deck hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "hold-the-heart",
+   "name": "Quiz · Hold the heart",
+   "row": "quiz",
+   "section": "1779:316",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Yes / No / Maybe decks (type-quiz V-YNM): Spicy skin for Spicy decks, Light skin for the others (not Kids, Q-6-05)",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "spicy",
+    "light"
+   ],
+   "ending": "Finished (06), then the Result page (3 states, both skins: where you match within one step, where you differ two or more apart), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.deck.cards[].text",
+     "label": "Statement",
+     "rule": "required",
+     "figma": "per statement: overline (deck · direction) + statement",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Labels: No / Not really / Maybe / Yes / Absolutely",
+    "Dot labels and hints",
+    "Spicy: the private line"
+   ],
+   "notInModel": [
+    "Overline direction (e.g. GREY AREA · RECEIVING): the app reads `direction` on a card when there is one"
+   ]
+  },
+  {
+   "template": "swipe-to-choose",
+   "name": "Quiz · You or Me · Swipe to choose",
+   "row": "quiz",
+   "section": "1779:317",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Who’s More Likely (G-1-03) and decks of type swipe-to-choose (quiz-turn)",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.cards",
+     "alt": [
+      "body.deck.rounds"
+     ],
+     "label": "statements",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards",
+     "alt": [
+      "body.deck.rounds"
+     ],
+     "label": "statements",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.cards[].text",
+     "alt": [
+      "body.deck.rounds[].q"
+     ],
+     "label": "Statement",
+     "rule": "required",
+     "figma": "per card: statement finishing “Who’s more likely to…”",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.answers",
+     "label": "Answers",
+     "rule": "fixed",
+     "values": [
+      "{me}",
+      "{p}",
+      "Both",
+      "Neither"
+     ],
+     "optional": true,
+     "figma": "Answers fixed: Sara / Alex / Both / Neither",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Answers: Sara / Alex / Both / Neither (couple photos)",
+    "Card colour from the fixed order"
+   ],
+   "notInModel": [
+    "Deck hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "spin-the-bottle",
+   "name": "Quiz · You or Me · Spin the bottle",
+   "row": "quiz",
+   "section": "1779:317",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Decks of type spin-the-bottle (quiz-turn, Spicy)",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "only",
+   "skins": [
+    "spicy"
+   ],
+   "ending": "Finished (06, spicy skin), then the reveal page (Quiz result, 3 states)",
+   "fields": [
+    {
+     "field": "body.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.cards",
+     "label": "statements",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.cards[].text",
+     "label": "Statement",
+     "rule": "required",
+     "figma": "per card: statement finishing “Who’s more likely to…”",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.answers",
+     "label": "Targets",
+     "rule": "fixed",
+     "values": [
+      "Both",
+      "{p}",
+      "Neither",
+      "{me}"
+     ],
+     "optional": true,
+     "figma": "Targets fixed: Both / Alex / Neither / Sara",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Targets: Both / Alex / Neither / Sara",
+    "Pass"
+   ],
+   "notInModel": [
+    "Deck hero (Cut-out zine, spicy palette)"
+   ]
+  },
+  {
+   "template": "never-have-i-ever",
+   "name": "Quiz · Never have I ever",
+   "row": "quiz",
+   "section": "1784:9876",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Never Have I Ever decks (type-quiz V-NH), normal and spicy",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.statements",
+     "label": "statements",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements",
+     "label": "statements",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 statements · {count} from the deck (dummy: 10); spicy: a separate deck of 8–15 spicy statements",
+     "severity": "advice"
+    },
+    {
+     "field": "body.deck.statements[].q",
+     "label": "Statement",
+     "rule": "required",
+     "figma": "per card: statement finishing “Never have I ever…”",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Answers: I have / Never (spicy: I have / I haven’t)",
+    "Spicy: Hold to peek"
+   ],
+   "notInModel": [
+    "Deck hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "open-answer",
+   "name": "Quiz · Open answer (type or voice)",
+   "row": "quiz",
+   "section": "1782:2224",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Free text quizzes (type-quiz V-TX), normal and spicy",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.questions",
+     "label": "questions",
+     "rule": "count",
+     "min": 5,
+     "max": 20,
+     "figma": "5–20 to go live",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.questions",
+     "label": "questions",
+     "rule": "count",
+     "min": 8,
+     "max": 15,
+     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.deck.questions[].q",
+     "label": "Question",
+     "rule": "required",
+     "figma": "per question: card number · question",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Voice hints",
+    "Shorter / Warmer",
+    "The field placeholder",
+    "Spicy: Pass on every answer screen"
+   ],
+   "notInModel": [
+    "Helper line (e.g. “Finish the sentence in your own words.”)",
+    "Sticker text (e.g. “Both answer, then reveal”)"
+   ]
+  },
+  {
+   "template": "partner-picks",
+   "name": "Quiz · Open answer › Partner picks",
+   "row": "quiz",
+   "section": "1782:2224",
+   "kind": "board",
+   "type": "Quiz",
+   "appliesTo": "Two Truths & a Lie (G-2-02, deck V-2T: prompts), Pick-up Duel (G-4-04, deck L-WJ: scenarios), Posting us online (Q-5-15, screen V-RU: cards)",
+   "modes": [
+    "together",
+    "later"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Finished, then the Result page (3 states), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.prompts",
+     "alt": [
+      "body.deck.prompt",
+      "body.deck.scenarios",
+      "body.cards"
+     ],
+     "label": "prompts",
+     "rule": "count",
+     "min": 5,
+     "strict": true,
+     "oneText": true,
+     "figma": "at least 5 prompts (“1 of 5”): three lines each from the one who started, one pick each from the other",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Three lines per prompt (Two Truths & a Lie: True line 1 of 2, True line 2 of 2, Now make one up)",
+    "Pick questions: “Which one of Sara’s lines is the lie?” · “Which one is your favourite?” · “Which rule do we keep?”",
+    "Done, then Right / Wrong on Two Truths & a Lie",
+    "No skip while writing"
+   ],
+   "notInModel": []
+  },
+  {
+   "template": "result-page",
+   "name": "Result page (every quiz)",
+   "row": "quiz",
+   "section": "1772:8663",
+   "kind": "flow-part",
+   "type": "Flow part · every quiz",
+   "appliesTo": "Every quiz (3 states: both answered, waiting, Just me)",
+   "modes": [
+    "together",
+    "later",
+    "solo"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Done, then Explore",
+   "fields": [],
+   "fixed": [
+    "Question text is reused from the quiz",
+    "Footer line"
+   ],
+   "notInModel": [
+    "Where you match / Where you differ items, Try this week ideas, What your answers suggest (AI result analysis, not panel content)"
+   ]
+  },
+  {
+   "template": "pick-a-card",
+   "name": "Card deck (Pick a Card)",
+   "row": "games",
+   "section": "2060:65198",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type pick-a-card (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished (“Deck done.”), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.cards",
+     "label": "cards",
+     "rule": "count",
+     "min": 5,
+     "figma": "at least 5 cards (a deal shows 3)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.cards",
+     "label": "cards",
+     "rule": "count",
+     "min": 12,
+     "figma": "12 or more, so the first four deals never repeat a card (Figma draws 3 × 9 deals)",
+     "severity": "advice"
+    },
+    {
+     "field": "body.deck.cards[].tag",
+     "label": "Card tag",
+     "rule": "required",
+     "figma": "per card: tag (e.g. Ten years out, Bucket list)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.cards[].text",
+     "label": "Card question",
+     "rule": "required",
+     "figma": "per card: question text",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.deal",
+     "label": "Cards per deal",
+     "rule": "setting",
+     "min": 3,
+     "max": 3,
+     "optional": true,
+     "figma": "3 cards per deal",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.rounds",
+     "label": "Deals",
+     "rule": "setting",
+     "min": 9,
+     "max": 9,
+     "optional": true,
+     "figma": "× 9 deals",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.decks[].words",
+     "label": "Act It Out words",
+     "rule": "count",
+     "min": 6,
+     "optional": true,
+     "figma": "Act It Out: 6 cards",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Headline, footers and deck names"
+   ],
+   "notInModel": [
+    "Game hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "act-it-out",
+   "name": "Card deck · Act It Out deck",
+   "row": "games",
+   "section": "2060:65198",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Charades: Our Memories (G-1-07, the Act It Out deck)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished (Head-to-head), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.prompts",
+     "label": "cards",
+     "rule": "count",
+     "min": 6,
+     "figma": "Act It Out: 6 cards",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.prompts[].answer",
+     "label": "Word or phrase",
+     "rule": "required",
+     "figma": "tag “Act this out” + word or phrase (e.g. Meeting the parents)",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Tag “Act this out”",
+    "Footer “No words. No pointing at things in the room.”",
+    "Deck name",
+    "Got it / Pass, 45 s timer"
+   ],
+   "notInModel": []
+  },
+  {
+   "template": "scratch-and-do",
+   "name": "Scratch",
+   "row": "games",
+   "section": "1779:314",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type scratch-and-do (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished, then Explore",
+   "fields": [
+    {
+     "field": "body.deck.dares",
+     "label": "dares",
+     "rule": "count",
+     "min": 5,
+     "figma": "at least 5 dares",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.dares",
+     "label": "dares",
+     "rule": "count",
+     "min": 8,
+     "figma": "8 dares per session",
+     "severity": "advice"
+    },
+    {
+     "field": "body.deck.dares[].tag",
+     "label": "Badge",
+     "rule": "required",
+     "figma": "per dare: badge (e.g. Together · 2 min, Out loud, Phones down)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.dares[].text",
+     "label": "Dare",
+     "rule": "required",
+     "figma": "per dare: dare text",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.headline",
+     "label": "Headline",
+     "rule": "fixed",
+     "values": [
+      "What’s under the foil?"
+     ],
+     "optional": true,
+     "figma": "Headlines fixed: “What’s under the foil?” → “Here’s your mission.”",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.revealed",
+     "label": "Revealed headline",
+     "rule": "fixed",
+     "values": [
+      "Here’s your mission."
+     ],
+     "optional": true,
+     "figma": "Headlines fixed: “What’s under the foil?” → “Here’s your mission.”",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "“What’s under the foil?” → “Here’s your mission.”"
+   ],
+   "notInModel": [
+    "Game hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "spin-and-play",
+   "name": "Spin wheel (Spin & Play)",
+   "row": "games",
+   "section": "2060:65196",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type spin-and-play (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished, then Explore",
+   "fields": [
+    {
+     "field": "body.deck.slices",
+     "label": "slices",
+     "rule": "count",
+     "min": 3,
+     "max": 8,
+     "figma": "3 to 8 slices, each a label + a prompt (the wheel draws as many equal slices as the deck has)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.slices[].label",
+     "label": "Slice label",
+     "rule": "required",
+     "figma": "each a label",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.slices[].prompt",
+     "label": "Slice prompt",
+     "rule": "required",
+     "figma": "each a prompt",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.spins",
+     "label": "Spins per round",
+     "rule": "setting",
+     "min": 8,
+     "max": 8,
+     "optional": true,
+     "figma": "8 spins per round",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Hint “Then swap”"
+   ],
+   "notInModel": [
+    "Game hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "date-slots",
+   "name": "Slots (Date Slots)",
+   "row": "games",
+   "section": "2060:65197",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type date-slots (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished, then Explore",
+   "fields": [
+    {
+     "field": "body.deck.reels",
+     "label": "reels",
+     "rule": "count",
+     "min": 3,
+     "max": 3,
+     "figma": "3 reels × 6 words: MOVE, WHERE, FOR",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.reels[].label",
+     "label": "Reel label",
+     "rule": "required",
+     "figma": "MOVE, WHERE, FOR",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.reels[].words",
+     "label": "words",
+     "rule": "count",
+     "min": 6,
+     "max": 6,
+     "figma": "3 reels × 6 words (18 words)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.pulls",
+     "label": "Pulls per session",
+     "rule": "setting",
+     "min": 10,
+     "max": 10,
+     "optional": true,
+     "figma": "10 pulls per session",
+     "severity": "error"
+    }
+   ],
+   "fixed": [],
+   "notInModel": [
+    "Game hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "beat-the-clock",
+   "name": "Timer challenge (Beat the Clock)",
+   "row": "games",
+   "section": "2060:65199",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type beat-the-clock (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Finished (“Clock beaten.”), then Explore",
+   "fields": [
+    {
+     "field": "body.deck.challenges",
+     "label": "challenges",
+     "rule": "count",
+     "min": 1,
+     "minFrom": "body.deck.rounds",
+     "figma": "1 challenge per round; deck of challenges",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.challenges[]",
+     "label": "Challenge",
+     "rule": "required",
+     "figma": "per challenge: challenge text + rule line (e.g. “Take turns. No repeats.”) + target count (10 answers)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.seconds",
+     "label": "Seconds",
+     "rule": "setting",
+     "min": 60,
+     "max": 60,
+     "optional": true,
+     "figma": "60 seconds fixed",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Ring and button copy",
+    "60 seconds"
+   ],
+   "notInModel": [
+    "Rule line and target count per challenge (today one line per challenge and one deck `target`)"
+   ]
+  },
+  {
+   "template": "draw-it",
+   "name": "Draw & guess (Draw It)",
+   "row": "games",
+   "section": "1779:315",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Draw It (G-1-06) and decks of type draw-it",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Final score, then Explore",
+   "fields": [
+    {
+     "field": "body.deck.words",
+     "label": "words",
+     "rule": "count",
+     "min": 6,
+     "figma": "6 words per game (3 each); per word: the word + 3 decoys from the same deck",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.words[]",
+     "label": "Word",
+     "rule": "required",
+     "figma": "per word: the word",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "60 seconds a word"
+   ],
+   "notInModel": []
+  },
+  {
+   "template": "rock-paper-scissors",
+   "name": "Rock paper scissors",
+   "row": "games",
+   "section": "2060:65201",
+   "kind": "board",
+   "type": "Game",
+   "appliesTo": "Decks of type rock-paper-scissors (do-home)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Final score, then back to where the game started",
+   "fields": [],
+   "fixed": [
+    "Win, lose and draw copy",
+    "The winner writes the dare (free text, in the game)"
+   ],
+   "notInModel": [
+    "Game hero (Cut-out zine)"
+   ]
+  },
+  {
+   "template": "finished",
+   "name": "Finished & Final score",
+   "row": "games",
+   "section": "1779:319",
+   "kind": "flow-part",
+   "type": "Flow part · every game",
+   "appliesTo": "Every game (and the spicy congratulations after a spicy quiz)",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "allowed",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Back to where the game started (Our league updates in the background)",
+   "fields": [],
+   "fixed": [
+    "Titles per game, score rows and variables (Finished score display rules)"
+   ],
+   "notInModel": [
+    "Spicy congratulations: headline + line in the card’s voice, envelope label, stats rows (1 per spicy deck)"
+   ]
+  },
+  {
+   "template": "shelf",
+   "name": "Shelf log (Play · Shelf games)",
+   "row": "play",
+   "section": "1786:16884",
+   "kind": "board",
+   "type": "Play · offline",
+   "appliesTo": "Shelf games (play-shelf, screen \"Play 9\")",
+   "modes": [
+    "together"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "Saved to Our league, back on the game (no League updated screen, no How was it?)",
+   "fields": [],
+   "fixed": [
+    "Release 1: Backgammon, Chess, Phone Stack. T05: Backgammon, Chess"
+   ],
+   "notInModel": [
+    "Library image per game (never box art)",
+    "Quick rules (3 steps)",
+    "Tags (1 vs 1, No phones)",
+    "Score setup (first to N)",
+    "Game slot (e.g. doubling cube)"
+   ]
+  },
+  {
+   "template": "cook-together",
+   "name": "Cook together",
+   "row": "do",
+   "section": "1782:2225",
+   "kind": "board",
+   "type": "Do · At home",
+   "appliesTo": "Cook together cards (do-home, sub \"Cook together\")",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light"
+   ],
+   "ending": "How was it? (At home), straight from the last step",
+   "fields": [
+    {
+     "field": "body.ingredients",
+     "alt": [
+      "body.need"
+     ],
+     "label": "ingredients",
+     "rule": "count",
+     "min": 1,
+     "strict": true,
+     "figma": "ingredients (name + amount), 02 · Got everything? 1785:24248",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps",
+     "label": "steps",
+     "rule": "count",
+     "min": 2,
+     "strict": true,
+     "figma": "steps, each with role, text, timer minutes and a chat prompt (6 steps per recipe, sample)",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].body",
+     "alt": [
+      "body.steps[].text"
+     ],
+     "label": "Step text",
+     "rule": "required",
+     "figma": "steps: text",
+     "severity": "error"
+    }
+   ],
+   "fixed": [
+    "Time is info only, never a filter (at home)"
+   ],
+   "notInModel": [
+    "Serves, difficulty, tools",
+    "Step role (Sara / Alex / Together) and chat prompt",
+    "Both phones: 4 steps each + hand-off + sync point",
+    "1 hero per recipe"
+   ]
+  },
+  {
+   "template": "outdoor",
+   "name": "Outdoor",
+   "row": "do",
+   "section": "1816:38089",
+   "kind": "board",
+   "type": "Do · Out",
+   "appliesTo": "Outside Do cards (do-outside, screen \"Do 3\")",
+   "modes": [
+    "together"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Celebration pop-up the next time they open the app after the planned time (How was it? · Outdoor)",
+   "fields": [],
+   "fixed": [
+    "Time and Budget for two are filters here (Do · Out only)"
+   ],
+   "notInModel": [
+    "Place, category, budget for two, distance, vibe, what to bring, best time, tips, location, booking link / partner offer, image"
+   ]
+  },
+  {
+   "template": "activity-end",
+   "name": "Activity end (How was it? · Outdoor + Cook together)",
+   "row": "do",
+   "section": "1816:74523",
+   "kind": "flow-part",
+   "type": "Flow part · Do",
+   "appliesTo": "Outdoor (celebration) and Cook together",
+   "modes": [
+    "together",
+    "bothPhones"
+   ],
+   "spicy": "never",
+   "skins": [
+    "light",
+    "spicy"
+   ],
+   "ending": "Saved to Us › Past",
+   "fields": [],
+   "fixed": [
+    "Faces: Loved it · Okay · Not for us",
+    "Add a photo (optional) · Add a note (optional)",
+    "“This goes into Our memories for you both.”",
+    "At home title “How did it turn out?”"
+   ],
+   "notInModel": [
+    "1 activity noun per outdoor card (“How was the {activity}?”)"
+   ]
+  }
+ ]
+}

@@ -15,6 +15,7 @@ import { parseJson } from '@/lib/json';
 import { useImportCheck, useImportContent } from '../api/queries';
 import type { ContentImportItemResult, ContentImportResult } from '../api/types';
 import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
+import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
 import { parseImport, type ImportRow } from '../schemas/import';
 
 const EXAMPLE = JSON.stringify(
@@ -123,6 +124,14 @@ function ImportScreen() {
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => (setText(EXAMPLE), setResult(null))}>
                 Paste an example
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => (setText(JSON.stringify(SAMPLE_TEST_ITEMS, null, 2)), setResult(null))}
+              >
+                Load the sample test items ({SAMPLE_TEST_ITEMS.length})
               </Button>
             </div>
             <JsonEditor
@@ -280,6 +289,16 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
     <span className="flex flex-col gap-0.5">
       <span className={result.status === 'updated' ? 'text-xs text-warning' : 'text-xs text-success'}>{what}</span>
       {held}
+      {result.limits?.length ? (
+        <span className="flex flex-col text-xs text-destructive" aria-label="Content limits">
+          <span>Breaks its template: approval refuses it until fixed</span>
+          {result.limits.map((l) => (
+            <span key={l} className="font-mono">
+              {l}
+            </span>
+          ))}
+        </span>
+      ) : null}
     </span>
   );
 }

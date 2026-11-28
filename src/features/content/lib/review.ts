@@ -34,9 +34,19 @@ export const isSelfApproval = (item: Pick<ContentItem, 'draft'>, userId: string 
 
 export const isConflict = (e: unknown) => e instanceof ApiError && e.code === 'CONTENT_CONFLICT';
 
-/** 409 DECK_TOO_SHORT from approve (v2.5.0): the server's message, or null for any other error. */
-export const deckTooShortMessage = (e: unknown): string | null =>
-  e instanceof ApiError && e.code === 'DECK_TOO_SHORT' ? e.message : null;
+/** Approve refused because of the content: 409 DECK_TOO_SHORT or 409 CONTENT_LIMIT. */
+export interface ApproveRefusal {
+  code: 'DECK_TOO_SHORT' | 'CONTENT_LIMIT';
+  message: string;
+  /** CONTENT_LIMIT: one `field: message` line per problem. */
+  details: string[];
+}
+
+export function approveRefusal(e: unknown): ApproveRefusal | null {
+  if (!(e instanceof ApiError) || (e.code !== 'DECK_TOO_SHORT' && e.code !== 'CONTENT_LIMIT')) return null;
+  const details = Array.isArray(e.details) ? e.details.filter((d): d is string => typeof d === 'string') : [];
+  return { code: e.code, message: e.message, details };
+}
 
 /** Who approved, in words: the seed is not a sign-off. */
 export const approverLabel = (id: string | null, email: string | null) =>

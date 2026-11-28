@@ -14,6 +14,24 @@ describe('AI engine (mock API)', { timeout: 20_000 }, () => {
     expect(screen.getByRole('radio', { name: /Anthropic/ })).toBeDisabled();
   });
 
+  it('says what None and Fallback only cover, and that AI dishes and server voice to text are set on the API', async () => {
+    renderRoute('/ai-engine', { roles: ['owner'] });
+    expect(await screen.findByText(/^Which model writes the AI text for Third Ear replies/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('radio', { name: /None/ })).getByText(
+        'AI off for the features above: they use their built-in copy.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Skip the model for the features above/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'AI dishes for Cook together and voice to text on the server are set on the API server, not here. None and Fallback only don’t turn them off.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/AI off: the app uses its built-in copy/)).toBeNull();
+    expect(screen.queryByText(/Skip the model everywhere/)).toBeNull();
+  });
+
   it('disables a provider whose key is missing and says why', async () => {
     renderRoute('/ai-engine', { roles: ['owner'] });
     const openai = await screen.findByRole('radio', { name: /OpenAI/ });

@@ -8,6 +8,8 @@ export const contentKeys = {
   lists: () => [...contentKeys.all, 'list'] as const,
   list: (q: ContentListQuery) => [...contentKeys.lists(), q] as const,
   facets: () => [...contentKeys.all, 'facets'] as const,
+  limits: () => [...contentKeys.all, 'limits'] as const,
+  limitReport: () => [...contentKeys.all, 'limits', 'report'] as const,
   item: (id: string) => [...contentKeys.all, 'item', id] as const,
   versions: (id: string) => [...contentKeys.item(id), 'versions'] as const,
   version: (id: string, v: number) => [...contentKeys.item(id), 'versions', v] as const,
@@ -19,6 +21,13 @@ export const useContentList = (q: ContentListQuery) =>
 
 export const useContentFacets = () =>
   useQuery({ queryKey: contentKeys.facets(), queryFn: contentApi.facets, staleTime: 5 * 60_000 });
+
+/** GET admin/content/limits: static per release, so read once a session. */
+export const useContentLimits = () =>
+  useQuery({ queryKey: contentKeys.limits(), queryFn: contentApi.limits, staleTime: Infinity, gcTime: Infinity });
+
+/** GET admin/content/limits/report: live content that breaks its template. */
+export const useLimitReport = () => useQuery({ queryKey: contentKeys.limitReport(), queryFn: contentApi.limitReport });
 
 /**
  * Details for several items at once (the review queue needs each draft's provenance, which list
@@ -58,6 +67,7 @@ function useItemWrite<V>(fn: (v: V) => Promise<ContentItem>, opts: { silent?: bo
     onSuccess: (item) => {
       qc.setQueryData(contentKeys.item(item.id), item);
       void qc.invalidateQueries({ queryKey: contentKeys.lists() });
+      void qc.invalidateQueries({ queryKey: contentKeys.limitReport() });
       void qc.invalidateQueries({ queryKey: contentKeys.versions(item.id) });
       void qc.invalidateQueries({ queryKey: [...contentKeys.item(item.id), 'changes'] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });

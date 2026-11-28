@@ -1,4 +1,5 @@
 // DTOs for ADMIN_API.md › Content (shapes follow the backend content module views).
+import type { ItemLimits } from '../lib/limits';
 
 export type ContentPillar = 'quiz' | 'play' | 'do';
 export type DraftState = 'editing' | 'in_review' | 'changes_requested';
@@ -163,6 +164,8 @@ export interface ContentItem {
   provenance: ContentProvenance | null;
   needsReview: boolean;
   heldMatch: HeldMatch | null;
+  /** The draft's (else live's) template and its content limits (ADMIN_API.md › Content panel limits). */
+  limits?: ItemLimits;
   createdAt: string;
   updatedAt: string;
 }
@@ -182,6 +185,8 @@ export interface ContentSummary {
   rev: number;
   needsReview: boolean;
   held: boolean;
+  /** Content limits that would refuse approving the current draft (0 without a draft). */
+  limitBlocks?: number;
   updatedAt: string;
 }
 
@@ -263,6 +268,8 @@ export interface ContentImportItemResult {
   replacedDraft?: DraftState | null;
   /** Held-list matches. */
   held?: string[];
+  /** Content limits the imported draft breaks (`field: message`); a warning, approve refuses them. */
+  limits?: string[];
 }
 
 export interface ContentImportResult {

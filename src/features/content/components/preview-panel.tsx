@@ -4,17 +4,17 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { categoryLabel, playsField, WHERE_LABEL } from '../lib/labels';
 import {
-  boardPreview,
-  BOARD_LABEL,
-  fillTokens,
-  goLiveShortfall,
-  PREVIEW_NAMES,
-  parseBoardDeck,
-  sessionShortfalls,
-  shortfallText,
-} from '../lib/boards';
-import { deckEntries } from '../lib/preview';
+  concrete,
+  getAt,
+  pathKeys,
+  templateForm,
+  type ContentLimitsSpec,
+  type FormNode,
+  type TemplateLimits,
+} from '../lib/limits';
+import { deckEntries, fillTokens, PREVIEW_NAMES } from '../lib/preview';
 import type { CardForm, EditorValues, StepForm } from '../schemas/editor';
+import { templateFields } from '../hooks/use-template-issues';
 
 function CardPreview({ card }: { card: CardForm }) {
   return (
@@ -67,21 +67,26 @@ function StepPreview({ step, index, total }: { step: StepForm; index: number; to
  * A rough phone frame: the Explore card, then every card, step or deck entry, live as you type. It is
  * NOT the app's rendering (each type has its own screen); it only helps reading the content in order.
  */
-export function PreviewPanel({ kind }: { kind: string }) {
+export function PreviewPanel({
+  kind,
+  template,
+  spec,
+  pillar,
+}: {
+  kind: string;
+  template?: TemplateLimits | null;
+  spec?: ContentLimitsSpec;
+  pillar?: string;
+}) {
   const { control } = useFormContext<EditorValues>();
   const catalog = useWatch({ control, name: 'catalog' });
   const body = useWatch({ control, name: 'body' });
-  const board = parseBoardDeck(body.deckText);
-  const plays = playsField(kind, board?.type);
+  const raw = useWatch({ control, name: 'raw' });
+  const board = template && spec ? template : null;
+  const plays = playsField(kind);
   const deck = plays === 'deck' && !board ? deckEntries(body.deckText) : [];
-  const boardSections = board
-    ? boardPreview(
-        board,
-        body.cards.map((c) => c.text),
-      )
-    : [];
-  const shortfalls = board ? sessionShortfalls(board, body.cards.length) : [];
-  const goLive = board ? goLiveShortfall({ deck: board.deck, cards: body.cards }) : null;
+  const nodes = board && spec ? templateForm(templateFields(spec, board, pillar ?? ''), { body: raw }) : [];
+  const intro = board && typeof raw.intro === 'string' ? raw.intro : body.intro;
 
   return (
     <section aria-label="Phone preview" className="flex flex-col items-center gap-2">
@@ -138,35 +143,18 @@ export function PreviewPanel({ kind }: { kind: string }) {
           aria-label="Preview content"
         >
           {board && (
-            <div className="flex flex-col gap-3" aria-label="Board text">
-              <p className="text-[11px] font-semibold tracking-wide text-[#626B7F] uppercase">
-                {BOARD_LABEL[board.type]}
-              </p>
+            <div className="flex flex-col gap-3" aria-label="Template text">
+              <p className="text-[11px] font-semibold tracking-wide text-[#626B7F] uppercase">{board.name}</p>
               <p className="text-[10px] text-[#626B7F]">
                 Sample names: {PREVIEW_NAMES.me} (you) and {PREVIEW_NAMES.partner} (partner).
               </p>
-              {body.intro && <p className="text-[12px] text-[#4E5A73]">{fillTokens(body.intro)}</p>}
-              {goLive && <p className="rounded-lg bg-[#FFE1E6] px-2 py-1 text-[11px] text-[#8A1230]">{goLive.text}</p>}
-              {shortfalls.map((sf) => (
-                <p
-                  key={`${sf.field}-${sf.deckName ?? ''}`}
-                  className="rounded-lg bg-[#FFF4D6] px-2 py-1 text-[11px] text-[#6B4E00]"
-                >
-                  {shortfallText(sf)}
-                </p>
-              ))}
-              {boardSections.map((sec) => (
-                <section key={sec.title} className="flex flex-col gap-1 border-b border-[#EAEFF6] pb-2 last:border-0">
-                  <h4 className="text-[11px] font-semibold text-[#626B7F]">{sec.title}</h4>
-                  <ul className="flex flex-col gap-1">
-                    {sec.lines.map((line, i) => (
-                      <li key={i} className="text-[13px] leading-snug">
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              {intro && <p className="text-[12px] text-[#4E5A73]">{fillTokens(intro)}</p>}
+              {nodes
+                .filter((n) => n.path !== 'body.intro')
+                .map((n) => (
+                  <PreviewNode key={n.path} node={n} root={{ body: raw }} indexes={[]} />
+                ))}
+              {nodes.length === 0 && <p className="text-[12px] text-[#626B7F]">The app fixes this template’s copy.</p>}
             </div>
           )}
           {!board &&
@@ -241,6 +229,66 @@ export function PreviewPanel({ kind }: { kind: string }) {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+const textOf = (v: unknown): string => {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    const k = ['text', 'q', 'prompt', 'answer', 'title'].find((x) => typeof o[x] === 'string');
+    return k ? (o[k] as string) : '';
+  }
+  return '';
+};
+
+/** One template field in the phone frame, read-only, names filled in. */
+function PreviewNode({ node, root, indexes }: { node: FormNode; root: Record<string, unknown>; indexes: number[] }) {
+  const value = getAt(root, pathKeys(concrete(node.path, indexes)));
+  if (node.kind === 'text') {
+    const t = textOf(value);
+    return t ? (
+      <p className="text-[13px] leading-snug">
+        <span className="text-[11px] font-semibold text-[#626B7F]">{node.label}: </span>
+        {fillTokens(t)}
+      </p>
+    ) : null;
+  }
+  if (node.kind === 'number')
+    return typeof value === 'number' ? (
+      <p className="text-[11px] text-[#626B7F]">
+        {node.label}: {value}
+      </p>
+    ) : null;
+  if (node.kind === 'fixed')
+    return <p className="text-[11px] text-[#626B7F]">{node.values.map((v) => fillTokens(v)).join(' · ')}</p>;
+  const list = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : [];
+  return (
+    <section className="flex flex-col gap-1 border-b border-[#EAEFF6] pb-2 last:border-0">
+      <h4 className="text-[11px] font-semibold text-[#626B7F] capitalize">
+        {node.label} ({list.length})
+      </h4>
+      {list.length === 0 ? (
+        <p className="text-[12px] text-[#626B7F]">None yet.</p>
+      ) : (
+        <ol className="flex flex-col gap-1.5">
+          {list.map((entry, i) => (
+            <li key={i} className="text-[13px] leading-snug">
+              {node.item === 'text' ? (
+                fillTokens(textOf(entry)) || <span className="text-[#626B7F]">Empty</span>
+              ) : (
+                <div className="flex flex-col gap-0.5">
+                  {node.item.map((child) => (
+                    <PreviewNode key={child.path} node={child} root={root} indexes={[...indexes, i]} />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

@@ -18,6 +18,9 @@ import {
   discardDraft,
   heldMatchOf,
   importDraft,
+  limitReportRows,
+  limitsOf,
+  LIMITS_SPEC,
   requestChanges,
   restoreItem,
   rollbackTo,
@@ -60,6 +63,7 @@ function summary(i: StoredItem): ContentSummary {
     rev: i.rev,
     needsReview: !!i.provenance?.needsReview.length,
     held: !!heldMatchOf(c),
+    limitBlocks: i.draft ? limitsOf(i).issues.filter((x) => x.blocksApprove).length : 0,
     updatedAt: i.updatedAt,
   };
 }
@@ -71,6 +75,7 @@ const view = ({ liveRevision: _r, ...rest }: StoredItem): ContentItem => ({
   liveApprovalLabel: rest.liveApprovedBy === 'workbook' ? SEEDED_LABEL : null,
   needsReview: !!rest.provenance?.needsReview.length,
   heldMatch: heldMatchOf(currentSnapshot(rest)?.catalog),
+  limits: limitsOf(rest as StoredItem),
 });
 
 const versionView = ({ itemId: _i, snapshot: _s, ...v }: StoredVersion): ContentVersion => ({
@@ -81,7 +86,10 @@ const versionView = ({ itemId: _i, snapshot: _s, ...v }: StoredVersion): Content
 
 function ruleError(e: unknown) {
   if (e instanceof ContentRuleError)
-    return apiError(e.status, e.message, e.code, e.details ? { details: e.details } : {});
+    return apiError(e.status, e.message, e.code, {
+      ...(e.details ? { details: e.details } : {}),
+      ...(e.issues ? { issues: e.issues } : {}),
+    });
   throw e;
 }
 
@@ -195,6 +203,16 @@ export const contentHandlers = [
     }),
   ),
 
+  http.get(p('admin/content/limits'), ({ request }) =>
+    guard(request, 'content.read', () => HttpResponse.json(LIMITS_SPEC)),
+  ),
+
+  http.get(p('admin/content/limits/report'), ({ request }) =>
+    guard(request, 'content.read', () =>
+      HttpResponse.json({ version: LIMITS_SPEC.version, items: limitReportRows(db().content.items.values()) }),
+    ),
+  ),
+
   http.post(p('admin/content/import'), ({ request }) =>
     guard(request, 'content.edit', async (me) => {
       const body = await readJson<{ items?: unknown; note?: string; dryRun?: boolean }>(request);
@@ -230,6 +248,9 @@ export const contentHandlers = [
             nowIso(),
             'panel',
           );
+          const limits = limitsOf(t.item)
+            .issues.filter((x) => x.severity === 'error' && x.blocksApprove)
+            .map((x) => `${x.field}: ${x.message}`);
           const held = heldMatchOf(t.item.draft?.snapshot.catalog)?.reasons.map(
             (r) => `${r.field} matches held ${r.held.type} "${r.held.item}" (${r.held.why})`,
           );
@@ -243,6 +264,7 @@ export const contentHandlers = [
             status: existing ? 'updated' : 'created',
             ...(existing ? { replacedDraft: existing.draft?.state ?? null } : {}),
             ...(held ? { held } : {}),
+            ...(limits.length ? { limits } : {}),
           });
         } catch (e) {
           if (!(e instanceof ContentRuleError)) throw e;

@@ -5,7 +5,7 @@ import { formatRelative } from '@/lib/format';
 import type { ContentSummary } from '../api/types';
 import { categoryLabel, contentState, KIND_LABEL, ONLY_LABEL } from '../lib/labels';
 import { ContentStateBadge } from './content-state-badge';
-import { HeldBadge, NeedsReviewBadge } from './review-status';
+import { HeldBadge, LimitBlocksBadge, NeedsReviewBadge } from './review-status';
 
 const h = columnHelper<ContentSummary>();
 
@@ -59,6 +59,7 @@ export const contentColumns = h.columns([
         <ContentStateBadge state={contentState(c.row.original)} version={c.row.original.liveVersion} />
         {c.row.original.needsReview && <NeedsReviewBadge />}
         {c.row.original.held && <HeldBadge />}
+        {!!c.row.original.limitBlocks && <LimitBlocksBadge count={c.row.original.limitBlocks} />}
       </div>
     ),
   }),

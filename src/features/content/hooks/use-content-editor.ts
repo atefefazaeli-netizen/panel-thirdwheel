@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as React from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import type { ContentItem, ContentSnapshot } from '../api/types';
+import { boardOf, templateOf, type ContentLimitsSpec, type TemplateLimits } from '../lib/limits';
 import { editorSchema, snapshotToForm, type EditorValues } from '../schemas/editor';
 
 const EMPTY: ContentSnapshot = { catalog: { title: '' }, body: {} };
@@ -10,17 +11,35 @@ const EMPTY: ContentSnapshot = { catalog: { title: '' }, body: {} };
 export const editableSnapshot = (item: ContentItem): ContentSnapshot => item.draft?.snapshot ?? item.live ?? EMPTY;
 
 /**
+ * The template (board) an item plays: the server's `limits.template`, else the same rule worked out
+ * here. Null when it fits no board of the spec (a quiz on no board reads `detail-page`: no board).
+ */
+export function itemTemplate(item: ContentItem, spec: ContentLimitsSpec | undefined): TemplateLimits | null {
+  const key = item.limits?.template ?? boardOf(item, editableSnapshot(item));
+  const t = templateOf(spec, key);
+  return t?.kind === 'board' ? t : null;
+}
+
+/** The editor's starting values for an item: template mode when it plays a board. */
+export function editorValues(item: ContentItem, spec: ContentLimitsSpec | undefined) {
+  const v = snapshotToForm(editableSnapshot(item));
+  const t = itemTemplate(item, spec);
+  // An existing item keeps its own markers exactly as they are (no recipe rewrites them).
+  return t ? { ...v, template: t.template, recipe: null } : v;
+}
+
+/**
  * One React Hook Form over the whole snapshot, based on one revision of the item (`baseRev`, sent as
  * `expectedRev` on every write). A newer server copy replaces the form only while there are no
  * unsaved edits; with edits the form is `stale` and keeps them (the page shows the conflict). Call
  * `resetTo(item)` after this screen's own writes and to load the latest on purpose; wrap writes in
  * `setWriting` so the cache update they cause does not read as someone else's change.
  */
-export function useContentEditor(item: ContentItem) {
+export function useContentEditor(item: ContentItem, spec?: ContentLimitsSpec) {
   const schema = React.useMemo(() => editorSchema(item.kind), [item.kind]);
   const form = useForm<EditorValues>({
     resolver: zodResolver(schema),
-    defaultValues: snapshotToForm(editableSnapshot(item)),
+    defaultValues: editorValues(item, spec),
     mode: 'onChange',
   });
   const { isDirty } = useFormState({ control: form.control });
@@ -33,8 +52,8 @@ export function useContentEditor(item: ContentItem) {
 
   // The form follows the base it is built on.
   React.useEffect(() => {
-    form.reset(snapshotToForm(editableSnapshot(base.item)));
-  }, [base, form]);
+    form.reset(editorValues(base.item, spec));
+  }, [base, form, spec]);
 
   const resetTo = React.useCallback((next: ContentItem) => {
     setBase({ rev: next.rev, item: next });

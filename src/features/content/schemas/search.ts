@@ -23,5 +23,11 @@ export const reviewSearchSchema = z.object({
 });
 
 export const itemSearchSchema = z.object({
-  tab: optionalEnum(['catalog', 'cards', 'steps', 'deck', 'history']),
+  tab: optionalEnum(['catalog', 'content', 'cards', 'steps', 'deck', 'history']),
+});
+
+/** New item: the template first (GET admin/content/limits), then its skin where it has both. */
+export const newItemSearchSchema = z.object({
+  template: optionalString,
+  skin: optionalEnum(['light', 'spicy']),
 });

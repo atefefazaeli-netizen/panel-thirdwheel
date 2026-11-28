@@ -14,7 +14,17 @@ import type {
   HeldEntry,
   HeldMatch,
 } from '@/features/content/api/types';
-import { deckSize, MIN_DECK_CARDS } from '@/features/content/lib/boards';
+import {
+  boardOf,
+  checkLimits,
+  gateLimits,
+  limitLines,
+  type ContentLimitsSpec,
+  type GatedIssue,
+  type ItemLimits,
+  type LimitIssue,
+} from '@/features/content/lib/limits';
+import limitsSpec from './data/content-limits.json';
 import provenanceData from './data/content-provenance.json';
 
 /** The backend's content.provenance.ts (seed provenance and the held list), as JSON for the mock. */
@@ -67,7 +77,7 @@ export interface Actor {
 /** Stored item: the API view without its computed fields, plus the server-only revision. */
 export interface StoredItem extends Omit<
   ContentItem,
-  'liveSeeded' | 'liveApprovalLabel' | 'needsReview' | 'heldMatch'
+  'liveSeeded' | 'liveApprovalLabel' | 'needsReview' | 'heldMatch' | 'limits'
 > {
   liveRevision: number;
 }
@@ -147,11 +157,84 @@ export class ContentRuleError extends Error {
   readonly code: string;
   readonly status: 400 | 403 | 404 | 409;
   readonly details?: string[];
-  constructor(code: string, message: string, status: 400 | 403 | 404 | 409, details?: string[]) {
+  /** CONTENT_LIMIT: the same problems as `details`, structured. */
+  readonly issues?: LimitIssue[];
+  constructor(code: string, message: string, status: 400 | 403 | 404 | 409, details?: string[], issues?: LimitIssue[]) {
     super(message);
     this.code = code;
     this.status = status;
     this.details = details;
+    this.issues = issues;
+  }
+}
+
+/* ---------- Content panel limits (backend content-limits.ts, served by GET admin/content/limits) ---------- */
+
+/** The backend's CONTENT_LIMITS, generated from content-limits.ts (development and tests only). */
+export const LIMITS_SPEC = limitsSpec as unknown as ContentLimitsSpec;
+
+const checkSnapshot = (item: Pick<StoredItem, 'code' | 'pillar' | 'kind'>, snap: ContentSnapshot | null) =>
+  snap ? checkLimits(LIMITS_SPEC, item.pillar, boardOf(item, snap), snap) : null;
+
+/**
+ * ContentItem.limits: the draft's (else live's) template and issues, each gated against live (the
+ * baseline): an error live doesn't already have as badly blocks approval; advice never does.
+ */
+export function limitsOf(item: StoredItem): ItemLimits {
+  const snap = item.draft?.snapshot ?? item.live;
+  const draft = checkSnapshot(item, snap);
+  if (!draft) return { template: null, issues: [], blocksApprove: false };
+  const issues: GatedIssue[] = gateLimits(draft, checkSnapshot(item, item.live));
+  return { template: draft.template, issues, blocksApprove: issues.some((i) => i.blocksApprove) };
+}
+
+/** GET admin/content/limits/report: live, not retired content that breaks its template. */
+export function limitReportRows(items: Iterable<StoredItem>) {
+  const rows = [];
+  for (const i of items) {
+    if (!i.live || i.retired) continue;
+    const c = checkSnapshot(i, i.live);
+    if (!c?.template || !c.issues.length) continue;
+    rows.push({
+      id: i.id,
+      code: i.code,
+      pillar: i.pillar,
+      title: typeof i.live.catalog.title === 'string' ? i.live.catalog.title : i.id,
+      template: c.template,
+      liveVersion: i.liveVersion,
+      errors: c.issues.filter((x) => x.severity === 'error').length,
+      advice: c.issues.filter((x) => x.severity === 'advice').length,
+      issues: limitLines(c.issues),
+    });
+  }
+  return rows;
+}
+
+/** The backend's MIN_DECK_CARDS and deckSize (content.ts): the Spin wheel and Rock paper scissors are not counted. */
+const MIN_DECK_CARDS = 5;
+const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+function deckSize(body: unknown): number | null {
+  const b = isObj(body) ? body : {};
+  const d = isObj(b.deck) ? b.deck : {};
+  switch (d.type) {
+    case 'fill-the-blank':
+    case 'swipe-to-choose':
+    case 'spin-the-bottle':
+      return len(b.cards);
+    case 'roll-and-play':
+      return Math.min(len(d.actions), len(d.topics));
+    case 'date-slots':
+      return Array.isArray(d.reels) && d.reels.length
+        ? Math.min(...d.reels.map((r) => len(isObj(r) ? r.words : undefined)))
+        : 0;
+    case 'scratch-and-do':
+      return len(d.dares);
+    case 'pick-a-card':
+      return len(d.cards);
+    case 'beat-the-clock':
+      return len(d.challenges);
+    default:
+      return null;
   }
 }
 
@@ -410,6 +493,8 @@ export function approveDraft(
   actor: Actor,
   now: string,
   acknowledgeHeld = false,
+  /** Seed history only: approvals that happened before the content limits existed. */
+  skipLimits = false,
 ): Transition {
   if (!isClinician(actor)) fail('CLINICIAN_ONLY', 'Only a clinician can approve content.', 403);
   const d = item.draft;
@@ -421,6 +506,16 @@ export function approveDraft(
       'DECK_TOO_SHORT',
       `This deck has ${size} card${size === 1 ? '' : 's'}. Add at least ${MIN_DECK_CARDS} before it goes live.`,
       409,
+    );
+  // Content limits (v2.7): the template's errors live doesn't already break as badly.
+  const blocking = skipLimits ? [] : limitsOf(item).issues.filter((i) => i.blocksApprove);
+  if (blocking.length)
+    throw new ContentRuleError(
+      'CONTENT_LIMIT',
+      `This draft breaks ${blocking.length === 1 ? 'a content limit' : `${blocking.length} content limits`} of its template. Fix ${blocking.length === 1 ? 'it' : 'them'} before it goes live.`,
+      409,
+      limitLines(blocking),
+      blocking.map(({ blocksApprove: _b, live: _l, ...issue }) => issue),
     );
   const held = heldMatchOf(d.snapshot.catalog);
   if (held && !acknowledgeHeld)

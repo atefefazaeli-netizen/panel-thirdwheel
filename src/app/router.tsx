@@ -13,7 +13,12 @@ import { auditSearchSchema } from '@/features/audit/schemas/audit';
 import { ensureSession } from '@/features/auth/api/session';
 import { DashboardPage } from '@/features/dashboard/routes/dashboard-page';
 import { integrationsSearchSchema } from '@/features/integrations/schemas/integrations';
-import { contentSearchSchema, itemSearchSchema, reviewSearchSchema } from '@/features/content/schemas/search';
+import {
+  contentSearchSchema,
+  itemSearchSchema,
+  newItemSearchSchema,
+  reviewSearchSchema,
+} from '@/features/content/schemas/search';
 import { LoginPage } from '@/features/auth/routes/login-page';
 import { loginSearchSchema } from '@/features/auth/schemas/search';
 import { searchValidator } from '@/lib/search';
@@ -113,6 +118,19 @@ const contentImportRoute = createRoute({
   path: 'import',
   staticData: { crumb: 'Import', permission: 'content.edit' },
   component: lazyRouteComponent(() => import('@/features/content/routes/content-import-page'), 'ContentImportPage'),
+});
+const contentNewRoute = createRoute({
+  getParentRoute: () => contentRoute,
+  path: 'new',
+  staticData: { crumb: 'New item', permission: 'content.edit' },
+  validateSearch: searchValidator(newItemSearchSchema),
+  component: lazyRouteComponent(() => import('@/features/content/routes/content-new-page'), 'ContentNewPage'),
+});
+const contentLimitsRoute = createRoute({
+  getParentRoute: () => contentRoute,
+  path: 'limits',
+  staticData: { crumb: 'Limits report', permission: 'content.read' },
+  component: lazyRouteComponent(() => import('@/features/content/routes/limits-report-page'), 'LimitsReportPage'),
 });
 const contentItemRoute = createRoute({
   getParentRoute: () => contentRoute,
@@ -265,7 +283,13 @@ export const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute,
     accountRoute,
-    contentRoute.addChildren([contentListRoute, contentImportRoute, contentItemRoute]),
+    contentRoute.addChildren([
+      contentListRoute,
+      contentImportRoute,
+      contentNewRoute,
+      contentLimitsRoute,
+      contentItemRoute,
+    ]),
     reviewRoute,
     usersRoute.addChildren([usersListRoute, userDetailRoute]),
     safetyRoute.addChildren([safetyListRoute, flagRoute]),

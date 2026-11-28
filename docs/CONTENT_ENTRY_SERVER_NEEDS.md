@@ -1,0 +1,83 @@
+# Content entry: what waits for the server
+
+The content entry flow (owner, 27 Nov) is built in the panel on `feature/content-entry-flow`. These
+parts of the approved design need the API, or the app, first. They are **not in the form** until
+then, so nobody enters something that would not be saved. Each one goes to the app and backend
+chat as a change request; the panel side is small once the server is ready.
+
+## 1. Relationship stage
+
+- **What the owner wants:** on Ranking, tick which couples an item suits most: 0 to 6 months, 6
+  months to 1 year, 1 to 3 years, more than 3 years. Several can be ticked.
+- **What it does:** a lift in Explore for couples at that stage. It never hides anything.
+- **Server needs:** a content field (for example `catalog.stage: string[]`), accepted by the content
+  validation, and a ranking rule in `couple-rank.ts` that reads the couple's `togetherSince`. No lift
+  when the couple has no date.
+- **Panel then:** four chips on Ranking (the values are in `src/features/content/lib/entry.ts`,
+  `STAGES`).
+
+## 2. Our league checkbox
+
+- **What the owner wants:** a checkbox "Results count in Our league", only on templates that produce
+  a winner: Draw & guess and Rock paper scissors (Act It Out is edited on its existing item). Ticked
+  by default.
+- **Today:** the league counts a fixed list of existing games (`RELEASE1_LEAGUE` in
+  `backend/apps/api/src/modules/us/league/domain/league.ts`). A new item scores nothing.
+- **Server needs:** a per-item field (for example `catalog.league: boolean`) and the league counting
+  a published item when it is set.
+- **Panel then:** the checkbox on Ranking for templates with `winner: true` in `entry.ts`.
+
+## 3. Several values per ranking tag
+
+- **What the owner wants:** occasion and time as tags with several values (Anniversary and Gift).
+- **Today:** `occasion`, `time` and `audience` hold one value each (`RANK_TAGS` in
+  `backend/apps/api/src/modules/content/domain/content.ts`). The form offers one each.
+- **Server needs:** arrays accepted, and the ranking rule reading them.
+
+## 4. Several categories on an extra tab
+
+- **Today:** the home tab can hold several worlds and categories (`category` + `alsoIn`, `sub` +
+  `alsoSubs`, which the app reads). An extra tab (`catalog.alsoPillars`) holds one world and at most
+  one category: the server allows only `pillar`, `category`, `sub` there.
+- **Server needs:** `alsoPillars[].alsoSubs` (and the app reading it), if one world per extra tab is
+  not enough.
+- **Also:** the server's own Explore search and world filter use the main `category` and `sub` only.
+
+## 5. How it works
+
+- **What the owner's guide asks:** every item has a short "How it works".
+- **Server needs:** a content field and a line in the content limits list. The app shows it on the
+  detail page.
+
+## 6. Outdoor details
+
+- **What the guide asks:** place, best time, budget for two (AED) and distance.
+- **Server needs:** fields in the content model and the limits list. Real listings come later from the
+  Ticketmaster Discovery API through the backend (owner decision: no copying from listing pages).
+
+## 7. Never have I ever count
+
+- **Server:** 5 to 20 statements to go live, 8 to 15 recommended. **Owner decision:** 5 to 10. **Guide:**
+  10. One number to settle; the panel follows whatever the limits list says.
+
+## 8. Pick one with more than 3 options
+
+- **Today:** exactly 3 options (server limits and Figma). The form adds up to 3, then turns "Add
+  option" off.
+- **Needs, only if wanted:** a Figma change, the limit raised on the server, and the app's Pick one
+  board showing more.
+
+## 9. Play as home for Card deck, Draw & guess, Rock paper scissors
+
+- **Guide:** their home tab is Play.
+- **Today:** new items are saved with Do as home (the shape the app was tested with on 26 Nov) and
+  shown on Play as an extra tab, on by default.
+- **App check needed:** that a code-less panel item with `pillar: play` lists, opens and plays on its
+  board, and whether moving it changes the free-experience count (quizzes and games count, Do items
+  don't).
+- **Panel then:** drop `savedHome` for templates 7, 12 and 13 in `entry.ts`.
+
+## 10. Shelf defaults
+
+- **What the owner wants:** a Shelf section in the panel for the default games (Backgammon, Chess).
+- **Server needs:** admin routes for the default Shelf games.

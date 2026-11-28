@@ -5,12 +5,24 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/format';
 import type { ContentItem, HeldMatch } from '../api/types';
-import { BOARDS_WITH_BODY_CARDS, goLiveShortfall } from '../lib/boards';
-import { partLabel, SEEDED_LABEL } from '../lib/review';
+import type { ItemLimits } from '../lib/limits';
+import { partLabel, SEEDED_LABEL, type ApproveRefusal } from '../lib/review';
 
 /** "Needs clinical review": live has parts no clinician has reviewed in this system. */
 export function NeedsReviewBadge({ className }: { className?: string }) {
   return <StatusBadge status="needs_review" tone="warning" label="Needs clinical review" className={className} />;
+}
+
+/** Content limits that refuse approving the current draft (summary `limitBlocks`). */
+export function LimitBlocksBadge({ count, className }: { count: number; className?: string }) {
+  return (
+    <StatusBadge
+      status="limit_blocks"
+      tone="danger"
+      label={`${count} ${count === 1 ? 'limit blocks' : 'limits block'} approval`}
+      className={className}
+    />
+  );
 }
 
 /** Held-list match (title or world of content the workbook holds back). */
@@ -146,41 +158,86 @@ export function HeldBanner({ match }: { match: HeldMatch }) {
 }
 
 /**
- * A new-board deck under 5 cards can't go live (409 DECK_TOO_SHORT, app v2.5.0). Shown before
- * approving (from the draft) and after the server refused (its message). Suggests adding cards in
- * the editor; the draft then goes back for review as usual.
+ * Approve was refused because of the content itself: 409 DECK_TOO_SHORT (a new-board deck under 5
+ * cards) or 409 CONTENT_LIMIT (the draft breaks its template's limits; `details` one line each).
+ * Shows the server's message and lines, and sends the editor to the Content tab to fix them.
  */
-export function DeckTooShortAlert({
-  body,
-  message,
+export function ApproveRefusedAlert({
+  refusal,
   itemId,
   showLink = true,
 }: {
-  body: unknown;
-  /** The server's DECK_TOO_SHORT message, when approve was refused. */
-  message?: string | null;
+  refusal: ApproveRefusal;
   itemId: string;
   showLink?: boolean;
 }) {
-  const local = goLiveShortfall(body);
-  if (!local && !message) return null;
-  const type = (body as { deck?: { type?: string } } | null)?.deck?.type;
-  const tab = BOARDS_WITH_BODY_CARDS.some((t) => t === type) ? 'cards' : 'deck';
   return (
-    <Alert variant={message ? 'destructive' : 'warning'} role={message ? 'alert' : undefined}>
+    <Alert variant="destructive" role="alert">
       <LayersIcon />
-      <AlertTitle>{message ? 'Not approved: the deck is too short' : 'Too short to go live'}</AlertTitle>
+      <AlertTitle>
+        {refusal.code === 'DECK_TOO_SHORT'
+          ? 'Not approved: the deck is too short'
+          : 'Not approved: the draft breaks its template'}
+      </AlertTitle>
       <AlertDescription>
-        <p>{message ?? local!.text}</p>
-        <p>Add cards in the editor and save, then send it for review again.</p>
+        <p>{refusal.message}</p>
+        {refusal.details.length > 0 && (
+          <ul className="list-disc pl-4 font-mono text-xs" aria-label="What breaks the template">
+            {refusal.details.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        )}
+        <p>Fix it in the editor and save, then send it for review again.</p>
         {showLink && (
           <Button variant="outline" size="sm" className="mt-1 w-fit" asChild>
-            <Link to="/content/$id" params={{ id: itemId }} search={{ tab }}>
-              Add cards in the {tab === 'cards' ? 'Cards' : 'Deck'} tab
+            <Link to="/content/$id" params={{ id: itemId }} search={{ tab: 'content' }}>
+              Open the Content tab
             </Link>
           </Button>
         )}
       </AlertDescription>
     </Alert>
+  );
+}
+
+/**
+ * The server's check of the saved draft against its template (`ContentItem.limits`): what blocks
+ * approval, what live already has (never blocking), and advice.
+ */
+export function ItemLimitsPanel({ limits, templateName }: { limits: ItemLimits; templateName: string | null }) {
+  if (!limits.template) return null;
+  const blocking = limits.issues.filter((i) => i.blocksApprove);
+  const rest = limits.issues.filter((i) => !i.blocksApprove);
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border p-3" aria-label="Content limits">
+      <p className="text-sm">
+        <span className="font-medium">{templateName ?? limits.template}</span>
+        {' · '}
+        {blocking.length ? (
+          <span className="text-destructive">
+            {blocking.length} {blocking.length === 1 ? 'limit blocks' : 'limits block'} approval
+          </span>
+        ) : (
+          <span className="text-success">Fits the template</span>
+        )}
+      </p>
+      {limits.issues.length > 0 && (
+        <ul className="flex flex-col gap-1 text-xs">
+          {[...blocking, ...rest].map((i, k) => (
+            <li key={k} className={i.blocksApprove ? 'text-destructive' : 'text-muted-foreground'}>
+              <span className="font-mono">{i.field}</span>: {i.message}{' '}
+              <span className="font-medium">
+                {i.blocksApprove
+                  ? '(blocks approval)'
+                  : i.severity === 'advice'
+                    ? '(advice)'
+                    : '(live has this too: won’t block)'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

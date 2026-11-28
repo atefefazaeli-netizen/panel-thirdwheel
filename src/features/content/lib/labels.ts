@@ -1,5 +1,4 @@
 import type { ContentListState, ContentPillar, DraftState } from '../api/types';
-import { isBoardType } from './boards';
 
 export const PILLAR_LABEL: Record<ContentPillar, string> = { quiz: 'Quiz', play: 'Play', do: 'Do' };
 
@@ -13,8 +12,8 @@ export const STATE_LABEL: Record<ContentListState, string> = {
 
 export const ONLY_LABEL: Record<string, string> = {
   spicy: 'Spicy',
-  kids: 'Kids at home',
-  ld: 'Long distance',
+  kids: 'Couples with kids (family)',
+  ld: 'Long distance only (apart-only)',
   'opt-in': 'Opt-in',
 };
 
@@ -56,9 +55,8 @@ export const categoryLabel = (c: string | null | undefined) =>
  * change it for Do cards: they play their board deck, not steps. Fill the blank and You or Me
  * quizzes still play their cards; the deck holds the board's settings.
  */
-export function playsField(kind: string, deckType?: string | null): 'deck' | 'cards' | 'steps' | 'how' {
+export function playsField(kind: string): 'deck' | 'cards' | 'steps' | 'how' {
   if (kind.startsWith('type-')) return 'deck';
-  if (isBoardType(deckType) && kind.startsWith('do-')) return 'deck';
   if (kind === 'quiz-turn' || kind === 'quiz-deck' || kind === 'quiz-solo') return 'cards';
   if (kind.startsWith('do-')) return 'steps';
   return 'how';

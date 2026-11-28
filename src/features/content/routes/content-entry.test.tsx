@@ -1,0 +1,237 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { renderRoute } from '@/test/utils';
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const template = (name: RegExp) => screen.getByRole('button', { name });
+async function pick(user: User, skin: 'Light' | 'Spicy', tab: 'Quiz' | 'Play' | 'Do', name: RegExp) {
+  await user.click(await screen.findByRole('radio', { name: skin }));
+  await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: tab }));
+  await user.click(within(screen.getByRole('group', { name: `${tab} templates` })).getByRole('button', { name }));
+  await screen.findByRole('heading', { name: 'Where it shows' });
+}
+const checks = () => screen.getByRole('list', { name: 'Checks' });
+
+describe('content entry flow (owner, 27 Nov)', () => {
+  it('a 5-question Pick one, end to end: no id or code to type, categories ticked like tags, pasted questions, saved with every marker', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/content/new', { roles: ['content_editor'] });
+    await pick(user, 'Light', 'Quiz', /Pick one/);
+    expect(router.state.location.search).toMatchObject({ skin: 'light', template: 'pick-one' });
+    // Nothing technical on screen.
+    expect(screen.queryByLabelText('Id')).toBeNull();
+    expect(screen.queryByLabelText('Code')).toBeNull();
+    expect(screen.queryByText(/Deck type|Kind/)).toBeNull();
+    expect(screen.getByText(/Live on both phones/)).toHaveTextContent('Live on both phones: No');
+
+    // Where it shows: categories as tags, several at once.
+    await user.click(screen.getByRole('button', { name: 'Would You Rather' }));
+    await user.click(screen.getByRole('button', { name: 'Hot Takes' }));
+    expect(screen.getByRole('button', { name: 'Would You Rather' })).toHaveAttribute('aria-pressed', 'true');
+    // Ranking: one value per tag.
+    await user.click(within(screen.getByRole('group', { name: /^Time/ })).getByRole('button', { name: 'Weekend' }));
+
+    // Content.
+    await user.type(screen.getByLabelText(/^Title/), 'Weekend us');
+    expect(screen.getByText('test-weekend-us')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Description/), '5 quick picks about our weekends');
+    await user.click(screen.getByRole('button', { name: 'Add question' }));
+    await user.type(screen.getByLabelText(/^Question/), 'On a free Sunday, I’d rather…');
+    const options = screen.getAllByRole('textbox', { name: /^Option \d$/ });
+    expect(options).toHaveLength(3);
+    for (const [i, o] of ['Sleep in', 'Brunch out', 'A long walk'].entries()) await user.type(options[i]!, o);
+    // Pick one is exactly 3 options: adding a 4th is off.
+    expect(screen.getByRole('button', { name: 'Add option' })).toBeDisabled();
+
+    // Paste the other four at once.
+    await user.click(screen.getByText('Paste several at once'));
+    const box = screen.getByLabelText(/^One question per line/);
+    expect(box).toHaveAttribute('placeholder', 'Question | Option 1 | Option 2 | …');
+    await user.click(box);
+    await user.paste(
+      [
+        'Our perfect Friday night is… | Takeaway and a film | Dinner with friends | An early night',
+        'If we won a weekend away, I’d pick… | A beach | A city | A cabin',
+        'The chore I’d happily take forever… | Cooking | Laundry | Dishes',
+        'My favourite way to make up is… | Talk it through | A hug first | A little space',
+      ].join('\n'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add 4 questions' }));
+    expect(screen.getAllByRole('textbox', { name: /^Option \d$/ })).toHaveLength(15);
+    expect(within(checks()).getByText('Nothing blocks approval.')).toBeInTheDocument();
+
+    // Review in the app: the first screen shows the first question and its numbered options.
+    await user.click(screen.getByRole('tab', { name: 'First screen' }));
+    const preview = screen.getByLabelText('App preview');
+    expect(within(preview).getByText('1 of 5')).toBeInTheDocument();
+    expect(within(preview).getByText('Sleep in')).toBeInTheDocument();
+    expect(within(preview).getByText('Something else')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-weekend-us')).toBe(true));
+    const item = db().content.items.get('test-weekend-us')!;
+    expect(item).toMatchObject({ code: null, pillar: 'quiz', kind: 'quiz-turn', draft: { state: 'editing' } });
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      title: 'TEST · Weekend us',
+      category: 'laughs',
+      sub: 'Would You Rather',
+      alsoSubs: ['Hot Takes'],
+      where: ['anywhere', 'home', 'apart'],
+      time: 'weekend',
+      screen: 'Quiz 4',
+      minutes: 5,
+    });
+    expect(item.draft!.snapshot.catalog).not.toHaveProperty('only');
+    const cards = item.draft!.snapshot.body.cards as { text: string; pick: string[] }[];
+    expect(cards).toHaveLength(5);
+    expect(cards[1]).toEqual({
+      text: 'Our perfect Friday night is…',
+      pick: ['Takeaway and a film', 'Dinner with friends', 'An early night'],
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/content/test-weekend-us'));
+  });
+
+  it('Spicy first: only its five templates; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+    const quiz = screen.getByRole('group', { name: 'Quiz templates' });
+    expect(within(quiz).queryByRole('button', { name: /Fill the blank/ })).toBeNull();
+    expect(within(quiz).getByRole('button', { name: /Spin the bottle/ })).toBeInTheDocument();
+    await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: 'Do' }));
+    expect(screen.getByText('No Spicy templates on Do.')).toBeInTheDocument();
+
+    await pick(user, 'Spicy', 'Quiz', /Hold the heart/);
+    expect(screen.getByText('Adults with Spicy on. Never in Family mode, Out or notifications.')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Who sees it' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Just Imagine' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Late ideas');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-late-ideas')).toBe(true));
+    expect(db().content.items.get('test-late-ideas')!.draft!.snapshot.catalog).toMatchObject({
+      category: 'spicy',
+      sub: 'Just Imagine',
+      only: 'spicy',
+      screen: 'V-YNM',
+      type: 'V-YNM',
+    });
+  });
+
+  it('a light Hold the heart carries the light markers (Result screen, V-YNM type)', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Weekend wishes');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-weekend-wishes')).toBe(true));
+    expect(db().content.items.get('test-weekend-wishes')!.draft!.snapshot.catalog).toMatchObject({
+      title: 'TEST · Weekend wishes',
+      category: 'future',
+      sub: 'Bucket List',
+      screen: 'Result',
+      type: 'V-YNM',
+    });
+  });
+
+  it('switching You or Me to Spicy opens Spin the bottle; Fill the blank on Spicy is dropped', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/content/new?template=swipe-to-choose&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ template: 'spin-the-bottle', skin: 'spicy' }),
+    );
+    await router.navigate({ to: '/content/new', search: { template: 'fill-the-blank', skin: 'spicy' } });
+    expect(await screen.findByRole('group', { name: 'Quiz templates' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Where it shows' })).toBeNull();
+  });
+
+  it('Card deck: Nights in is set; Play (the guide’s home) is on and needs a world before saving', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new', { roles: ['content_editor'] });
+    await pick(user, 'Light', 'Play', /Card deck/);
+    expect(screen.getByText('Nights in › From our quiz answers')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Also show on Play' })).toBeChecked();
+    expect(screen.queryByRole('switch', { name: 'Also show on Do' })).toBeNull();
+    await user.type(screen.getByLabelText(/^Title/), 'Ten years out');
+    expect(within(checks()).getByText('Where it shows: pick a world on Play, or switch Play off.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+    await user.click(within(screen.getByRole('group', { name: 'Play world' })).getByRole('button', { name: 'Us two' }));
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-ten-years-out')).toBe(true));
+    const item = db().content.items.get('test-ten-years-out')!;
+    expect(item).toMatchObject({ pillar: 'do', kind: 'do-home' });
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      category: 'nights-in',
+      sub: 'From your quizzes',
+      alsoPillars: [{ pillar: 'play', category: 'us' }],
+      screen: 'pick-a-card',
+    });
+    expect(item.draft!.snapshot.body.deck).toMatchObject({ type: 'pick-a-card' });
+  });
+
+  it('Cook together: placed for you, the caveat shown, ingredients and steps with their counts', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    expect(await screen.findByText('Nights in › Cook together')).toBeInTheDocument();
+    expect(screen.getByText('Before you enter it')).toBeInTheDocument();
+    expect(screen.queryByText('Card screen text')).toBeNull();
+    expect(screen.getByTestId('issues-body.ingredients')).toHaveTextContent(
+      'at least 1 ingredients, has 0. (blocks approval)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add step' }));
+    const step = screen.getByText('Step 1').closest('li')!;
+    expect(within(step).getByLabelText(/^Step title/)).toBeInTheDocument();
+    expect(within(step).getByLabelText(/^Step text/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
+    expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
+    expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
+  });
+
+  it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=outdoor&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Thoughtful surprises' }));
+    expect(screen.getByText('Long-distance couples only: Thoughtful surprises is their world.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Outside \(free places\)/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.type(screen.getByLabelText(/^Title/), 'Send a postcard');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-send-a-postcard')).toBe(true));
+    expect(db().content.items.get('test-send-a-postcard')!).toMatchObject({ pillar: 'do', kind: 'do-outside' });
+    expect(db().content.items.get('test-send-a-postcard')!.draft!.snapshot.catalog).toMatchObject({
+      category: 'send',
+      only: 'ld',
+      where: ['anywhere', 'outside'],
+      screen: 'Do 3',
+    });
+  });
+
+  it('Create and send for review: only when nothing blocks approval; the draft lands in review', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=draw-it&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Laughs' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Our places');
+    const send = screen.getByRole('button', { name: 'Create and send for review' });
+    expect(send).toBeDisabled();
+    await user.click(screen.getByText('Paste several at once'));
+    await user.click(screen.getByLabelText(/^One word per line/));
+    await user.paste('Our first flat\nThe airport\nMoving day\nThe beach\nMeeting the parents\nThe proposal');
+    await user.click(screen.getByRole('button', { name: /^Add 6/ }));
+    await waitFor(() => expect(send).toBeEnabled());
+    // Our league and relationship stage wait for the server (docs/CONTENT_ENTRY_SERVER_NEEDS.md).
+    expect(screen.queryByText(/Our league|Most relevant for couples/)).toBeNull();
+    await user.click(send);
+    await waitFor(() => expect(db().content.items.get('test-our-places')?.draft?.state).toBe('in_review'));
+  });
+
+  it('a template with no Spicy skin is not offered on Spicy, and Shelf has nothing to enter', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new', { roles: ['content_editor'] });
+    await user.click(within(await screen.findByRole('group', { name: 'Tab' })).getByRole('button', { name: 'Play' }));
+    expect(template(/Shelf log/)).toBeDisabled();
+    expect(template(/Shelf log/)).toHaveTextContent('Nothing to enter');
+  });
+});

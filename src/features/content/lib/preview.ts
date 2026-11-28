@@ -9,8 +9,7 @@ function entryOf(e: unknown): DeckEntry | null {
   if (!e || typeof e !== 'object') return null;
   const o = e as Json;
   const title = [o.q, o.text, o.prompt, o.title, o.statement, o.name, o.answer].find((x) => typeof x === 'string') as
-    | string
-    | undefined;
+    string | undefined;
   if (!title) return null;
   const opts = [o.options, o.pick, o.answers, o.list].find((x) => Array.isArray(x)) as unknown[] | undefined;
   const items = Array.isArray(o.items)
@@ -36,4 +35,16 @@ export function deckEntries(deckText: string): DeckEntry[] {
 /** The first playable entry of a type deck (kept for callers that show one). */
 export function firstDeckEntry(deckText: string): DeckEntry | null {
   return deckEntries(deckText)[0] ?? null;
+}
+
+/** Sample names for the preview: the app fills these from the couple's names. */
+export const PREVIEW_NAMES = { me: 'Sara', partner: 'Alex' } as const;
+
+/**
+ * Fills the app's name tokens with sample names so the preview reads as the couple sees it:
+ * {me} and {loser} = Sara, {p} = Alex. Other tokens stay as written.
+ */
+export function fillTokens(text: string): string {
+  const map: Record<string, string> = { me: PREVIEW_NAMES.me, p: PREVIEW_NAMES.partner, loser: PREVIEW_NAMES.me };
+  return text.replace(/\{([a-zA-Z]+)\}/g, (m, k: string) => map[k] ?? m);
 }

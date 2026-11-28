@@ -5,7 +5,7 @@
 // quizzes need a card). Keys the form does not edit are carried through untouched.
 import { z } from 'zod';
 import { parseJson } from '@/lib/json';
-import { firstBoardIssue, parseBoardDeck, splitBlank } from '../lib/boards';
+import { isSpicy, recipeCatalog, type CreateRecipe } from '../lib/limits';
 import { parseStructuredDeck, structuredIssues } from '../lib/deck';
 import { WHERES, type ContentCard, type ContentSnapshot, type DoPlanStep } from '../api/types';
 
@@ -20,6 +20,12 @@ export const LIMITS = {
   snapshotBytes: 256 * 1024,
 } as const;
 export const VIBES = ['calm', 'romantic', 'playful', 'adventurous', 'social'] as const;
+/** The backend's RANK_TAGS (content.ts): Explore ranking tags, lift only, never shown. */
+export const RANK_TAGS = {
+  occasion: ['anniversary', 'birthday', 'celebration', 'gift'],
+  time: ['evening', 'weekend', 'late'],
+  audience: ['women', 'men'],
+} as const;
 export const PLAY_VALUES = ['one-phone', 'two-phones'] as const;
 export const HOW_YOU_PLAY = ['One phone', 'Two phones'] as const;
 
@@ -84,6 +90,21 @@ export const catalogFormSchema = z.object({
   only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
   price: z.number().min(0, 'Not below 0.').nullable(),
   sensitive: z.boolean(),
+  /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
+  occasion: z.enum(RANK_TAGS.occasion).nullable(),
+  time: z.enum(RANK_TAGS.time).nullable(),
+  audience: z.enum(RANK_TAGS.audience).nullable(),
+  /** Other Explore tabs the item shows on (owner, 23 Nov): at most 2, never its own tab. */
+  alsoPillars: z
+    .array(
+      z.object({
+        pillar: z.enum(['quiz', 'play', 'do']),
+        category: z.string().trim().min(1, 'Pick the tile on that tab.').max(40, 'At most 40 characters.'),
+        sub: z.string().trim().max(60, 'At most 60 characters.'),
+      }),
+    )
+    .max(2, 'At most two extra tabs.')
+    .refine((l) => new Set(l.map((x) => x.pillar)).size === l.length, { message: 'Each tab only once.' }),
 });
 export type CatalogForm = z.infer<typeof catalogFormSchema>;
 
@@ -109,8 +130,21 @@ export const editorSchema = (kind: string) =>
       body: bodyFormSchema,
       /** Snapshot as loaded (unknown keys and empty values to keep). */
       base: z.custom<ContentSnapshot>(),
+      /**
+       * Template mode: the board this item plays (ADMIN_API.md › Content panel limits) and how it
+       * lands on it. The Content tab edits `raw` (the body in the template's shape) instead of the
+       * cards / steps / deck fields. Null: an item that fits no template (the older editor).
+       */
+      template: z.string().nullable(),
+      recipe: z.custom<CreateRecipe | null>(),
+      raw: z.record(z.string(), z.unknown()),
     })
     .superRefine((v, ctx) => {
+      if (v.template) {
+        for (const p of rawIssues(v.raw, kind))
+          ctx.addIssue({ code: 'custom', path: ['raw', ...p.path], message: p.message });
+        return;
+      }
       const deck = deckIssues(
         v.body.deckText,
         kind.startsWith('type-'),
@@ -135,10 +169,56 @@ export function deckIssues(deckText: string, required: boolean, cards: readonly 
   const v = parsed.value;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'The deck must be an object.';
   if (typeof (v as Json).type !== 'string') return 'The deck needs a "type" (for example "V-YNM").';
-  const board = parseBoardDeck(deckText);
-  if (board) return firstBoardIssue(board, cards);
+  void cards;
   const structured = parseStructuredDeck(deckText);
   return structured ? structuredIssues(structured) : null;
+}
+
+/**
+ * What the server refuses on save (400 INVALID_CONTENT, ADMIN_API.md › Content › Validation), on a
+ * template body: card text 1..1000 (≤ 100 cards), step title 1..200 and body 1..1000 (≤ 30 steps),
+ * every other string ≤ 1000, type items need a deck type, Your turn and Card deck quizzes a card.
+ * Content limits never block a save: they show as errors and advice next to each field.
+ */
+export function rawIssues(raw: Json, kind: string): { path: (string | number)[]; message: string }[] {
+  const out: { path: (string | number)[]; message: string }[] = [];
+  const cards = Array.isArray(raw.cards) ? raw.cards : null;
+  if ((kind === 'quiz-turn' || kind === 'quiz-deck') && !cards?.length)
+    out.push({ path: ['cards'], message: 'Add at least one card to save (the server needs one).' });
+  if (cards && cards.length > LIMITS.cards) out.push({ path: ['cards'], message: `At most ${LIMITS.cards} cards.` });
+  cards?.forEach((c, i) => {
+    const t = isObj(c) ? c.text : c;
+    if (isObj(c) && (typeof t !== 'string' || !t.trim()))
+      out.push({ path: ['cards', i, 'text'], message: 'Card text is required to save.' });
+  });
+  const steps = Array.isArray(raw.steps) ? raw.steps : null;
+  if (steps && steps.length > LIMITS.steps) out.push({ path: ['steps'], message: `At most ${LIMITS.steps} steps.` });
+  steps?.forEach((st, i) => {
+    const o = isObj(st) ? st : {};
+    if (typeof o.title !== 'string' || !o.title.trim())
+      out.push({ path: ['steps', i, 'title'], message: 'Step title is required to save.' });
+    else if (o.title.length > LIMITS.stepTitle)
+      out.push({ path: ['steps', i, 'title'], message: `At most ${LIMITS.stepTitle} characters.` });
+    const b = typeof o.body === 'string' ? o.body : typeof o.text === 'string' ? o.text : '';
+    if (!b.trim()) out.push({ path: ['steps', i, 'body'], message: 'Step text is required to save.' });
+  });
+  if (kind.startsWith('type-') && !(isObj(raw.deck) && typeof raw.deck.type === 'string'))
+    out.push({ path: ['deck'], message: 'Type items play a deck with a "type".' });
+  const walk = (v: unknown, path: (string | number)[]) => {
+    if (typeof v === 'string' && v.length > LIMITS.text)
+      out.push({ path, message: `At most ${LIMITS.text} characters.` });
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i]));
+    else if (isObj(v)) for (const [k, x] of Object.entries(v)) walk(x, [...path, k]);
+  };
+  walk(raw, []);
+  return out;
+}
+
+/** Fill the blank: a card's before / after, from its text split at the blank (null when there is none). */
+export function splitBlank(text: string): { before: string; after: string } | null {
+  const i = text.indexOf('___');
+  if (i < 0) return null;
+  return { before: text.slice(0, i).trim(), after: text.slice(i + 3).trim() };
 }
 
 /* ---------- Codec ---------- */
@@ -172,6 +252,10 @@ const CARD_KEYS = [
 ];
 const STEP_KEYS = ['title', 'body', 'minutes', 'swapAt', 'lead', 'swap'];
 const CATALOG_KEYS = [
+  'occasion',
+  'time',
+  'audience',
+  'alsoPillars',
   'title',
   'meta',
   'emoji',
@@ -272,7 +356,9 @@ export function stepFromForm(f: StepForm): DoPlanStep {
   return ordered(base, out, STEP_KEYS) as DoPlanStep;
 }
 
-export function snapshotToForm(s: ContentSnapshot): Pick<EditorValues, 'catalog' | 'body' | 'base'> {
+export function snapshotToForm(
+  s: ContentSnapshot,
+): Pick<EditorValues, 'catalog' | 'body' | 'base' | 'template' | 'recipe' | 'raw'> {
   const c = s.catalog ?? ({} as Json);
   const b = s.body ?? {};
   return {
@@ -290,6 +376,14 @@ export function snapshotToForm(s: ContentSnapshot): Pick<EditorValues, 'catalog'
       only: c.only === 'spicy' || c.only === 'kids' || c.only === 'ld' || c.only === 'opt-in' ? c.only : null,
       price: num(c.price),
       sensitive: c.sensitive === true,
+      occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
+      time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
+      audience: (RANK_TAGS.audience as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
+        pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
+        category: str(x.category),
+        sub: str(x.sub),
+      })),
     },
     body: {
       intro: str(b.intro),
@@ -304,11 +398,16 @@ export function snapshotToForm(s: ContentSnapshot): Pick<EditorValues, 'catalog'
       deckText: isObj(b.deck) ? JSON.stringify(b.deck, null, 2) : '',
     },
     base: s,
+    template: null,
+    recipe: null,
+    raw: { ...b },
   };
 }
 
 /** Builds the snapshot to save. Unchanged fields come out exactly as they went in. */
-export function formToSnapshot(v: Pick<EditorValues, 'catalog' | 'body' | 'base'>): ContentSnapshot {
+export function formToSnapshot(
+  v: Pick<EditorValues, 'catalog' | 'body' | 'base'> & Partial<Pick<EditorValues, 'template' | 'recipe' | 'raw'>>,
+): ContentSnapshot {
   const bc = (v.base?.catalog ?? {}) as Json;
   const bb = (v.base?.body ?? {}) as Json;
   const c = v.catalog;
@@ -326,6 +425,36 @@ export function formToSnapshot(v: Pick<EditorValues, 'catalog' | 'body' | 'base'
   put(catalog, bc, 'only', c.only, !c.only);
   put(catalog, bc, 'price', c.price, c.price == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);
+  put(catalog, bc, 'occasion', c.occasion, !c.occasion);
+  put(catalog, bc, 'time', c.time, !c.time);
+  put(catalog, bc, 'audience', c.audience, !c.audience);
+  const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
+  put(catalog, bc, 'alsoPillars', also, also.length === 0);
+
+  if (v.template && v.raw) {
+    // Template mode: the body exactly as the template form left it, with the markers that keep it
+    // on its board (deck type, screen, sub) put back, and Fill the blank halves in step with the text.
+    const recipe = v.recipe ?? null;
+    if (recipe) Object.assign(catalog, recipeCatalog(recipe, isSpicy(catalog)));
+    let raw: Json = v.raw;
+    if (recipe?.deckType) raw = { ...raw, deck: { ...(isObj(raw.deck) ? raw.deck : {}), type: recipe.deckType } };
+    if (Array.isArray(raw.cards))
+      raw = {
+        ...raw,
+        cards: raw.cards.map((card) => {
+          if (!isObj(card) || typeof card.text !== 'string' || !('before' in card || 'after' in card)) return card;
+          const halves = splitBlank(card.text);
+          return halves ? { ...card, ...halves } : card;
+        }),
+      };
+    return {
+      catalog: ordered(bc, catalog, [
+        ...CATALOG_KEYS,
+        ...Object.keys(recipe?.catalog ?? {}),
+      ]) as ContentSnapshot['catalog'],
+      body: raw,
+    };
+  }
 
   const b = v.body;
   const body: Json = {};
@@ -336,14 +465,7 @@ export function formToSnapshot(v: Pick<EditorValues, 'catalog' | 'body' | 'base'
   put(body, bb, 'safety', b.safety, !b.safety);
   put(body, bb, 'followUp', b.followUp, !b.followUp);
   put(body, bb, 'need', b.need, b.need.length === 0);
-  const board = parseBoardDeck(b.deckText);
-  // Fill the blank cards keep `before` / `after` (what the board shows around the blank) in step
-  // with the card text, so an edited sentence never shows the old halves.
-  const cards = b.cards.map(cardFromForm).map((card) => {
-    if (board?.type !== 'fill-the-blank' || !('before' in card || 'after' in card)) return card;
-    const halves = splitBlank(card.text);
-    return halves ? { ...card, ...halves } : card;
-  });
+  const cards = b.cards.map(cardFromForm);
   put(body, bb, 'cards', cards, b.cards.length === 0);
   put(body, bb, 'steps', b.steps.map(stepFromForm), b.steps.length === 0);
   if (b.deckText.trim()) {

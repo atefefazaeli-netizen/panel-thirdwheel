@@ -122,10 +122,10 @@ describe('key buttons follow the permissions', () => {
     await screen.findByRole('table', { name: /content/i });
     const main = document.getElementById('main')!;
     expect(within(main).queryByRole('link', { name: 'Import' })).toBeNull();
-    expect(within(main).queryByRole('button', { name: 'New item' })).toBeNull();
+    expect(within(main).queryByRole('link', { name: 'New item' })).toBeNull();
     unmount();
     renderRoute('/content', { roles: ['content_editor'] });
-    expect(await screen.findByRole('button', { name: 'New item' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'New item' })).toBeInTheDocument();
   });
 
   it('content history: Roll back needs content.unpublish', async () => {

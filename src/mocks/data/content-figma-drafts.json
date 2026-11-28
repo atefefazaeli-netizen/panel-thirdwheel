@@ -113,7 +113,7 @@
    "price": null
   },
   "body": {
-   "intro": "Who’s most likely to…? Swipe the card to the person.",
+   "intro": "Who’s more likely to…? Swipe the card to the person.",
    "cards": [
     {
      "text": "Be the one family rings in a crisis"
@@ -130,7 +130,7 @@
    ],
    "deck": {
     "type": "swipe-to-choose",
-    "ask": "Who’s most likely to…",
+    "ask": "Who’s more likely to…",
     "answers": [
      "{me}",
      "{p}",
@@ -190,7 +190,7 @@
    ],
    "deck": {
     "type": "spin-the-bottle",
-    "ask": "Who’s most likely to…",
+    "ask": "Who’s more likely to…",
     "answers": [
      "Both",
      "{p}",
@@ -211,112 +211,6 @@
    ],
    "notes": [
     "Figma shows 1 of the 10 questions (counter 4 / 10)."
-   ]
-  }
- },
- {
-  "id": "roll-and-play",
-  "code": "D-1-05",
-  "pillar": "do",
-  "kind": "do-home",
-  "catalog": {
-   "id": "roll-and-play",
-   "kind": "do-home",
-   "pillar": "do",
-   "title": "Roll & Play",
-   "meta": "Under 1 hr · At home",
-   "place": "Home",
-   "where": [
-    "anywhere",
-    "home"
-   ],
-   "category": "nights-in",
-   "minutes": 45,
-   "duration": "Under 1 hr",
-   "vibes": [
-    "playful"
-   ],
-   "code": "D-1-05",
-   "screen": "roll-and-play",
-   "fromQuiz": false,
-   "price": null,
-   "budget": 0
-  },
-  "body": {
-   "intro": "Roll both dice and do what they say together. Take turns rolling, 12 rolls in all.",
-   "deck": {
-    "type": "roll-and-play",
-    "skin": "light",
-    "subtitle": "Date night",
-    "rolls": 12,
-    "rerolls": 2,
-    "actions": [
-     {
-      "word": "Tell",
-      "prompt": "Tell {p} about {topic}, from your side."
-     },
-     {
-      "word": "Ask",
-      "prompt": "Ask {p} one question about {topic} you never asked."
-     },
-     {
-      "word": "Show",
-      "prompt": "Show {p} a photo of {topic}. Explain it."
-     },
-     {
-      "word": "Rate",
-      "prompt": "Rate {topic} from 1 to 10. {p} guesses first."
-     },
-     {
-      "word": "Act",
-      "prompt": "Act out {topic}. No words. {p} guesses."
-     },
-     {
-      "word": "Toast",
-      "prompt": "Raise a glass. Make a 20-second toast to {topic}."
-     }
-    ],
-    "topics": [
-     {
-      "word": "First date",
-      "phrase": "your first date"
-     },
-     {
-      "word": "Kid you",
-      "phrase": "you as a kid"
-     },
-     {
-      "word": "A trip",
-      "phrase": "a trip you loved"
-     },
-     {
-      "word": "Home",
-      "phrase": "your first home together"
-     },
-     {
-      "word": "Friends",
-      "phrase": "the friend who knows you best"
-     },
-     {
-      "word": "Us",
-      "phrase": "the two of you, five years from now"
-     }
-    ],
-    "hint": "Then {p} rolls for you",
-    "footnote": "Tap the dice to re-roll · {n} left"
-   }
-  },
-  "provenance": {
-   "source": "figma-board",
-   "cleared": [],
-   "needsReview": [
-    {
-     "part": "all",
-     "reason": "From Figma 1775:7, needs clinician review. Written on the design board (1779:313, 1785:19686, 1820:19479), not in the clinician-cleared workbook."
-    }
-   ],
-   "notes": [
-    "Prompts are action × topic templates from the live canvas; some pairs read oddly (Show a photo of the two of you, five years from now)."
    ]
   }
  },
@@ -748,10 +642,6 @@
     "type": "rock-paper-scissors",
     "subtitle": "Loser does it",
     "rounds": 10,
-    "dares": [
-     "Give a 2-minute foot rub. No complaining."
-    ],
-    "lose": "{loser} loses. {loser} does it.",
     "draw": {
      "title": "Draw! Go again.",
      "line": "Same pick. Great minds."
@@ -767,9 +657,7 @@
      "reason": "From Figma 1775:7, needs clinician review. Written on the design board (1779:315, 1785:25661), not in the clinician-cleared workbook."
     }
    ],
-   "notes": [
-    "Figma has 1 dare for 10 rounds."
-   ]
+   "notes": []
   }
  }
 ]
