@@ -144,3 +144,19 @@ items show up under them:
 $150+), while the owner's default currency is AED. Either the app's bands move to AED (for example
 under 100, 100–275, 275–550, 550+) or amounts are entered in dollars. The panel says "same currency as
 the app's filter" until then.
+
+## 14. Two worlds: Warm-up and Connect again
+
+- **What the owner wants (30 Nov):**
+  - **Warm-up**, a new world on **Quiz** and **Play**, right after Laughs.
+  - **Connect again** on **Quiz**, in place of Clear the air (hidden in Release 1 today).
+  - Categories stay as they are. Which categories each world shows is shared out between the
+    worlds by topic (a category can sit in more than one world); the split is still to be made.
+- **App needs:** the two tiles in `src/features/explore/catalog.ts` (`TILES`): Quiz › Laughs, Warm-up, …;
+  Play › Laughs, Warm-up, …; Clear the air renamed Connect again and shown (or a new `connect-again`
+  tile in its place). Each Quiz world's category list (`subs`), its section title
+  (`WORLD_SECTION_TITLE`) and emoji. Figma and the content guide updated to match.
+- **Server needs:** the same worlds where Explore's catalog and world filter know them.
+- **Panel then:** Warm-up and Connect again in "Where it shows" (`QUIZ_WORLDS`, `PLAY_WORLDS` in
+  `src/features/content/lib/entry.ts`), with the category lists the app uses. Until the app has them,
+  an item saved under them would not show in any world, so they are not offered yet.
