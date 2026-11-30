@@ -33,8 +33,8 @@ import { TemplateForm } from '../components/template-form';
 import { MealBankFields } from '../components/meal-bank-fields';
 import { useTemplateIssues } from '../hooks/use-template-issues';
 import {
-  COUPLES_LABEL,
-  COUPLES_NOT_FILTERED,
+  AUDIENCE_LABEL,
+  audienceValue,
   defaultWhere,
   emptyPlacement,
   entryTemplateOf,
@@ -48,7 +48,7 @@ import {
   storedHome,
   timing,
   variantFor,
-  type Couples,
+  type Audience,
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
@@ -139,7 +139,7 @@ export function ContentNewPage() {
   );
 }
 
-type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time' | 'audience'>;
+type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time'>;
 
 function initialPlacement(et: EntryTemplate): PlacementChoice {
   const p = emptyPlacement();
@@ -165,7 +165,7 @@ function EntryForm({
   const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et));
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
-  const [couples, setCouples] = React.useState<Couples>('all');
+  const [audience, setAudience] = React.useState<Audience>('all');
   const [test, setTest] = React.useState(true);
 
   const schema = React.useMemo(() => editorSchema(recipe.kind), [recipe.kind]);
@@ -206,11 +206,13 @@ function EntryForm({
       })),
       opts,
     );
+    form.setValue('catalog.alsoIn', (cat.alsoIn as string[]) ?? [], opts);
+    form.setValue('catalog.audience', audienceValue(audience), opts);
     form.setValue('catalog.where', where, opts);
     form.setValue('catalog.only', onlyFor(skin, placement, et, who) as EditorValues['catalog']['only'], opts);
-  }, [et, skin, placement, where, who, form]);
+  }, [et, skin, placement, where, who, audience, form]);
 
-  const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time', 'catalog.audience'] });
+  const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time'] });
   const setRank = (v: Partial<Rank>) => {
     for (const [k, val] of Object.entries(v))
       form.setValue(`catalog.${k as keyof Rank}`, val as never, { shouldDirty: true, shouldValidate: true });
@@ -234,10 +236,10 @@ function EntryForm({
             placement={placement}
             who={who}
             onWho={setWho}
-            couples={couples}
-            onCouples={setCouples}
+            audience={audience}
+            onAudience={setAudience}
           />
-          <RankingStep occasion={rank[0]} time={rank[1]} audience={rank[2]} onChange={setRank} />
+          <RankingStep occasion={rank[0]} time={rank[1]} onChange={setRank} />
           <Step
             n={6}
             title="Content"
@@ -265,7 +267,7 @@ function EntryForm({
               recipe={recipe}
               skin={skin}
               placement={placement}
-              couples={couples}
+              audience={audience}
               test={test}
             />
           </Step>
@@ -336,7 +338,7 @@ function ReviewAndSave({
   recipe,
   skin,
   placement,
-  couples,
+  audience,
   test,
 }: {
   spec: ContentLimitsSpec;
@@ -345,7 +347,7 @@ function ReviewAndSave({
   recipe: CreateRecipe;
   skin: Skin;
   placement: PlacementChoice;
-  couples: Couples;
+  audience: Audience;
   test: boolean;
 }) {
   const navigate = route.useNavigate();
@@ -386,10 +388,9 @@ function ReviewAndSave({
           const snapshot = formToSnapshot(values);
           const extra = placementCatalog(et, skin, placement);
           const catalog = { ...snapshot.catalog } as Record<string, unknown>;
-          for (const k of ['alsoIn', 'alsoSubs'] as const) if (extra[k]) catalog[k] = extra[k];
+          if (extra.alsoSubs) catalog.alsoSubs = extra.alsoSubs;
           const filters = filterFields(et, t.modes);
           if (filters.need) catalog.need = filters.need;
-          if (couples !== 'all') catalog.couples = couples;
           if (test) catalog.title = testTitle(String(catalog.title));
           const slug = slugify(values.catalog.title);
           const item = await create.mutateAsync({
@@ -431,7 +432,7 @@ function ReviewAndSave({
               : only === 'opt-in'
                 ? 'couples who turned on Someday Talks'
                 : 'everyone'}
-        {couples !== 'all' ? ` (${COUPLES_LABEL[couples].toLowerCase()})` : ''}.
+        {audience !== 'all' ? ` (${AUDIENCE_LABEL[audience].toLowerCase()} only)` : ''}.
       </p>
       {problems && (
         <Alert variant="destructive">
@@ -462,12 +463,6 @@ function ReviewAndSave({
         ))}
         {blocking.length > 6 && (
           <li className="text-xs text-destructive">and {blocking.length - 6} more in the content above</li>
-        )}
-        {couples !== 'all' && (
-          <li className="flex gap-2 text-warning">
-            <LightbulbIcon className="mt-0.5 size-4 shrink-0" />
-            {COUPLES_NOT_FILTERED}
-          </li>
         )}
         {advice.slice(0, 3).map((i, k) => (
           <li key={`a${k}`} className="flex gap-2 text-warning">

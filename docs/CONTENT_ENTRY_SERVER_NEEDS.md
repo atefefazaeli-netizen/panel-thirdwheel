@@ -102,28 +102,19 @@ chat as a change request; the panel side is small once the server is ready.
   a "never have I ever" sentence, so the header may need to change (or be hidden) when a statement
   has its own answers.
 
-## 12. Couple type: all couples, only two women, only two men
+## 12. Audience: all couples, two women, two men (done 30 Nov)
 
-- **What the owner wants (30 Nov):** on Who sees it, one choice per item: **All couples** (the
-  default), **Only two women** or **Only two men**. A limited item shows only to that kind of
-  couple and is hidden from everyone else, straight couples included.
-- **Today:** nothing knows a couple's make-up. Each person's gender is on their own profile
-  (`woman`, `man`, `nonbinary`, `other` or not set), private, never shown to the partner. No content
-  is filtered by it.
-- **Panel (done, owner 30 Nov: "this has to be easy to enter"):** Who sees it › Couples: All couples
-  (default, nothing saved), Only two women or Only two men, saved as `catalog.couples: 'women' | 'men'`.
-  Until the server and app filter on it, a limited item shows to every couple, so the form, the
-  review and the Approve dialog all say so: don't approve a limited item before the update.
-- **Server needs:** a content field (for example `catalog.couples: 'women' | 'men'`, absent = all
-  couples) in the content validation; Explore (`forCouple`, the catalog and Spicy rules alike)
-  shows a limited item only when both partners' gender is `woman` (women) or both `man` (men). A
-  partner who is non-binary, chose other or hasn't set a gender, and anyone not linked yet, sees
-  only all-couples items.
-- **App needs:** the same rule where it filters its bundled catalog (`coupleFit.ts`), from a value
-  the server gives (the couple matches women / men / neither), never the partner's gender itself.
-- **Privacy, for the owner to decide:** a partner who sees "Only two women" items can tell that the
-  other partner's profile says woman. Gender is private today ("never sent to the partner"), so this
-  changes that promise slightly; the About you copy may need a line about it.
+- **Server:** app repo `feature/hold-heart-layout` @ `534b047a`. `catalog.audience` takes `two-women`
+  (both partners' gender is woman) or `two-men` (both man); no audience = all couples. The older
+  `women` / `men` lift values are still accepted. Anything else: 400 `INVALID_CONTENT`. Mixed,
+  non-binary, other or unset genders: items tagged two-women / two-men stay hidden.
+- **Panel:** Who sees it › Audience in the entry flow, and the Audience field in the item editor:
+  All couples (leaves `catalog.audience` out), Two women, Two men. The older values are not offered;
+  an item that has one keeps it.
+- **Until that server is deployed** (production runs `fdc61e0`), saving Two women or Two men is
+  refused with 400. Nothing is shown to the wrong couples.
+- **Privacy, still for the owner:** a partner who sees two-women items can tell the other partner's
+  profile says woman.
 
 ## 13. Explore filters: what the panel sets, and one mismatch
 
@@ -145,18 +136,13 @@ $150+), while the owner's default currency is AED. Either the app's bands move t
 under 100, 100–275, 275–550, 550+) or amounts are entered in dollars. The panel says "same currency as
 the app's filter" until then.
 
-## 14. Two worlds: Warm-up and Connect again
+## 14. Warm-up and Connect again (done 30 Nov)
 
-- **What the owner wants (30 Nov):**
-  - **Warm-up**, a new world on **Quiz** and **Play**, right after Laughs.
-  - **Connect again** on **Quiz**, in place of Clear the air (hidden in Release 1 today).
-  - Categories stay as they are. Which categories each world shows is shared out between the
-    worlds by topic (a category can sit in more than one world); the split is still to be made.
-- **App needs:** the two tiles in `src/features/explore/catalog.ts` (`TILES`): Quiz › Laughs, Warm-up, …;
-  Play › Laughs, Warm-up, …; Clear the air renamed Connect again and shown (or a new `connect-again`
-  tile in its place). Each Quiz world's category list (`subs`), its section title
-  (`WORLD_SECTION_TITLE`) and emoji. Figma and the content guide updated to match.
-- **Server needs:** the same worlds where Explore's catalog and world filter know them.
-- **Panel then:** Warm-up and Connect again in "Where it shows" (`QUIZ_WORLDS`, `PLAY_WORLDS` in
-  `src/features/content/lib/entry.ts`), with the category lists the app uses. Until the app has them,
-  an item saved under them would not show in any world, so they are not offered yet.
+- **Server and app:** `534b047a`. Warm-up (`warm-up`) leads Quiz and Play, only for couples together
+  under 6 months; items join it through `catalog.alsoIn: ['warm-up']` and stay in their own world.
+  Clear the air (`clear-air`) reads Connect again and shows once its quizzes are published.
+- **Panel:** an "Also in Warm-up" switch on Quiz and Play items (entry flow and item editor) adds or
+  removes `warm-up` in `catalog.alsoIn`. Connect again replaces Clear the air wherever a world name
+  shows (the slug stays `clear-air`; Quiz only, no categories). Warm-up and Connect again are listed
+  with the other worlds.
+- **Still open:** which categories each world shows, shared out by topic.

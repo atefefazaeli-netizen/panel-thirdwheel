@@ -88,6 +88,57 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(screen.queryByRole('button', { name: 'Remove test items' })).toBeNull();
   });
 
+  it('item editor: Audience offers All couples, Two women, Two men; Also in Warm-up adds and removes warm-up; Connect again is listed', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    const tags = (await screen.findByText('Tags', { selector: '[data-slot=card-title]' })).closest(
+      '[data-slot=card]',
+    ) as HTMLElement;
+    expect(
+      within(tags).getByText(/Two women or Two men shows only to couples whose genders both match/),
+    ).toBeInTheDocument();
+    expect(within(tags).queryByText(/Occasion, time and audience only lift/)).toBeNull();
+    expect(within(tags).queryByText('A light lift for that gender only.')).toBeNull();
+    await user.click(within(tags).getByRole('combobox', { name: 'Audience' }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      'All couples',
+      'Two women',
+      'Two men',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Two men' }));
+    const warm = within(tags).getByRole('switch', { name: 'Also in Warm-up' });
+    await user.click(warm);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({
+        audience: 'two-men',
+        alsoIn: ['warm-up'],
+      }),
+    );
+    await user.click(warm);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('alsoIn'),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Category' }));
+    expect(await screen.findByRole('option', { name: 'Connect again' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Warm-up' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Clear/ })).toBeNull();
+  });
+
+  it('the server refuses any other audience value (400 INVALID_CONTENT)', async () => {
+    const { validateSnapshot } = await import('@/mocks/content-domain');
+    const base = {
+      catalog: { title: 'x', where: ['anywhere'], category: 'laughs', minutes: 5 },
+      body: { deck: { type: 'V-YNM' } },
+    };
+    for (const ok of ['two-women', 'two-men', 'women', 'men'])
+      expect(validateSnapshot({ ...base, catalog: { ...base.catalog, audience: ok } }, 'type-quiz')).toEqual([]);
+    expect(validateSnapshot({ ...base, catalog: { ...base.catalog, audience: 'everyone' } }, 'type-quiz')).toContain(
+      'catalog.audience: one of two-women, two-men, women, men',
+    );
+  });
+
   it('tags: occasion, time, audience and an extra tab are saved on the catalog', async () => {
     const user = userEvent.setup();
     renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });

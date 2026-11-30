@@ -26,6 +26,18 @@ export const RANK_TAGS = {
   time: ['evening', 'weekend', 'late'],
   audience: ['women', 'men'],
 } as const;
+/**
+ * Owner, 30 Nov (server `COUPLE_AUDIENCES`): `catalog.audience` is who can see an item. Two women or
+ * two men shows it only to couples whose genders both match; no audience = all couples. The older
+ * `women` / `men` lift values are still accepted and kept, never offered.
+ */
+export const COUPLE_AUDIENCES = ['two-women', 'two-men'] as const;
+export const AUDIENCE_VALUES = [...COUPLE_AUDIENCES, ...RANK_TAGS.audience] as const;
+export const AUDIENCE_HELP =
+  'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.';
+/** Owner, 30 Nov: the Warm-up world (Quiz and Play) lists items through `catalog.alsoIn`. */
+export const WARM_UP = 'warm-up';
+export const WARM_UP_HELP = 'Shows in Warm-up for couples together under 6 months. It stays in its own world too.';
 export const PLAY_VALUES = ['one-phone', 'two-phones'] as const;
 export const HOW_YOU_PLAY = ['One phone', 'Two phones'] as const;
 
@@ -93,7 +105,9 @@ export const catalogFormSchema = z.object({
   /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
   time: z.enum(RANK_TAGS.time).nullable(),
-  audience: z.enum(RANK_TAGS.audience).nullable(),
+  audience: z.enum(AUDIENCE_VALUES).nullable(),
+  /** Other worlds on the item's own tab (`alsoIn`): Warm-up, and extra worlds the entry flow ticks. */
+  alsoIn: z.array(z.string().trim().min(1).max(40)),
   /** Other Explore tabs the item shows on (owner, 23 Nov): at most 2, never its own tab. */
   alsoPillars: z
     .array(
@@ -274,6 +288,7 @@ const CATALOG_KEYS = [
   'time',
   'audience',
   'alsoPillars',
+  'alsoIn',
   'title',
   'meta',
   'emoji',
@@ -396,7 +411,8 @@ export function snapshotToForm(
       sensitive: c.sensitive === true,
       occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
-      audience: (RANK_TAGS.audience as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      alsoIn: strs(c.alsoIn),
       alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
         pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
         category: str(x.category),
@@ -446,6 +462,7 @@ export function formToSnapshot(
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);
+  put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);
   const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
   put(catalog, bc, 'alsoPillars', also, also.length === 0);
 

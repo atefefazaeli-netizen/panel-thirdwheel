@@ -280,30 +280,75 @@ describe('content entry flow (owner, 27 Nov)', () => {
     });
   });
 
-  it('Couples: All couples by default; Only two women is saved, flagged until the app filters, and warned on approve', async () => {
-    const user = userEvent.setup();
-    renderRoute('/content/new?template=open-answer&skin=light', { roles: ['owner'] });
-    const couples = await screen.findByRole('radiogroup', { name: 'Couples' });
-    expect(within(couples).getByRole('radio', { name: 'All couples' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(within(couples).getByRole('radio', { name: 'Only two women' }));
-    expect(within(checks()).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Our Story' }));
-    await user.type(screen.getByLabelText(/^Title/), 'Our first date');
-    await user.type(screen.getByLabelText(/^Description/), 'Questions about how we met');
-    await user.click(screen.getByText('Paste several at once'));
-    await user.click(screen.getByLabelText(/^One question per line/));
-    await user.paste('Where did we meet?\nWho spoke first?\nWhat did you wear?\nWhat did we eat?\nWho texted first?');
-    await user.click(screen.getByRole('button', { name: /^Add 5/ }));
-    expect(screen.getByText(/Seen by everyone \(only two women\)\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Create and send for review' }));
-    await waitFor(() => expect(db().content.items.get('test-our-first-date')?.draft?.state).toBe('in_review'));
-    expect(db().content.items.get('test-our-first-date')!.draft!.snapshot.catalog).toMatchObject({ couples: 'women' });
+  it('Audience: All couples leaves it out; Two women and Two men save two-women / two-men', async () => {
+    const cases = [
+      ['All couples', undefined, 'test-for-everyone'],
+      ['Two women', 'two-women', 'test-for-two-women'],
+      ['Two men', 'two-men', 'test-for-two-men'],
+    ] as const;
+    for (const [label, value, id] of cases) {
+      const user = userEvent.setup();
+      const { unmount } = renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+      const audience = await screen.findByRole('radiogroup', { name: 'Audience' });
+      expect(
+        within(audience)
+          .getAllByRole('radio')
+          .map((r) => r.textContent),
+      ).toEqual(['All couples', 'Two women', 'Two men']);
+      expect(within(audience).getByRole('radio', { name: 'All couples' })).toHaveAttribute('aria-checked', 'true');
+      expect(
+        screen.getByText(
+          'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.',
+        ),
+      ).toBeInTheDocument();
+      // The older lift values are not offered anywhere, and no "only lifts, never hides" wording for it.
+      expect(screen.queryByRole('button', { name: /^Women$|^Men$/ })).toBeNull();
+      await user.click(within(audience).getByRole('radio', { name: label }));
+      await user.click(screen.getByRole('button', { name: 'Bucket List' }));
+      await user.type(screen.getByLabelText(/^Title/), id.replace('test-', '').replace(/-/g, ' '));
+      await user.click(screen.getByRole('button', { name: 'Create draft' }));
+      await waitFor(() => expect(db().content.items.has(id)).toBe(true));
+      const catalog = db().content.items.get(id)!.draft!.snapshot.catalog;
+      if (value) expect(catalog).toMatchObject({ audience: value });
+      else expect(catalog).not.toHaveProperty('audience');
+      unmount();
+    }
+  });
 
-    await screen.findByRole('heading', { name: /TEST · Our first date/ });
-    await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Approve and publish' });
-    expect(within(dialog).getByText('Only two women')).toBeInTheDocument();
-    expect(within(dialog).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
+  it('Also in Warm-up: on Quiz and Play items, adds warm-up to alsoIn and takes it out again; not on Do', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=pick-one&skin=light', { roles: ['content_editor'] });
+    const warm = await screen.findByRole('switch', { name: 'Also in Warm-up' });
+    expect(
+      screen.getByText('Shows in Warm-up for couples together under 6 months. It stays in its own world too.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Would You Rather' }));
+    await user.click(warm);
+    expect(screen.getByText(/Shows on Quiz › Laughs, Warm-up › Would You Rather/)).toBeInTheDocument();
+    await user.click(warm);
+    await user.click(warm);
+    await user.type(screen.getByLabelText(/^Title/), 'Easy picks');
+    await user.type(screen.getByLabelText(/^Description/), 'Easy picks to start');
+    await user.click(screen.getByRole('button', { name: 'Add question' }));
+    await user.type(screen.getByLabelText(/^Question/), 'Tea or coffee?');
+    for (const [i, o] of screen.getAllByRole('textbox', { name: /^Option \d$/ }).entries())
+      await user.type(o, `Choice ${i + 1}`);
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-easy-picks')).toBe(true));
+    expect(db().content.items.get('test-easy-picks')!.draft!.snapshot.catalog).toMatchObject({
+      category: 'laughs',
+      alsoIn: ['warm-up'],
+    });
+  });
+
+  it('Also in Warm-up is not offered on Do items; Connect again is a Quiz world and not a Play one', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    await screen.findByRole('heading', { name: 'Where it shows' });
+    expect(screen.queryByRole('switch', { name: 'Also in Warm-up' })).toBeNull();
+    renderRoute('/content/new?template=open-answer&skin=light', { roles: ['content_editor'] });
+    await user.click((await screen.findAllByRole('button', { name: 'Connect again' })).at(-1)!);
+    expect(screen.getAllByText(/Shows on Quiz › Connect again/).length).toBeGreaterThan(0);
   });
 
   it('Create and send for review: only when nothing blocks approval; the draft lands in review', async () => {

@@ -291,6 +291,10 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
     out.push(`catalog.minutes: a whole number from 1 to ${LIMITS.minutes}`);
   }
   if (c.category !== undefined && !textOk(c.category, 40)) out.push('catalog.category: 1 to 40 characters');
+  // Owner, 30 Nov (server content.ts COUPLE_AUDIENCES + RANK_TAGS.audience): who can see the item.
+  const AUDIENCES = ['two-women', 'two-men', 'women', 'men'];
+  if (c.audience !== undefined && !AUDIENCES.includes(c.audience as string))
+    out.push(`catalog.audience: one of ${AUDIENCES.join(', ')}`);
   checkStrings(c, 'catalog', out);
   if (b.cards !== undefined) {
     if (!Array.isArray(b.cards) || b.cards.length > LIMITS.cards)

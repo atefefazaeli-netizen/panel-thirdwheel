@@ -1,5 +1,5 @@
 import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import {
   FormFieldMultiSelect,
   FormFieldNumber,
@@ -11,9 +11,21 @@ import {
 } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { ONLY_VALUES, WHERES } from '../api/types';
-import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, WHERE_LABEL } from '../lib/labels';
-import { HOW_YOU_PLAY, LIMITS, PLAY_VALUES, RANK_TAGS, VIBES, type EditorValues } from '../schemas/editor';
+import { categoryLabel, NEW_WORLDS, ONLY_LABEL, PILLAR_LABEL, WHERE_LABEL } from '../lib/labels';
+import {
+  AUDIENCE_HELP,
+  COUPLE_AUDIENCES,
+  HOW_YOU_PLAY,
+  LIMITS,
+  PLAY_VALUES,
+  RANK_TAGS,
+  VIBES,
+  WARM_UP,
+  WARM_UP_HELP,
+  type EditorValues,
+} from '../schemas/editor';
 
 export function CatalogTab({
   categories,
@@ -74,7 +86,7 @@ export function CatalogTab({
             control={control}
             name="catalog.category"
             label="Category"
-            options={categories.map((c) => ({ value: c, label: categoryLabel(c) }))}
+            options={withNewWorlds(categories, pillar).map((c) => ({ value: c, label: categoryLabel(c) }))}
             className="md:col-span-3"
           />
           <FormFieldText
@@ -220,10 +232,66 @@ const TAG_LABEL: Record<string, string> = {
   evening: 'Evening',
   weekend: 'Weekend',
   late: 'Late night',
-  women: 'Women',
-  men: 'Men',
+  women: 'Women (older value, kept)',
+  men: 'Men (older value, kept)',
+  'two-women': 'Two women',
+  'two-men': 'Two men',
 };
+/** The server's categories plus Warm-up and Connect again on Quiz and Play, before any item uses them. */
+const withNewWorlds = (categories: string[], pillar?: 'quiz' | 'play' | 'do') => [
+  ...new Set([...categories, ...(pillar === 'quiz' || pillar === 'play' ? NEW_WORLDS[pillar] : [])]),
+];
 const opts = (values: readonly string[]) => values.map((v) => ({ value: v, label: TAG_LABEL[v] ?? v }));
+
+/**
+ * Audience (owner, 30 Nov): All couples (no value), Two women or Two men. An item that still has the
+ * older women / men value keeps it (listed as kept) until someone picks one of these.
+ */
+function AudienceSelect() {
+  const { control } = useFormContext<EditorValues>();
+  const value = useWatch({ control, name: 'catalog.audience' });
+  const older = value === 'women' || value === 'men' ? [value] : [];
+  return (
+    <FormFieldSelect
+      control={control}
+      name="catalog.audience"
+      label="Audience"
+      noneLabel="All couples"
+      options={opts([...COUPLE_AUDIENCES, ...older])}
+      description={AUDIENCE_HELP}
+      className="md:col-span-2"
+    />
+  );
+}
+
+/** Owner, 30 Nov: Quiz and Play items can also list in Warm-up (`catalog.alsoIn`). */
+function WarmUpSwitch() {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const alsoIn = useWatch({ control, name: 'catalog.alsoIn' }) ?? [];
+  const on = alsoIn.includes(WARM_UP);
+  return (
+    <label className="flex items-start gap-3 rounded-md border p-3 text-sm md:col-span-6">
+      <Switch
+        checked={on}
+        aria-label="Also in Warm-up"
+        onCheckedChange={(v) =>
+          setValue(
+            'catalog.alsoIn',
+            v ? [...alsoIn.filter((x) => x !== WARM_UP), WARM_UP] : alsoIn.filter((x) => x !== WARM_UP),
+            {
+              shouldDirty: true,
+              shouldValidate: true,
+            },
+          )
+        }
+      />
+      <span>
+        <span className="font-medium">Also in Warm-up</span>
+        <span className="block text-muted-foreground">{WARM_UP_HELP}</span>
+      </span>
+    </label>
+  );
+}
 
 /**
  * The content guide's data-entry tags (helpers, never shown to people): occasion, time and audience
@@ -239,8 +307,8 @@ function TagsCard({ categories, pillar }: { categories: string[]; pillar?: 'quiz
       <CardHeader>
         <CardTitle>Tags</CardTitle>
         <CardDescription>
-          Helpers for Explore, never shown to people. Occasion, time and audience only lift an item; they never hide it.
-          Apart-only and family are under “Shows only when”.
+          Helpers for Explore, never shown to people. Occasion and time only lift an item; they never hide it. Audience
+          decides who can see it. Apart-only and family are under “Shows only when”.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-6">
@@ -262,15 +330,8 @@ function TagsCard({ categories, pillar }: { categories: string[]; pillar?: 'quiz
           description="Rises at that time of the week or day."
           className="md:col-span-2"
         />
-        <FormFieldSelect
-          control={control}
-          name="catalog.audience"
-          label="Audience"
-          noneLabel="None"
-          options={opts(RANK_TAGS.audience)}
-          description="A light lift for that gender only."
-          className="md:col-span-2"
-        />
+        <AudienceSelect />
+        {(pillar === 'quiz' || pillar === 'play') && <WarmUpSwitch />}
         <fieldset className="flex flex-col gap-2 md:col-span-6" aria-label="Extra tabs">
           <legend className="text-sm font-medium">Extra tabs</legend>
           <p className="text-xs text-muted-foreground">
@@ -278,7 +339,7 @@ function TagsCard({ categories, pillar }: { categories: string[]; pillar?: 'quiz
             it (for example Do › nights-in › From your quizzes). It still shows once per page.
           </p>
           <datalist id="tile-options">
-            {categories.map((c) => (
+            {withNewWorlds(categories, 'quiz').map((c) => (
               <option key={c} value={c}>
                 {categoryLabel(c)}
               </option>
