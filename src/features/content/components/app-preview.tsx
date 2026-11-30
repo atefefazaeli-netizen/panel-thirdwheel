@@ -148,8 +148,8 @@ function FirstScreen({ template, raw, spicy, title }: { template: string; raw: J
             {first ? <Big>{text(first)}</Big> : empty('statement')}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            <Opt>← Never</Opt>
-            <Opt>I have →</Opt>
+            <Opt>← {(isObj(first) && typeof first.left === 'string' && first.left.trim()) || 'Never'}</Opt>
+            <Opt>{(isObj(first) && typeof first.right === 'string' && first.right.trim()) || 'I have'} →</Opt>
           </div>
           {spicy && <Dim>Hold the card to peek first.</Dim>}
         </>

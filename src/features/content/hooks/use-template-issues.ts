@@ -37,8 +37,36 @@ export function templateFields(spec: ContentLimitsSpec, t: TemplateLimits, pilla
       severity: 'error',
       figma: 'Saving needs it (step title 1 to 200 characters)',
     });
+  // Owner, 30 Nov: each Never have I ever statement can name its own two answers ("I’d keep it" /
+  // "I’d find the owner"); left empty, the app's Never / I have. Optional, both or neither; the app
+  // shows them once it reads them (docs/CONTENT_ENTRY_SERVER_NEEDS.md › 11).
+  if (t.template === 'never-have-i-ever' && !own.some((f) => f.field.startsWith(`${NH_STATEMENTS}[].left`))) {
+    const at = own.findIndex((f) => f.field === `${NH_STATEMENTS}[].q`);
+    own.splice(at < 0 ? own.length : at + 1, 0, ...NH_ANSWER_FIELDS);
+  }
   return [...detail, ...own];
 }
+
+const NH_STATEMENTS = 'body.deck.statements';
+/** The two per-statement answers: the panel's own fields, not (yet) in the server's limits list. */
+export const NH_ANSWER_FIELDS: FieldLimit[] = [
+  {
+    field: `${NH_STATEMENTS}[].left`,
+    label: 'Swipe left answer (empty: Never)',
+    rule: 'one-line',
+    severity: 'advice',
+    optional: true,
+    figma: 'Owner, 30 Nov: this statement’s left answer',
+  },
+  {
+    field: `${NH_STATEMENTS}[].right`,
+    label: 'Swipe right answer (empty: I have)',
+    rule: 'one-line',
+    severity: 'advice',
+    optional: true,
+    figma: 'Owner, 30 Nov: this statement’s right answer',
+  },
+];
 
 /** The draft's issues while typing, gated against live like approve does. */
 export function useTemplateIssues(

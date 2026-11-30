@@ -19,15 +19,28 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys, useContentLimits, useCreateContent } from '../api/queries';
 import { AppPreview } from '../components/app-preview';
-import { Fixed, PlacementStep, RankingStep, SkinStep, Step, TemplateStep, WhoStep } from '../components/entry-steps';
+import {
+  Fixed,
+  OutdoorDetails,
+  PlacementStep,
+  RankingStep,
+  SkinStep,
+  Step,
+  TemplateStep,
+  WhoStep,
+} from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
 import { MealBankFields } from '../components/meal-bank-fields';
 import { useTemplateIssues } from '../hooks/use-template-issues';
 import {
+  COUPLES_LABEL,
+  COUPLES_NOT_FILTERED,
   defaultWhere,
   emptyPlacement,
   entryTemplateOf,
   extraTabs,
+  filterFields,
+  OUT_TIMES,
   onlyFor,
   placementCatalog,
   placementLines,
@@ -35,6 +48,7 @@ import {
   storedHome,
   timing,
   variantFor,
+  type Couples,
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
@@ -52,7 +66,7 @@ import {
   type TemplateLimits,
 } from '../lib/limits';
 import { testId, testTitle } from '../lib/test-items';
-import { editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
+import { answerPairIssues, editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
@@ -151,6 +165,7 @@ function EntryForm({
   const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et));
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
+  const [couples, setCouples] = React.useState<Couples>('all');
   const [test, setTest] = React.useState(true);
 
   const schema = React.useMemo(() => editorSchema(recipe.kind), [recipe.kind]);
@@ -166,6 +181,7 @@ function EntryForm({
         meta: time.meta,
         vibes: [],
         price: null,
+        ...filterFields(et, t.modes),
         ...recipeCatalog(recipe, spicy),
         ...(spicy ? { only: 'spicy' } : {}),
       },
@@ -212,7 +228,15 @@ function EntryForm({
             where={where}
             onWhere={setWhere}
           />
-          <WhoStep et={et} skin={skin} placement={placement} who={who} onWho={setWho} />
+          <WhoStep
+            et={et}
+            skin={skin}
+            placement={placement}
+            who={who}
+            onWho={setWho}
+            couples={couples}
+            onCouples={setCouples}
+          />
           <RankingStep occasion={rank[0]} time={rank[1]} audience={rank[2]} onChange={setRank} />
           <Step
             n={6}
@@ -226,6 +250,7 @@ function EntryForm({
               </Alert>
             )}
             <TitleAndId test={test} onTest={setTest} />
+            {et.placement === 'outdoor' && <OutdoorFields />}
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields />}
           </Step>
@@ -233,7 +258,16 @@ function EntryForm({
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
           <Step n={7} title="Review in the app">
             <AppPreview template={t} et={et} skin={skin} places={placementLines(et, skin, placement)} />
-            <ReviewAndSave spec={spec} et={et} t={t} recipe={recipe} skin={skin} placement={placement} test={test} />
+            <ReviewAndSave
+              spec={spec}
+              et={et}
+              t={t}
+              recipe={recipe}
+              skin={skin}
+              placement={placement}
+              couples={couples}
+              test={test}
+            />
           </Step>
         </div>
       </div>
@@ -274,6 +308,27 @@ function TitleAndId({ test, onTest }: { test: boolean; onTest: (v: boolean) => v
   );
 }
 
+/** Outdoor: Time and Budget for two, written to the catalog the app's Out filters read. */
+function OutdoorFields() {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const minutes = useWatch({ control, name: 'catalog.minutes' });
+  const price = useWatch({ control, name: 'catalog.price' });
+  const opts = { shouldDirty: true, shouldValidate: true } as const;
+  return (
+    <OutdoorDetails
+      minutes={minutes}
+      onMinutes={(m) => {
+        const label = OUT_TIMES.find((x) => x.minutes === m)?.label ?? '';
+        setValue('catalog.minutes', m, opts);
+        setValue('catalog.duration', label, opts);
+        setValue('catalog.meta', `${label} · Out`, opts);
+      }}
+      price={price}
+      onPrice={(p) => setValue('catalog.price', p, opts)}
+    />
+  );
+}
+
 function ReviewAndSave({
   spec,
   et,
@@ -281,6 +336,7 @@ function ReviewAndSave({
   recipe,
   skin,
   placement,
+  couples,
   test,
 }: {
   spec: ContentLimitsSpec;
@@ -289,6 +345,7 @@ function ReviewAndSave({
   recipe: CreateRecipe;
   skin: Skin;
   placement: PlacementChoice;
+  couples: Couples;
   test: boolean;
 }) {
   const navigate = route.useNavigate();
@@ -301,6 +358,9 @@ function ReviewAndSave({
   const { issues } = useTemplateIssues(spec, t, recipe.pillar, null);
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
+  const price = useWatch({ control, name: 'catalog.price' });
+  const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
+  const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
 
   const placeErrors = placementProblems(et, skin, placement);
   const blocking = issues.filter((i) => i.blocksApprove);
@@ -308,6 +368,8 @@ function ReviewAndSave({
   const saveErrors = [
     ...(title.trim() ? [] : ['Title: write one.']),
     ...placeErrors,
+    ...pairs,
+    ...(et.placement === 'outdoor' && price == null ? ['Budget for two: pick Free or enter an amount.'] : []),
     ...(Object.keys(formState.errors).length && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']
       : []),
@@ -325,6 +387,9 @@ function ReviewAndSave({
           const extra = placementCatalog(et, skin, placement);
           const catalog = { ...snapshot.catalog } as Record<string, unknown>;
           for (const k of ['alsoIn', 'alsoSubs'] as const) if (extra[k]) catalog[k] = extra[k];
+          const filters = filterFields(et, t.modes);
+          if (filters.need) catalog.need = filters.need;
+          if (couples !== 'all') catalog.couples = couples;
           if (test) catalog.title = testTitle(String(catalog.title));
           const slug = slugify(values.catalog.title);
           const item = await create.mutateAsync({
@@ -366,7 +431,7 @@ function ReviewAndSave({
               : only === 'opt-in'
                 ? 'couples who turned on Someday Talks'
                 : 'everyone'}
-        .
+        {couples !== 'all' ? ` (${COUPLES_LABEL[couples].toLowerCase()})` : ''}.
       </p>
       {problems && (
         <Alert variant="destructive">
@@ -397,6 +462,12 @@ function ReviewAndSave({
         ))}
         {blocking.length > 6 && (
           <li className="text-xs text-destructive">and {blocking.length - 6} more in the content above</li>
+        )}
+        {couples !== 'all' && (
+          <li className="flex gap-2 text-warning">
+            <LightbulbIcon className="mt-0.5 size-4 shrink-0" />
+            {COUPLES_NOT_FILTERED}
+          </li>
         )}
         {advice.slice(0, 3).map((i, k) => (
           <li key={`a${k}`} className="flex gap-2 text-warning">

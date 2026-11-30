@@ -81,3 +81,66 @@ chat as a change request; the panel side is small once the server is ready.
 
 - **What the owner wants:** a Shelf section in the panel for the default games (Backgammon, Chess).
 - **Server needs:** admin routes for the default Shelf games.
+
+## 11. Never have I ever: each statement's own answers
+
+- **What the owner wants (30 Nov):** a statement can have its own two answers instead of Never / I
+  have, for example "found a wallet in the street": left "I’d keep it", right "I’d find the owner".
+  Different per statement.
+- **Panel (done):** every statement has two optional fields, "Swipe left answer" and "Swipe right
+  answer", saved as `body.deck.statements[].left` and `.right`. Both or neither; left empty, the
+  statement uses Never / I have and the keys are not saved. "Paste several" takes
+  `Statement | left answer | right answer`. The review shows them.
+- **Server today:** stores them (statement entries keep extra keys) but the limits list doesn't name
+  them. **Needs:** `body.deck.statements[].left` and `.right` in the limits list as optional, both or
+  neither, with a length that fits the swipe stamp.
+- **App today:** shows Never / I have on every card, the stamp and the result page
+  (`src/features/session/screens/quizB/NeverHave.tsx`). **Needs:** read `left` / `right` per
+  statement for the buttons, the swipe stamp, the screen-reader actions and the result page. The
+  saved answer can stay left / right (`never` / `have`), so results and history keep working.
+- **To decide:** the card's header reads "Never have I ever…". A statement like the wallet one is not
+  a "never have I ever" sentence, so the header may need to change (or be hidden) when a statement
+  has its own answers.
+
+## 12. Couple type: all couples, only two women, only two men
+
+- **What the owner wants (30 Nov):** on Who sees it, one choice per item: **All couples** (the
+  default), **Only two women** or **Only two men**. A limited item shows only to that kind of
+  couple and is hidden from everyone else, straight couples included.
+- **Today:** nothing knows a couple's make-up. Each person's gender is on their own profile
+  (`woman`, `man`, `nonbinary`, `other` or not set), private, never shown to the partner. No content
+  is filtered by it.
+- **Panel (done, owner 30 Nov: "this has to be easy to enter"):** Who sees it › Couples: All couples
+  (default, nothing saved), Only two women or Only two men, saved as `catalog.couples: 'women' | 'men'`.
+  Until the server and app filter on it, a limited item shows to every couple, so the form, the
+  review and the Approve dialog all say so: don't approve a limited item before the update.
+- **Server needs:** a content field (for example `catalog.couples: 'women' | 'men'`, absent = all
+  couples) in the content validation; Explore (`forCouple`, the catalog and Spicy rules alike)
+  shows a limited item only when both partners' gender is `woman` (women) or both `man` (men). A
+  partner who is non-binary, chose other or hasn't set a gender, and anyone not linked yet, sees
+  only all-couples items.
+- **App needs:** the same rule where it filters its bundled catalog (`coupleFit.ts`), from a value
+  the server gives (the couple matches women / men / neither), never the partner's gender itself.
+- **Privacy, for the owner to decide:** a partner who sees "Only two women" items can tell that the
+  other partner's profile says woman. Gender is private today ("never sent to the partner"), so this
+  changes that promise slightly; the About you copy may need a line about it.
+
+## 13. Explore filters: what the panel sets, and one mismatch
+
+The panel fills what the app's Explore filters read (app `src/features/explore/filters.ts`), so new
+items show up under them:
+
+- **Quiz › Together on my phone** matches `catalog.play: 'one-phone'`: set on every quiz template that
+  plays Together on my phone.
+- **Play › Play offline** leaves out `catalog.need: 'two-phones'`: set on every game template, as the
+  catalog's own phone games carry, so they don't show as offline games.
+- **Do › Out › Time** reads `catalog.minutes`: Outdoor asks for one of the app's bands (Under 1 hr,
+  1–2 hrs, Half day, Full day, Overnight).
+- **Do › Out › Budget for two** reads `catalog.price` (no price counts as free), so Outdoor requires
+  Free or an amount.
+- **Where:** the app's pill is Anywhere, At home, Out, Apart. Outdoor items save `out` and `outside`.
+
+**Mismatch to decide:** the app's Budget bands are in dollars (Free, under $25, $25–75, $75–150,
+$150+), while the owner's default currency is AED. Either the app's bands move to AED (for example
+under 100, 100–275, 275–550, 550+) or amounts are entered in dollars. The panel says "same currency as
+the app's filter" until then.
