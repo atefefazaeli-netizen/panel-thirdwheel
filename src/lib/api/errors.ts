@@ -111,6 +111,14 @@ const CODE_COPY: Record<string, string> = {
     'Someone else changed Remote Config since you opened it. Load the latest, then make your change again.',
   INVALID_CONFIG: 'The config did not pass the server checks.',
   CONFIG_UNCHANGED: 'This is already what the app gets: nothing changes.',
+  // Website content (WEBSITE_API.md).
+  INVALID_WEBSITE_CONTENT: 'Some fields did not pass the server checks.',
+  WEBSITE_CONFLICT: 'Someone else changed this since you opened it. Load the latest, then make your change again.',
+  WEBSITE_UNCHANGED: 'This is already what the website shows: nothing changes.',
+  WEBSITE_VERSION_NOT_FOUND: 'That published version no longer exists.',
+  WEBSITE_MEDIA_NOT_FOUND: 'That image is not on the server any more. Upload it again.',
+  WEBSITE_REFRESH_NOT_CONFIGURED:
+    'The website refresh is not set up on the server. The site picks changes up on its own within a few minutes.',
   CONFIG_VERSION_NOT_FOUND: 'There is no published version with that number.',
   FEATURE_DISABLED: 'This feature is switched off in Remote Config.',
   CONTENT_EXISTS: 'An item with this id already exists.',

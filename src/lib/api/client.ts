@@ -121,8 +121,11 @@ interface RawResult {
 async function send(method: Method, path: string, opts: RequestOptions, idemKey: string | null): Promise<RawResult> {
   const requestId = newRequestId();
   const headers: Record<string, string> = { Accept: 'application/json', 'x-request-id': requestId, ...opts.headers };
-  let body: string | undefined;
-  if (opts.body !== undefined) {
+  let body: string | FormData | undefined;
+  if (opts.body instanceof FormData) {
+    // A file upload: the browser sets multipart/form-data with its boundary.
+    body = opts.body;
+  } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.body);
   }
@@ -267,6 +270,9 @@ export const api = {
   delete: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('DELETE', path, { ...opts, body }),
   blob: (path: string, opts?: Omit<RequestOptions, 'body' | 'responseType'>) =>
     request<Blob>('GET', path, { ...opts, responseType: 'blob' }),
+  /** A multipart upload (one or more files in a FormData). Carries the CSRF token like every write. */
+  upload: <T>(path: string, form: FormData, opts?: Omit<RequestOptions, 'body'>) =>
+    request<T>('POST', path, { ...opts, body: form }),
 };
 
 /** For tests: forget an in-flight session re-check and the CSRF token. */
