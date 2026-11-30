@@ -234,6 +234,10 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
     expect(await screen.findByText('Nights in › Cook together')).toBeInTheDocument();
     expect(screen.getByText('Before you enter it')).toBeInTheDocument();
+    expect(screen.getByText('Meal recommendations')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Region'), 'middle-east');
+    await user.click(screen.getByRole('checkbox', { name: 'vegan' }));
+    expect(screen.getByRole('checkbox', { name: 'vegan' })).toBeChecked();
     expect(screen.queryByText('Card screen text')).toBeNull();
     expect(screen.getByTestId('issues-body.ingredients')).toHaveTextContent(
       'at least 1 ingredients, has 0. (blocks approval)',

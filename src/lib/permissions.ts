@@ -4,7 +4,17 @@
 // server returns in the session (`StaffMe.permissions`), never on role names.
 
 export type PermissionGroup =
-  'Dashboard' | 'Content' | 'Users' | 'Support' | 'Safety' | 'App config' | 'AI' | 'Integrations' | 'Staff' | 'Audit';
+  | 'Dashboard'
+  | 'Content'
+  | 'Users'
+  | 'Support'
+  | 'Safety'
+  | 'App config'
+  | 'AI'
+  | 'Integrations'
+  | 'Staff'
+  | 'Audit'
+  | 'Website';
 
 export interface PermissionInfo {
   group: PermissionGroup;
@@ -58,6 +68,18 @@ export const PERMISSION_CATALOG = {
   'staff.read': { group: 'Staff', label: 'List staff accounts and roles', ownerOnly: true },
   'staff.manage': { group: 'Staff', label: 'Create, change, disable and reset staff accounts', ownerOnly: true },
   'roles.manage': { group: 'Staff', label: 'Create and change custom roles', ownerOnly: true },
+
+  'website.read': {
+    group: 'Website',
+    label: 'Read the public website’s content, drafts and history',
+    ownerOnly: true,
+  },
+  'website.edit': { group: 'Website', label: 'Edit website drafts and upload images', ownerOnly: true },
+  'website.publish': {
+    group: 'Website',
+    label: 'Publish website content, bring back an earlier version and refresh the site',
+    ownerOnly: true,
+  },
 } as const satisfies Record<string, PermissionInfo>;
 
 export type Permission = keyof typeof PERMISSION_CATALOG;

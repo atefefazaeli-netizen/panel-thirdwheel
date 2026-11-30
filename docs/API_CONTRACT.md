@@ -473,6 +473,20 @@ Not built and not in the requirements (open product decisions): replies to the p
 ## Remote Config (panel v2)
 See `STAFF_API.md` §6: `GET app-config` (public), `GET admin/app-config`, `PUT admin/app-config/draft`, `POST admin/app-config/publish`, `GET admin/app-config/versions`, `POST admin/app-config/rollback` (permissions `config.*`, audit `config.draft|publish|rollback`, target `app_config`).
 
+## Website content (panel › Website, Owner only)
+The backend's `backend/docs/WEBSITE_API.md` is the contract (shared with the website, `site-thirdwheel`); this is a summary.
+
+- Permissions `website.read`, `website.edit`, `website.publish`: **Owner-only** (`ownerOnly`, never in a custom role).
+- Public, published content only: `GET website/content` → `{ version, publishedAt, documents }`; `GET website/media/<id>.<ext>` (404 unless a published document uses the image).
+- Panel: `GET admin/website` → `{ documents: [{ key, label, path, rev, draft, published, publishedVersion, changed, placeholders, updatedAt, updatedByName, publishedAt, publishedByName }], siteUrl, limits, refreshConfigured }`; `GET admin/website/:key`.
+- `PUT admin/website/:key/draft` `{ content, expectedRev }`, `POST …/discard` `{ expectedRev }` → the document.
+- `POST …/publish` `{ expectedRev, note? }`, `POST …/revert` `{ version, expectedRev, note? }` → `{ document, refresh: { configured, ok, status, error } }`.
+- `GET …/versions?page=` (without content), `GET …/versions/:version` (with content; 0 = launch content).
+- `POST admin/website/refresh` → `refresh`. `POST admin/website/media` (multipart `file`) → `{ id, url, contentType, size, width, height }`; `GET admin/website/media/<id>.<ext>`.
+- Codes: 400 `INVALID_WEBSITE_CONTENT` (`details`), 409 `WEBSITE_CONFLICT`, 409 `WEBSITE_UNCHANGED`, 404 `WEBSITE_VERSION_NOT_FOUND`, 404 `WEBSITE_MEDIA_NOT_FOUND`, 422 `WEBSITE_IMAGE_REFUSED`, 409 `WEBSITE_REFRESH_NOT_CONFIGURED`.
+- Preview: the panel frames `<siteUrl>/preview` and posts `{ type: 'thirdwheel:preview', view, documents }` to it after the frame says `{ type: 'thirdwheel:preview-ready' }`. The website must list this panel's origin in its `NEXT_PUBLIC_PANEL_ORIGINS`.
+- Audit: `website.draft|discard|publish|revert|media.upload|refresh`, target `website:<key>`; field names and numbers only.
+
 ## Legacy catalog and experiences (existing routes, admin)
 `GET/POST catalog/items`, `PATCH/DELETE catalog/items/:id`; `GET/POST experiences`, `PATCH/DELETE experiences/:id`. Read the controllers/DTOs for exact shapes. Venue booking links: `PUT/DELETE ideas/:id/booking-link`.
 - `GET catalog/admin/items?where=&kind=&maxUsd=&page=&limit=` (admin) → page of the ideas with `tags` and `refPrefix` (the public `GET catalog/items` strips both), read fresh.

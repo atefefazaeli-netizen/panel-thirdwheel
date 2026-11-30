@@ -10,6 +10,7 @@ import { seedSafety, type SafetyState } from './data/safety';
 import { seedStaff, type StaffState } from './data/staff';
 import { seedSupport, type SupportState } from './data/support';
 import { seedUsers, type MockUser } from './data/users';
+import { seedWebsite, type WebsiteState } from './data/website';
 import { mockId, nowIso } from './utils';
 
 function createDb() {
@@ -18,6 +19,7 @@ function createDb() {
   return {
     staff: seedStaff() as StaffState,
     appConfig: seedAppConfig() as AppConfigState,
+    website: seedWebsite() as WebsiteState,
     audit: seedAudit() as AuditEntry[],
     content: seedContent() as ContentState,
     users: users as Map<string, MockUser>,

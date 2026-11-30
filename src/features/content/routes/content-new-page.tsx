@@ -30,6 +30,7 @@ import {
   WhoStep,
 } from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
+import { MealBankFields } from '../components/meal-bank-fields';
 import { useTemplateIssues } from '../hooks/use-template-issues';
 import {
   COUPLES_LABEL,
@@ -251,6 +252,7 @@ function EntryForm({
             <TitleAndId test={test} onTest={setTest} />
             {et.placement === 'outdoor' && <OutdoorFields />}
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
+            {t.template === 'cook-together' && <MealBankFields />}
           </Step>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">

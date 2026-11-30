@@ -2,10 +2,11 @@ import {
   BookOpenCheckIcon,
   BotIcon,
   FileJsonIcon,
+  GlobeIcon,
+  KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryBigIcon,
   LifeBuoyIcon,
-  type LucideIcon,
   MapPinnedIcon,
   ScrollTextIcon,
   ShieldAlertIcon,
@@ -14,7 +15,7 @@ import {
   UserCogIcon,
   UsersIcon,
   WebhookIcon,
-  KeyRoundIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@/lib/permissions';
 
@@ -63,6 +64,11 @@ export const NAV: NavGroup[] = [
   {
     label: 'App',
     items: [{ title: 'Remote Config', to: '/app-config', icon: SlidersHorizontalIcon, permission: 'config.read' }],
+  },
+  {
+    // The public website (thirdwheeel.com). Owner only; nothing here changes the mobile app.
+    label: 'Website',
+    items: [{ title: 'Website', to: '/website', icon: GlobeIcon, permission: 'website.read' }],
   },
   {
     label: 'Settings',

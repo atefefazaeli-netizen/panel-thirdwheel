@@ -27,6 +27,7 @@ import { supportSearchSchema } from '@/features/support/schemas/support';
 import { usersSearchSchema } from '@/features/users/schemas/users';
 import { catalogSearchSchema, experienceSearchSchema } from '@/features/legacy-catalog/schemas/legacy';
 import { appConfigSearchSchema } from '@/features/app-config/schemas/search';
+import { websiteDocumentSearchSchema } from '@/features/website/schemas/search';
 import { staffSearchSchema } from '@/features/staff/schemas/staff';
 import { NAV } from '@/components/shared/app-shell/nav';
 import type { Permission } from '@/lib/permissions';
@@ -210,6 +211,25 @@ const appConfigRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/app-config/routes/app-config-page'), 'AppConfigPage'),
 });
 
+// The public website's content (WEBSITE_API.md). Owner-only permissions; separate from /content.
+const websiteRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'website',
+  staticData: { crumb: 'Website', permission: 'website.read' },
+});
+const websiteListRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: '/',
+  component: lazyRouteComponent(() => import('@/features/website/routes/website-page'), 'WebsitePage'),
+});
+const websiteDocumentRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: '$key',
+  staticData: { crumb: 'Edit' },
+  validateSearch: searchValidator(websiteDocumentSearchSchema),
+  component: lazyRouteComponent(() => import('@/features/website/routes/website-document-page'), 'WebsiteDocumentPage'),
+});
+
 const staffRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'staff',
@@ -295,6 +315,7 @@ export const routeTree = rootRoute.addChildren([
     safetyRoute.addChildren([safetyListRoute, flagRoute]),
     supportRoute.addChildren([supportListRoute, ticketRoute]),
     appConfigRoute,
+    websiteRoute.addChildren([websiteListRoute, websiteDocumentRoute]),
     staffRoute.addChildren([staffListRoute, rolesRoute]),
     aiRoute,
     settingsRoute.addChildren([settingsIndexRoute, integrationsRoute]),

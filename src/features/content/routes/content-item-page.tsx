@@ -46,6 +46,7 @@ import { StepsTab } from '../components/steps-tab';
 import { WorkflowBar } from '../components/workflow-bar';
 import { editableSnapshot, itemTemplate, useContentEditor } from '../hooks/use-content-editor';
 import { TemplateForm } from '../components/template-form';
+import { MealBankFields } from '../components/meal-bank-fields';
 import type { ContentLimitsSpec } from '../lib/limits';
 import { useUnsavedGuard } from '../hooks/use-unsaved-guard';
 import { contentState, KIND_LABEL, PILLAR_LABEL, playsField } from '../lib/labels';
@@ -318,6 +319,7 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
                   live={item.live}
                   readOnly={readOnly}
                 />
+                {!readOnly && template.template === 'cook-together' && <MealBankFields />}
               </TabsContent>
             )}
             <TabsContent value="cards" className="mt-2">

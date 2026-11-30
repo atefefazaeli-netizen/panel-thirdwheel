@@ -1,6 +1,6 @@
 # Thirdwheel panel
 
-The admin and content panel for Thirdwheel, the couples app. Staff use it to edit the Release 1 quizzes, games and Do cards (with a content reviewer approving every change), look after accounts and couples, read the safety log, work the support inbox, run Remote Config, tune the AI engine, connect n8n and manage staff accounts and roles.
+The admin and content panel for Thirdwheel, the couples app. Staff use it to edit the Release 1 quizzes, games and Do cards (with a content reviewer approving every change), look after accounts and couples, read the safety log, work the support inbox, run Remote Config, manage the public website's content (Owner only), tune the AI engine, connect n8n and manage staff accounts and roles.
 
 It is a single-page app built against the staff and admin API contract ([docs/API_CONTRACT.md](docs/API_CONTRACT.md), a copy of `backend/docs/STAFF_API.md` and `backend/docs/ADMIN_API.md` in the app repo; the backend files are the source of truth).
 
@@ -121,6 +121,7 @@ Every page and button is gated by the **permissions** the API sends with the ses
 | Safety log                                | `/safety`, `/safety/$id`                      | `safety.read`; review, notes, escalate `safety.handle`                                                                                         |
 | Support inbox and tickets                 | `/support`, `/support/$id`                    | `support.read`; `support.resolve`, `.assign`, `.prioritize`, `.note`, `.reply`                                                                 |
 | Remote Config                             | `/app-config`                                 | `config.read`; `config.edit`, `config.publish`, `config.rollback`                                                                              |
+| Website (the public website's content)    | `/website`, `/website/<document>`             | Owner only: `website.read`; `website.edit`, `website.publish`                                                                                  |
 | AI engine                                 | `/ai-engine`                                  | `ai.read` (settings) or `ai.test` (console); edit and rollback `ai.edit`                                                                       |
 | Integrations (n8n)                        | `/settings/integrations`                      | `integrations.read`; writes `integrations.manage`                                                                                              |
 | Audit log                                 | `/audit`                                      | `audit.read`                                                                                                                                   |

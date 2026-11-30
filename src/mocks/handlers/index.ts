@@ -9,12 +9,14 @@ import { safetyHandlers } from './safety';
 import { staffHandlers } from './staff';
 import { supportHandlers } from './support';
 import { usersHandlers } from './users';
+import { websiteHandlers } from './website';
 
 export const handlers = [
   ...authHandlers,
   ...staffHandlers,
   ...adminHandlers,
   ...appConfigHandlers,
+  ...websiteHandlers,
   ...contentHandlers,
   ...usersHandlers,
   ...safetyHandlers,
