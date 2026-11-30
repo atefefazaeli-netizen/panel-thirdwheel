@@ -110,8 +110,10 @@ chat as a change request; the panel side is small once the server is ready.
 - **Today:** nothing knows a couple's make-up. Each person's gender is on their own profile
   (`woman`, `man`, `nonbinary`, `other` or not set), private, never shown to the partner. No content
   is filtered by it.
-- **Why it isn't in the form yet:** saved before the server and app filter on it, an "Only two women"
-  item would show to every couple. The panel adds the choice in the same release as the filter.
+- **Panel (done, owner 30 Nov: "this has to be easy to enter"):** Who sees it › Couples: All couples
+  (default, nothing saved), Only two women or Only two men, saved as `catalog.couples: 'women' | 'men'`.
+  Until the server and app filter on it, a limited item shows to every couple, so the form, the
+  review and the Approve dialog all say so: don't approve a limited item before the update.
 - **Server needs:** a content field (for example `catalog.couples: 'women' | 'men'`, absent = all
   couples) in the content validation; Explore (`forCouple`, the catalog and Spicy rules alike)
   shows a limited item only when both partners' gender is `woman` (women) or both `man` (men). A
@@ -122,5 +124,23 @@ chat as a change request; the panel side is small once the server is ready.
 - **Privacy, for the owner to decide:** a partner who sees "Only two women" items can tell that the
   other partner's profile says woman. Gender is private today ("never sent to the partner"), so this
   changes that promise slightly; the About you copy may need a line about it.
-- **Panel then:** three choices on Who sees it, default All couples; the review line names the
-  couple type.
+
+## 13. Explore filters: what the panel sets, and one mismatch
+
+The panel fills what the app's Explore filters read (app `src/features/explore/filters.ts`), so new
+items show up under them:
+
+- **Quiz › Together on my phone** matches `catalog.play: 'one-phone'`: set on every quiz template that
+  plays Together on my phone.
+- **Play › Play offline** leaves out `catalog.need: 'two-phones'`: set on every game template, as the
+  catalog's own phone games carry, so they don't show as offline games.
+- **Do › Out › Time** reads `catalog.minutes`: Outdoor asks for one of the app's bands (Under 1 hr,
+  1–2 hrs, Half day, Full day, Overnight).
+- **Do › Out › Budget for two** reads `catalog.price` (no price counts as free), so Outdoor requires
+  Free or an amount.
+- **Where:** the app's pill is Anywhere, At home, Out, Apart. Outdoor items save `out` and `outside`.
+
+**Mismatch to decide:** the app's Budget bands are in dollars (Free, under $25, $25–75, $75–150,
+$150+), while the owner's default currency is AED. Either the app's bands move to AED (for example
+under 100, 100–275, 275–550, 550+) or amounts are entered in dollars. The panel says "same currency as
+the app's filter" until then.

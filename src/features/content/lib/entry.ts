@@ -353,17 +353,25 @@ export type WhereValue = 'anywhere' | 'home' | 'out' | 'outside' | 'apart';
 export const WHERE_WORDS: Record<WhereValue, string> = {
   anywhere: 'Anywhere',
   home: 'At home',
-  out: 'Out (venues)',
-  outside: 'Outside (free places)',
+  out: 'Out',
+  outside: 'Out',
   apart: 'Apart',
 };
 
-/** The places this template can be played (Anywhere is always on). */
+/**
+ * The places this template can be played, as the app's Where pill names them (Anywhere, At home,
+ * Out, Apart: app sheets.tsx `WHERE_OPTIONS`; it has no separate Outside). Anywhere is always on,
+ * and Outdoor is always Out.
+ */
 export const whereOptions = (t: EntryTemplate): WhereValue[] =>
-  t.placement === 'outdoor' ? ['anywhere', 'out', 'outside'] : ['anywhere', 'home', 'apart'];
+  t.placement === 'outdoor' ? ['anywhere', 'out'] : ['anywhere', 'home', 'apart'];
+/** Ticks that can't be changed for this template. */
+export const lockedWhere = (t: EntryTemplate): WhereValue[] =>
+  t.placement === 'outdoor' ? ['anywhere', 'out'] : ['anywhere'];
 
 export function defaultWhere(t: EntryTemplate): WhereValue[] {
-  if (t.placement === 'outdoor') return ['anywhere', 'outside'];
+  // Out covers venues (`out`) and free places (`outside`, which the app shows under Out too).
+  if (t.placement === 'outdoor') return ['anywhere', 'out', 'outside'];
   if (t.placement === 'nights-in-games') return ['anywhere', 'home'];
   return ['anywhere', 'home', 'apart'];
 }
@@ -391,6 +399,41 @@ export function forcedWho(skin: Skin, p: PlacementChoice, t: EntryTemplate): { o
 
 export const onlyFor = (skin: Skin, p: PlacementChoice, t: EntryTemplate, who: Who): string | null =>
   forcedWho(skin, p, t)?.only ?? (who === 'everyone' ? null : who);
+
+/* ---------- Couples (owner, 30 Nov) ---------- */
+
+/** Which couples an item is for: every couple, or only two women, or only two men. */
+export type Couples = 'all' | 'women' | 'men';
+export const COUPLES_LABEL: Record<Couples, string> = {
+  all: 'All couples',
+  women: 'Only two women',
+  men: 'Only two men',
+};
+/** Until the server and the app filter on `catalog.couples`, a limited item shows to every couple. */
+export const COUPLES_NOT_FILTERED =
+  'The app doesn’t filter by couple type yet: until its update, this item shows to every couple. Don’t approve it before then.';
+
+/* ---------- What Explore's filters read (app filters.ts) ---------- */
+
+/**
+ * Catalog fields the app's Explore filters read, set from the template: Quiz › "Together on my
+ * phone" matches `play: 'one-phone'`; Play › "Play offline" leaves out games with
+ * `need: 'two-phones'` (phone games, as the catalog's own games carry).
+ */
+export function filterFields(t: EntryTemplate, modes: readonly string[]): Json {
+  if (t.group === 'quiz') return { play: modes.includes('together') ? 'one-phone' : 'two-phones' };
+  if (t.group === 'game') return { need: 'two-phones' };
+  return {};
+}
+
+/** Do › Out › Time, the app's bands (filters.ts `doTime`), with the minutes the panel saves for each. */
+export const OUT_TIMES = [
+  { key: 'u60', label: 'Under 1 hr', minutes: 45 },
+  { key: '60-120', label: '1–2 hrs', minutes: 90 },
+  { key: 'half', label: 'Half day', minutes: 240 },
+  { key: 'full', label: 'Full day', minutes: 480 },
+  { key: 'overnight', label: 'Overnight', minutes: 1440 },
+] as const;
 
 /* ---------- Ranking (one value each today: ADMIN_API.md › Content › Validation) ---------- */
 

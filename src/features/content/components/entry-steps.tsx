@@ -6,13 +6,17 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
   AUDIENCE_WORDS,
+  COUPLES_LABEL,
+  COUPLES_NOT_FILTERED,
   extraTabs,
   extraWorlds,
   forcedWho,
   homeWorlds,
+  lockedWhere,
   NIGHTS_IN_COOK,
   NIGHTS_IN_GAMES,
   OCCASION_WORDS,
+  OUT_TIMES,
   storedHome,
   TAB_LABEL,
   TABS,
@@ -22,6 +26,7 @@ import {
   WHERE_WORDS,
   whereOptions,
   WHO_LABEL,
+  type Couples,
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
@@ -439,7 +444,7 @@ export function PlacementStep({
         <p className="text-sm font-semibold">Where pill</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where">
           {whereOptions(et).map((w) => {
-            const lock = w === 'anywhere';
+            const lock = lockedWhere(et).includes(w);
             const on = lock || where.includes(w);
             return (
               <Chip
@@ -520,16 +525,20 @@ export function WhoStep({
   placement,
   who,
   onWho,
+  couples,
+  onCouples,
 }: {
   et: EntryTemplate;
   skin: Skin;
   placement: PlacementChoice;
   who: Who;
   onWho: (w: Who) => void;
+  couples: Couples;
+  onCouples: (c: Couples) => void;
 }) {
   const forced = forcedWho(skin, placement, et);
   return (
-    <Step n={4} title="Who sees it" tag="One choice">
+    <Step n={4} title="Who sees it" tag="One choice each">
       {forced ? (
         <Fixed>{forced.why}</Fixed>
       ) : (
@@ -548,7 +557,98 @@ export function WhoStep({
           ))}
         </div>
       )}
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-semibold">Couples</p>
+        <div role="radiogroup" aria-label="Couples" className="flex flex-wrap gap-2">
+          {(Object.keys(COUPLES_LABEL) as Couples[]).map((c) => (
+            <Button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={couples === c}
+              variant={couples === c ? 'default' : 'outline'}
+              onClick={() => onCouples(c)}
+            >
+              {COUPLES_LABEL[c]}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {couples === 'all'
+            ? 'Every couple sees it. Pick “Only two women” or “Only two men” for content made for them.'
+            : `Only couples where both partners’ profiles say ${couples === 'women' ? 'woman' : 'man'}. Hidden from everyone else.`}
+        </p>
+        {couples !== 'all' && <p className="text-xs font-medium text-warning">{COUPLES_NOT_FILTERED}</p>}
+      </div>
     </Step>
+  );
+}
+
+/** Outdoor: Time and Budget for two, the two filters Explore shows at Out (app filters.ts). */
+export function OutdoorDetails({
+  minutes,
+  onMinutes,
+  price,
+  onPrice,
+}: {
+  minutes: number;
+  onMinutes: (m: number) => void;
+  price: number | null;
+  onPrice: (p: number | null) => void;
+}) {
+  const [text, setText] = React.useState(price && price > 0 ? String(price) : '');
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-semibold">
+          Time it takes<span className="text-destructive"> *</span>
+        </p>
+        <div role="radiogroup" aria-label="Time it takes" className="flex flex-wrap gap-1.5">
+          {OUT_TIMES.map((t) => (
+            <Chip key={t.key} on={minutes === t.minutes} onClick={() => onMinutes(t.minutes)}>
+              {t.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-semibold">
+          Budget for two<span className="text-destructive"> *</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip
+            on={price === 0}
+            onClick={() => {
+              setText('');
+              onPrice(price === 0 ? null : 0);
+            }}
+          >
+            Free
+          </Chip>
+          <span className="text-sm text-muted-foreground">or</span>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="sr-only">Amount for two</span>
+            <input
+              aria-label="Amount for two"
+              inputMode="decimal"
+              className="h-8 w-28 rounded-md border bg-background px-2 text-sm"
+              value={text}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9.]/g, '');
+                setText(v);
+                const n = Number(v);
+                onPrice(v && Number.isFinite(n) && n > 0 ? n : null);
+              }}
+            />
+            for two
+          </label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          The app’s Budget filter shows its bands in $ (Free, under 25, 25 to 75, 75 to 150, 150+): enter the amount in
+          the same currency.
+        </p>
+      </div>
+    </div>
   );
 }
 

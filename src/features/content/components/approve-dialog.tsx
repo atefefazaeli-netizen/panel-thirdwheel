@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import type { ContentItem } from '../api/types';
+import { COUPLES_LABEL, COUPLES_NOT_FILTERED, type Couples } from '../lib/entry';
 import { isSelfApproval, partLabel } from '../lib/review';
 import { HeldBanner } from './review-status';
 
@@ -39,6 +40,8 @@ export function ApproveDialog({
       message: 'Confirm you checked the held content before approving.',
     });
   const self = isSelfApproval(item, userId);
+  const couples = (item.draft?.snapshot.catalog as { couples?: string } | undefined)?.couples;
+  const limited = couples === 'women' || couples === 'men' ? (couples as Couples) : null;
   return (
     <FormDialog<ApproveValues>
       open={open}
@@ -52,6 +55,13 @@ export function ApproveDialog({
     >
       {(f) => (
         <>
+          {limited && (
+            <Alert className="border-warning/40 bg-warning-soft/40" role="alert">
+              <AlertTriangleIcon />
+              <AlertTitle>{COUPLES_LABEL[limited]}</AlertTitle>
+              <AlertDescription>{COUPLES_NOT_FILTERED}</AlertDescription>
+            </Alert>
+          )}
           {self && (
             <Alert className="border-warning/40 bg-warning-soft/40" role="alert">
               <AlertTriangleIcon />

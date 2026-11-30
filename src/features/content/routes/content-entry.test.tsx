@@ -81,6 +81,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       alsoSubs: ['Hot Takes'],
       where: ['anywhere', 'home', 'apart'],
       time: 'weekend',
+      play: 'one-phone',
       screen: 'Quiz 4',
       minutes: 5,
     });
@@ -222,6 +223,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       category: 'nights-in',
       sub: 'From your quizzes',
       alsoPillars: [{ pillar: 'play', category: 'us' }],
+      need: 'two-phones',
       screen: 'pick-a-card',
     });
     expect(item.draft!.snapshot.body.deck).toMatchObject({ type: 'pick-a-card' });
@@ -251,17 +253,53 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=outdoor&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Thoughtful surprises' }));
     expect(screen.getByText('Long-distance couples only: Thoughtful surprises is their world.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Outside \(free places\)/ })).toHaveAttribute('aria-pressed', 'true');
+    // The app's Where pill has Out only (no Outside): Outdoor is always Out.
+    expect(within(screen.getByRole('group', { name: 'Where' })).getByRole('button', { name: /^Out/ })).toBeDisabled();
     await user.type(screen.getByLabelText(/^Title/), 'Send a postcard');
+    // Time and Budget for two: the two filters Explore shows at Out. Budget is required.
+    expect(within(checks()).getByText('Budget for two: pick Free or enter an amount.')).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Time it takes' })).getByRole('button', { name: '1–2 hrs' }),
+    );
+    await user.type(screen.getByLabelText('Amount for two'), '40');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(db().content.items.has('test-send-a-postcard')).toBe(true));
     expect(db().content.items.get('test-send-a-postcard')!).toMatchObject({ pillar: 'do', kind: 'do-outside' });
     expect(db().content.items.get('test-send-a-postcard')!.draft!.snapshot.catalog).toMatchObject({
       category: 'send',
       only: 'ld',
-      where: ['anywhere', 'outside'],
+      where: ['anywhere', 'out', 'outside'],
+      minutes: 90,
+      duration: '1–2 hrs',
+      price: 40,
       screen: 'Do 3',
     });
+  });
+
+  it('Couples: All couples by default; Only two women is saved, flagged until the app filters, and warned on approve', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=open-answer&skin=light', { roles: ['owner'] });
+    const couples = await screen.findByRole('radiogroup', { name: 'Couples' });
+    expect(within(couples).getByRole('radio', { name: 'All couples' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(within(couples).getByRole('radio', { name: 'Only two women' }));
+    expect(within(checks()).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Our Story' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Our first date');
+    await user.type(screen.getByLabelText(/^Description/), 'Questions about how we met');
+    await user.click(screen.getByText('Paste several at once'));
+    await user.click(screen.getByLabelText(/^One question per line/));
+    await user.paste('Where did we meet?\nWho spoke first?\nWhat did you wear?\nWhat did we eat?\nWho texted first?');
+    await user.click(screen.getByRole('button', { name: /^Add 5/ }));
+    expect(screen.getByText(/Seen by everyone \(only two women\)\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create and send for review' }));
+    await waitFor(() => expect(db().content.items.get('test-our-first-date')?.draft?.state).toBe('in_review'));
+    expect(db().content.items.get('test-our-first-date')!.draft!.snapshot.catalog).toMatchObject({ couples: 'women' });
+
+    await screen.findByRole('heading', { name: /TEST · Our first date/ });
+    await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve and publish' });
+    expect(within(dialog).getByText('Only two women')).toBeInTheDocument();
+    expect(within(dialog).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
   });
 
   it('Create and send for review: only when nothing blocks approval; the draft lands in review', async () => {
