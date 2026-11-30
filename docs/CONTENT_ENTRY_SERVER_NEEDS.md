@@ -101,3 +101,26 @@ chat as a change request; the panel side is small once the server is ready.
 - **To decide:** the card's header reads "Never have I ever…". A statement like the wallet one is not
   a "never have I ever" sentence, so the header may need to change (or be hidden) when a statement
   has its own answers.
+
+## 12. Couple type: all couples, only two women, only two men
+
+- **What the owner wants (30 Nov):** on Who sees it, one choice per item: **All couples** (the
+  default), **Only two women** or **Only two men**. A limited item shows only to that kind of
+  couple and is hidden from everyone else, straight couples included.
+- **Today:** nothing knows a couple's make-up. Each person's gender is on their own profile
+  (`woman`, `man`, `nonbinary`, `other` or not set), private, never shown to the partner. No content
+  is filtered by it.
+- **Why it isn't in the form yet:** saved before the server and app filter on it, an "Only two women"
+  item would show to every couple. The panel adds the choice in the same release as the filter.
+- **Server needs:** a content field (for example `catalog.couples: 'women' | 'men'`, absent = all
+  couples) in the content validation; Explore (`forCouple`, the catalog and Spicy rules alike)
+  shows a limited item only when both partners' gender is `woman` (women) or both `man` (men). A
+  partner who is non-binary, chose other or hasn't set a gender, and anyone not linked yet, sees
+  only all-couples items.
+- **App needs:** the same rule where it filters its bundled catalog (`coupleFit.ts`), from a value
+  the server gives (the couple matches women / men / neither), never the partner's gender itself.
+- **Privacy, for the owner to decide:** a partner who sees "Only two women" items can tell that the
+  other partner's profile says woman. Gender is private today ("never sent to the partner"), so this
+  changes that promise slightly; the About you copy may need a line about it.
+- **Panel then:** three choices on Who sees it, default All couples; the review line names the
+  couple type.
