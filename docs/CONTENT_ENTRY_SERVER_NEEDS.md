@@ -81,3 +81,23 @@ chat as a change request; the panel side is small once the server is ready.
 
 - **What the owner wants:** a Shelf section in the panel for the default games (Backgammon, Chess).
 - **Server needs:** admin routes for the default Shelf games.
+
+## 11. Never have I ever: each statement's own answers
+
+- **What the owner wants (30 Nov):** a statement can have its own two answers instead of Never / I
+  have, for example "found a wallet in the street": left "I’d keep it", right "I’d find the owner".
+  Different per statement.
+- **Panel (done):** every statement has two optional fields, "Swipe left answer" and "Swipe right
+  answer", saved as `body.deck.statements[].left` and `.right`. Both or neither; left empty, the
+  statement uses Never / I have and the keys are not saved. "Paste several" takes
+  `Statement | left answer | right answer`. The review shows them.
+- **Server today:** stores them (statement entries keep extra keys) but the limits list doesn't name
+  them. **Needs:** `body.deck.statements[].left` and `.right` in the limits list as optional, both or
+  neither, with a length that fits the swipe stamp.
+- **App today:** shows Never / I have on every card, the stamp and the result page
+  (`src/features/session/screens/quizB/NeverHave.tsx`). **Needs:** read `left` / `right` per
+  statement for the buttons, the swipe stamp, the screen-reader actions and the result page. The
+  saved answer can stay left / right (`never` / `have`), so results and history keep working.
+- **To decide:** the card's header reads "Never have I ever…". A statement like the wallet one is not
+  a "never have I ever" sentence, so the header may need to change (or be hidden) when a statement
+  has its own answers.

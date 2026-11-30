@@ -37,13 +37,15 @@ import {
 } from '../lib/limits';
 import { pasteLines } from '../lib/entry';
 import { templateFields, useTemplateIssues } from '../hooks/use-template-issues';
-import type { EditorValues } from '../schemas/editor';
+import { answerPairIssues, type EditorValues } from '../schemas/editor';
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 
 interface Ctx {
   root: Json;
+  /** Save rules checked while typing (the form's own validation only runs on save). */
+  typing: Map<string, string>;
   byPath: Map<string, GatedIssue[]>;
   errors: FieldErrors<EditorValues>;
   readOnly: boolean;
@@ -122,7 +124,10 @@ function TextNode({
   const value = getAt(ctx.root, pathKeys(path));
   const id = `tf-${path}`;
   const hint = ruleHints(node.rules);
-  const invalid = (ctx.byPath.get(path) ?? []).some((i) => i.severity === 'error') || !!rawError(ctx.errors, path);
+  const invalid =
+    (ctx.byPath.get(path) ?? []).some((i) => i.severity === 'error') ||
+    !!rawError(ctx.errors, path) ||
+    ctx.typing.has(path);
   const common = {
     id,
     value: typeof value === 'string' ? value : '',
@@ -138,7 +143,7 @@ function TextNode({
       </Label>
       {node.multiline ? <Textarea rows={2} {...common} /> : <Input {...common} />}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      <Issues ctx={ctx} path={path} extra={rawError(ctx.errors, path)} />
+      <Issues ctx={ctx} path={path} extra={ctx.typing.get(path) ?? rawError(ctx.errors, path)} />
     </div>
   );
 }
@@ -589,8 +594,22 @@ export function TemplateForm({
   const fields = React.useMemo(() => templateFields(spec, t, pillar), [spec, t, pillar]);
   const root = React.useMemo(() => ({ body: raw }), [raw]);
   const nodes = React.useMemo(() => templateForm(fields, root), [fields, root]);
+  const typing = React.useMemo(
+    () =>
+      new Map(
+        answerPairIssues(raw).map((i) => [
+          `body.${i.path
+            .map((k) => (typeof k === 'number' ? `[${k}]` : k))
+            .join('.')
+            .replace(/\.\[/g, '[')}`,
+          i.message,
+        ]),
+      ),
+    [raw],
+  );
   const ctx: Ctx = {
     root,
+    typing,
     byPath: issuesByPath(issues),
     errors,
     readOnly,

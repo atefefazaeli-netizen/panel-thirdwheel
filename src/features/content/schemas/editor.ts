@@ -180,6 +180,23 @@ export function deckIssues(deckText: string, required: boolean, cards: readonly 
  * every other string ≤ 1000, type items need a deck type, Your turn and Card deck quizzes a card.
  * Content limits never block a save: they show as errors and advice next to each field.
  */
+/**
+ * Never have I ever (owner, 30 Nov): a statement's own answers come as a pair, both or neither
+ * (neither: the app's Never / I have). Checked live while typing, and again on save.
+ */
+export function answerPairIssues(raw: Json): { path: (string | number)[]; message: string }[] {
+  const out: { path: (string | number)[]; message: string }[] = [];
+  const statements = isObj(raw.deck) && Array.isArray(raw.deck.statements) ? raw.deck.statements : null;
+  statements?.forEach((st, i) => {
+    if (!isObj(st)) return;
+    const l = typeof st.left === 'string' ? st.left.trim() : '';
+    const r = typeof st.right === 'string' ? st.right.trim() : '';
+    if (l && !r) out.push({ path: ['deck', 'statements', i, 'right'], message: 'Add the right answer too, or clear the left one.' });
+    if (r && !l) out.push({ path: ['deck', 'statements', i, 'left'], message: 'Add the left answer too, or clear the right one.' });
+  });
+  return out;
+}
+
 export function rawIssues(raw: Json, kind: string): { path: (string | number)[]; message: string }[] {
   const out: { path: (string | number)[]; message: string }[] = [];
   const cards = Array.isArray(raw.cards) ? raw.cards : null;
@@ -204,6 +221,7 @@ export function rawIssues(raw: Json, kind: string): { path: (string | number)[];
   });
   if (kind.startsWith('type-') && !(isObj(raw.deck) && typeof raw.deck.type === 'string'))
     out.push({ path: ['deck'], message: 'Type items play a deck with a "type".' });
+  out.push(...answerPairIssues(raw));
   const walk = (v: unknown, path: (string | number)[]) => {
     if (typeof v === 'string' && v.length > LIMITS.text)
       out.push({ path, message: `At most ${LIMITS.text} characters.` });
@@ -438,6 +456,25 @@ export function formToSnapshot(
     if (recipe) Object.assign(catalog, recipeCatalog(recipe, isSpicy(catalog)));
     let raw: Json = v.raw;
     if (recipe?.deckType) raw = { ...raw, deck: { ...(isObj(raw.deck) ? raw.deck : {}), type: recipe.deckType } };
+    // Never have I ever: blank answers are left out (the app uses Never / I have).
+    if (isObj(raw.deck) && Array.isArray(raw.deck.statements))
+      raw = {
+        ...raw,
+        deck: {
+          ...raw.deck,
+          statements: raw.deck.statements.map((st) => {
+            if (!isObj(st)) return st;
+            const out: Json = { ...st };
+            for (const k of ['left', 'right'])
+              if (typeof out[k] === 'string') {
+                const v = (out[k] as string).trim();
+                if (v) out[k] = v;
+                else delete out[k];
+              }
+            return out;
+          }),
+        },
+      };
     if (Array.isArray(raw.cards))
       raw = {
         ...raw,

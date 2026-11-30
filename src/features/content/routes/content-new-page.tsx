@@ -51,7 +51,7 @@ import {
   type TemplateLimits,
 } from '../lib/limits';
 import { testId, testTitle } from '../lib/test-items';
-import { editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
+import { answerPairIssues, editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
@@ -299,6 +299,8 @@ function ReviewAndSave({
   const { issues } = useTemplateIssues(spec, t, recipe.pillar, null);
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
+  const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
+  const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
 
   const placeErrors = placementProblems(et, skin, placement);
   const blocking = issues.filter((i) => i.blocksApprove);
@@ -306,6 +308,7 @@ function ReviewAndSave({
   const saveErrors = [
     ...(title.trim() ? [] : ['Title: write one.']),
     ...placeErrors,
+    ...pairs,
     ...(Object.keys(formState.errors).length && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']
       : []),

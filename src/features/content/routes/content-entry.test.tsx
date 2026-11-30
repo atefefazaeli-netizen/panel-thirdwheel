@@ -94,6 +94,61 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/content/test-weekend-us'));
   });
 
+  it('Never have I ever: each statement can name its own left and right answers, both or neither', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=never-have-i-ever&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Never Have I Ever' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Honest moments');
+    await user.type(screen.getByLabelText(/^Description/), 'Five honest moments');
+    await user.click(screen.getByText('Paste several at once'));
+    const box = screen.getByLabelText(/^One statement per line/);
+    expect(box).toHaveAttribute(
+      'placeholder',
+      'Statement | Swipe left answer (empty: Never) | Swipe right answer (empty: I have)',
+    );
+    await user.click(box);
+    await user.paste(
+      [
+        'found a wallet in the street | I’d keep it | I’d find the owner',
+        'slept in an airport',
+        'cooked from a video',
+        'sung in the shower',
+        'missed a flight',
+      ].join('\n'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add 5 statements' }));
+    const lefts = screen.getAllByLabelText(/^Swipe left answer/);
+    expect(lefts).toHaveLength(5);
+    expect(lefts[0]).toHaveValue('I’d keep it');
+    expect(screen.getAllByLabelText(/^Swipe right answer/)[0]).toHaveValue('I’d find the owner');
+
+    // One answer alone can't be saved.
+    await user.type(lefts[1]!, 'Not yet');
+    expect(await screen.findByText('Add the right answer too, or clear the left one.')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Checks' })).getByText(
+        'Statement 2: Add the right answer too, or clear the left one.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+    await user.clear(lefts[1]!);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create draft' })).toBeEnabled());
+
+    // The preview shows this statement's own answers.
+    await user.click(screen.getByRole('tab', { name: 'First screen' }));
+    const preview = screen.getByLabelText('App preview');
+    expect(within(preview).getByText('← I’d keep it')).toBeInTheDocument();
+    expect(within(preview).getByText('I’d find the owner →')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-honest-moments')).toBe(true));
+    const st = (db().content.items.get('test-honest-moments')!.draft!.snapshot.body.deck as { statements: object[] })
+      .statements;
+    expect(st[0]).toEqual({ q: 'found a wallet in the street', left: 'I’d keep it', right: 'I’d find the owner' });
+    // Blank answers are left out: the app uses Never / I have.
+    expect(st[1]).toEqual({ q: 'slept in an airport' });
+  });
+
   it('Spicy first: only its five templates; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
