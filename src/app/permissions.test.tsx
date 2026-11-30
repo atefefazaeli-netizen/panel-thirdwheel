@@ -18,6 +18,7 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Safety',
     'Support inbox',
     'Remote Config',
+    'Website',
     'AI engine',
     'Integrations',
     'Audit log',
@@ -47,12 +48,24 @@ const FORBIDDEN_BY_ROLE: Record<string, string[]> = {
     '/staff',
     '/staff/roles',
     '/settings/integrations',
+    '/website',
+    '/website/home',
   ],
-  content_reviewer: ['/content/import', '/users', '/support', '/catalog', '/staff'],
-  support_agent: ['/content', '/users', '/safety', '/app-config', '/staff', '/audit'],
-  safety_reviewer: ['/content', '/users', '/support', '/ai-engine'],
-  user_moderator: ['/content', '/safety', '/support', '/staff/roles'],
-  analyst: ['/content/import', '/users', '/safety', '/support', '/audit', '/staff', '/catalog'],
+  content_reviewer: ['/content/import', '/users', '/support', '/catalog', '/staff', '/website', '/website/home'],
+  support_agent: ['/content', '/users', '/safety', '/app-config', '/staff', '/audit', '/website', '/website/home'],
+  safety_reviewer: ['/content', '/users', '/support', '/ai-engine', '/website', '/website/home'],
+  user_moderator: ['/content', '/safety', '/support', '/staff/roles', '/website', '/website/home'],
+  analyst: [
+    '/content/import',
+    '/users',
+    '/safety',
+    '/support',
+    '/audit',
+    '/staff',
+    '/catalog',
+    '/website',
+    '/website/home',
+  ],
 };
 
 async function navNames() {
@@ -85,8 +98,10 @@ describe('route guard per built-in role', () => {
     });
   }
 
-  it('the Owner opens Staff, Roles and Remote Config', async () => {
+  it('the Owner opens Staff, Roles, Remote Config and Website', async () => {
     for (const [path, heading] of [
+      ['/website', 'Website'],
+      ['/website/home', 'Home page'],
       ['/staff', 'Staff accounts'],
       ['/staff/roles', 'Roles'],
       ['/app-config', 'Remote Config'],
