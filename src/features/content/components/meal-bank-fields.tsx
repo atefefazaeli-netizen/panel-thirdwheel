@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { EditorValues } from '../schemas/editor';
+import { AvoidChips, InterestChips } from './meal-chips';
 
 const regions = ['europe', 'middle-east', 'south-asia', 'east-asia', 'latin-america', 'north-america', 'africa'];
 const diets = ['vegetarian', 'vegan', 'gluten-free', 'dairy-free', 'halal', 'kosher', 'pescatarian'];
@@ -29,8 +30,8 @@ export function MealBankFields({ origin = true }: { origin?: boolean } = {}) {
       {origin && <><div><Label htmlFor="meal-cuisine">Cuisine</Label><Input id="meal-cuisine" value={typeof meal.cuisine === 'string' ? meal.cuisine : ''} onChange={(e) => change('cuisine', e.target.value)} /></div>
       <div><Label htmlFor="meal-region">Region</Label><select id="meal-region" className="mt-1 w-full rounded-md border bg-background p-2 text-sm" value={typeof meal.region === 'string' ? meal.region : ''} onChange={(e) => change('region', e.target.value)}><option value="">Choose a region</option>{regions.map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
       <div><Label htmlFor="meal-origin">Countries or cities</Label><Input id="meal-origin" defaultValue={list(meal.from).join(', ')} onBlur={(e) => change('from', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} placeholder="Iran, Tehran" /></div></>}
-      <div><Label htmlFor="meal-contains">Ingredients to avoid</Label><Input id="meal-contains" defaultValue={list(meal.contains).join(', ')} onBlur={(e) => change('contains', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} placeholder="nuts, dairy, egg" /><p className="text-xs text-muted-foreground">List every relevant allergen or avoided ingredient; an empty list means you verified none.</p></div>
-      <div><Label htmlFor="meal-tags">Interest tags</Label><Input id="meal-tags" defaultValue={list(meal.tags).join(', ')} onBlur={(e) => change('tags', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} placeholder="baking, brunch" /></div>
+      <AvoidChips value={meal.contains} onChange={change} />
+      <InterestChips value={meal.tags} onChange={change} />
       <fieldset><legend className="text-sm font-medium">Verified suitable for</legend><div className="mt-2 flex flex-wrap gap-3">{diets.map((d) => <label key={d} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={list(meal.fits).includes(d)} onChange={(e) => change('fits', e.target.checked ? [...list(meal.fits), d] : list(meal.fits).filter((x) => x !== d))} />{d}</label>)}</div></fieldset>
       <p className="text-xs text-muted-foreground">{origin ? 'Choose a region and check' : 'Check'} the recipe and all dietary information before marking it reviewed.</p>
     </CardContent>

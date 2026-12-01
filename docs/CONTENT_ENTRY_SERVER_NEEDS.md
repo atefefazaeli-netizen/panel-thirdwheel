@@ -153,6 +153,7 @@ Panel: `fix/cook-together-minutes` (`0e85765`) and `feature/recipe-order`. Serve
 - **Cooking time:** a new recipe asks for its minutes (required). Saved as `catalog.minutes`, `duration` and `meta` the way the server labels dishes ("1 hr 15 min · At home"). Info only, never a filter.
 - **Order:** `catalog.order`, optional, whole number 1 to 9999, lower first; empty = key left out. On the new recipe (About the dish) and on Catalog for Cook together items. The server's "catalog.order: …" error shows under the field.
 - **About the dish:** Cuisine and Countries or cities, required to save a new recipe, written to `body.mealBank` (`cuisine`, `from`). **No Region field** (owner, 1 Dec): it is worked out from the countries or cities.
+- **Contains and interests as chips (owner, 1 Dec):** the meal box offers the app's own options instead of free text. Contains: Alcohol and Spicy food (the app's Things to avoid chips) plus Nuts, Egg, Dairy, Gluten, Fish and seafood, Meat, Pork, Soy, Sesame, Mushroom (what couples type there), saved as the server's keys (`alcohol`, `spicy`, `nuts`, …). Interests: the app's 8 interest groups, saved lowercase in `tags`. Older free-text values stay visible as chips. If the app's options change, update `src/features/content/lib/meal-options.ts`.
 - **Recipe order view:** Content › Recipe order lists Cook together recipes by order (sortable), with duplicates and gaps flagged.
 
 **Needs the server (asked of the app/server chat, 1 Dec)**

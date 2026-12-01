@@ -276,6 +276,20 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.queryByLabelText(/^Region/)).toBeNull();
     expect(screen.getAllByLabelText(/^Cuisine/)).toHaveLength(1);
     await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '4');
+    // Contains and interests: the app's own options as chips (owner, 1 Dec).
+    await user.click(
+      within(screen.getByRole('group', { name: 'Things to avoid chips in the app' })).getByRole('button', {
+        name: 'Spicy food',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Allergies and diets couples type in' })).getByRole('button', {
+        name: 'Nuts',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Food and drink' })).getByRole('button', { name: 'Brunch' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(db().content.items.has('test-slow-lentil-soup')).toBe(true));
     const item = db().content.items.get('test-slow-lentil-soup')!;
@@ -288,6 +302,8 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(item.draft!.snapshot.body.mealBank).not.toHaveProperty('region');
     expect(item.draft!.snapshot.body.mealBank).toMatchObject({
       cuisine: 'Turkish',
+      contains: ['spicy', 'nuts'],
+      tags: ['brunch'],
       from: ['Turkey', 'Istanbul'],
     });
   });
