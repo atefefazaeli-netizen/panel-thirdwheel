@@ -165,7 +165,8 @@ the app chat, not merged, not deployed, in no build yet:
   once the owner picks the line. The running builds are not touched.
 - Tests (app chat): server unit 1631, content-media e2e 2 against MongoDB 8 (upload, draft, submit,
   approve, public read, unpublish, restore), app unit 540 / 534. Its full server e2e comparison with
-  `main` is still running. The joint panel + server + app test is still to run.
+  `main` is still running. Joint panel + server + app test: passed on 1 Dec, see
+  `docs/CONTENT_IMAGES_JOINT_TEST.md` (phone screens wait for the next builds).
 
 ### What the owner wants
 
@@ -243,7 +244,7 @@ Agreed with the app/backend chat on 1 Dec; the image rule approved by the owner 
 - **Published items only (owner):** the image rule never changes who sees what. An unpublished or
   deleted item, or a Release 1 item still waiting for review, must never reappear because it has a
   bundled zine image or an uploaded photo; the app shows only what `content/published` and Explore list.
-- Spicy: an uploaded image shows as a normal picture; the Spicy hero already shows art as it is, with a
+- Spicy: an uploaded image shows as a normal picture (full-bleed art on flat red); the Spicy hero already shows art as it is, with a
   48 pt fade.
 - Published content without `photo` behaves exactly as today.
 - Needs a **later** mobile build (not build 11, which is running). The builds running now are not touched.
@@ -260,5 +261,6 @@ Agreed with the app/backend chat on 1 Dec; the image rule approved by the owner 
 
 ### 7. Content rules (owner's guide)
 
-Cut-out zine style; no stock photos of people; no text in the image; Spicy art as a transparent cut-out.
+Cut-out zine style; no stock photos of people; no text in the image. Spicy: full-bleed art on flat red
+(owner, 1 Dec; it replaced the transparent cut-out).
 The image is reviewed and approved with the item.
