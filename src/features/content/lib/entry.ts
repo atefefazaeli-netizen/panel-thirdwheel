@@ -450,9 +450,21 @@ export const STAGES = ['0 to 6 months', '6 months to 1 year', '1 to 3 years', 'M
 
 /* ---------- Time and the card's meta line, from the template ---------- */
 
+/** A recipe's time as the server labels its dishes: "40 min", "1 hr", "1 hr 15 min". */
+export function cookDuration(m: number): string {
+  return m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+
+/** Cook together: the time, duration and meta line for a recipe of `m` minutes. */
+export function cookTiming(m: number): { minutes: number; duration: string; meta: string } {
+  const duration = cookDuration(m);
+  return { minutes: m, duration, meta: `${duration} · At home` };
+}
+
 export function timing(t: EntryTemplate): { minutes: number; duration: string; meta: string } {
   if (t.placement === 'outdoor') return { minutes: 45, duration: 'Under 1 hr', meta: 'Under 1 hr · Outside' };
-  if (t.placement === 'cook') return { minutes: 35, duration: 'Under 1 hr', meta: 'Under 1 hr · At home' };
+  // Owner, 1 Dec: every recipe has its own time, so the entry starts empty (0) and asks for it.
+  if (t.placement === 'cook') return { minutes: 0, duration: '', meta: 'At home' };
   if (t.group === 'quiz') return { minutes: 5, duration: 'Under 5 min', meta: 'Under 5 min · One phone' };
   return { minutes: 20, duration: 'Under 30 min', meta: 'Under 30 min · At home' };
 }

@@ -252,6 +252,31 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
   });
 
+  it('Cook together: the recipe’s own cooking time, asked for and saved with its card line', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    const time = await screen.findByLabelText(/^Cooking time \(minutes\)/);
+    expect(time).toHaveValue('');
+    expect(screen.getByText('Cooking time: enter the minutes, start to finish.')).toBeInTheDocument();
+    await user.type(time, 'abc');
+    expect(screen.getByText('A whole number of minutes.')).toBeInTheDocument();
+    await user.clear(time);
+    await user.type(time, '75');
+    expect(screen.queryByText('Cooking time: enter the minutes, start to finish.')).toBeNull();
+    expect(screen.getByText(/Shown on the card as “1 hr 15 min · At home”/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Title/), 'Slow lentil soup');
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Red lentils, 200 g');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-slow-lentil-soup')).toBe(true));
+    const item = db().content.items.get('test-slow-lentil-soup')!;
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      minutes: 75,
+      duration: '1 hr 15 min',
+      meta: '1 hr 15 min · At home',
+    });
+  });
+
   it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new?template=outdoor&skin=light', { roles: ['content_editor'] });

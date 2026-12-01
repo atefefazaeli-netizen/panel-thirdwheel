@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowLeftIcon, CircleAlertIcon, CircleCheckIcon, LightbulbIcon } from 'lucide-react';
 import * as React from 'react';
-import { useForm, useFormContext, useWatch } from 'react-hook-form';
+import { useForm, useFormContext, useWatch, type FieldErrors } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorState, PageHeader } from '@/components/shared';
@@ -45,6 +45,7 @@ import {
   placementCatalog,
   placementLines,
   placementProblems,
+  cookTiming,
   storedHome,
   timing,
   variantFor,
@@ -66,7 +67,14 @@ import {
   type TemplateLimits,
 } from '../lib/limits';
 import { testId, testTitle } from '../lib/test-items';
-import { answerPairIssues, editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
+import {
+  answerPairIssues,
+  editorSchema,
+  formToSnapshot,
+  LIMITS,
+  snapshotToForm,
+  type EditorValues,
+} from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
@@ -251,6 +259,7 @@ function EntryForm({
             )}
             <TitleAndId test={test} onTest={setTest} />
             {et.placement === 'outdoor' && <OutdoorFields />}
+            {et.placement === 'cook' && <CookTimeField />}
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields />}
           </Step>
@@ -308,6 +317,55 @@ function TitleAndId({ test, onTest }: { test: boolean; onTest: (v: boolean) => v
   );
 }
 
+/** Cook together: the recipe's own time, start to finish. Shown on the card ("40 min · At home"), never a filter. */
+function CookTimeField() {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const minutes = useWatch({ control, name: 'catalog.minutes' });
+  const [text, setText] = React.useState(minutes ? String(minutes) : '');
+  const n = Number(text);
+  const problem =
+    text === ''
+      ? null
+      : !/^\d+$/.test(text) || n < 1
+        ? 'A whole number of minutes.'
+        : n > LIMITS.minutes
+          ? `At most ${LIMITS.minutes} (a week).`
+          : null;
+  const opts = { shouldDirty: true, shouldValidate: true } as const;
+  const onChange = (v: string) => {
+    setText(v);
+    const m = Number(v);
+    const time = /^\d+$/.test(v) && m >= 1 && m <= LIMITS.minutes ? cookTiming(m) : cookTiming(0);
+    setValue('catalog.minutes', time.minutes, opts);
+    setValue('catalog.duration', time.minutes ? time.duration : '', opts);
+    setValue('catalog.meta', time.minutes ? time.meta : 'At home', opts);
+  };
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border p-3">
+      <Label htmlFor="entry-cook-minutes">
+        Cooking time (minutes)<span className="text-destructive"> *</span>
+      </Label>
+      <Input
+        id="entry-cook-minutes"
+        inputMode="numeric"
+        className="w-32"
+        value={text}
+        aria-invalid={!!problem}
+        onChange={(e) => onChange(e.target.value.trim())}
+      />
+      <p className="text-xs text-muted-foreground">
+        Start to finish, prep included. Shown on the card as{' '}
+        {minutes ? `“${cookTiming(minutes).meta}”` : '“40 min · At home”'}. Info only: never a filter.
+      </p>
+      {problem && (
+        <p className="text-xs text-destructive" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Outdoor: Time and Budget for two, written to the catalog the app's Out filters read. */
 function OutdoorFields() {
   const { control, setValue } = useFormContext<EditorValues>();
@@ -327,6 +385,12 @@ function OutdoorFields() {
       onPrice={(p) => setValue('catalog.price', p, opts)}
     />
   );
+}
+
+/** Field errors besides the cooking time, which has its own line in the review. */
+function otherErrors(errors: FieldErrors<EditorValues>): boolean {
+  const { catalog, ...rest } = errors;
+  return Object.keys(rest).length > 0 || Object.keys(catalog ?? {}).some((k) => k !== 'minutes');
 }
 
 function ReviewAndSave({
@@ -359,6 +423,7 @@ function ReviewAndSave({
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
   const price = useWatch({ control, name: 'catalog.price' });
+  const minutes = useWatch({ control, name: 'catalog.minutes' });
   const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
   const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
 
@@ -370,7 +435,8 @@ function ReviewAndSave({
     ...placeErrors,
     ...pairs,
     ...(et.placement === 'outdoor' && price == null ? ['Budget for two: pick Free or enter an amount.'] : []),
-    ...(Object.keys(formState.errors).length && title.trim() && !placeErrors.length
+    ...(et.placement === 'cook' && !minutes ? ['Cooking time: enter the minutes, start to finish.'] : []),
+    ...(otherErrors(formState.errors) && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']
       : []),
   ];
