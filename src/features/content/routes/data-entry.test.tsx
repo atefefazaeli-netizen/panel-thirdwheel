@@ -209,7 +209,7 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     renderRoute('/content/test-cook-together', { roles: ['content_editor'] });
     const order = await screen.findByRole('spinbutton', { name: 'Order' });
     expect(
-      screen.getByText(/Lower numbers show first when the server finds two recipes equally right/),
+      screen.getByText(/Lower numbers show first in the Explore tab and when two recipes suit a couple equally/),
     ).toBeInTheDocument();
     await user.type(order, '0');
     expect(await screen.findByText('A whole number from 1 to 9999.')).toBeInTheDocument();
@@ -226,10 +226,16 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     );
   });
 
-  it('Order shows only on Cook together recipes', async () => {
+  it('Order is on every item: its place in its Explore tab, saved as catalog.order', async () => {
+    const user = userEvent.setup();
     renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
-    await screen.findByText('Tags', { selector: '[data-slot=card-title]' });
-    expect(screen.queryByRole('spinbutton', { name: 'Order' })).toBeNull();
+    const order = await screen.findByRole('spinbutton', { name: 'Order' });
+    expect(screen.getByText(/Lower numbers show first in this item’s Explore tab/)).toBeInTheDocument();
+    await user.type(order, '3');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({ order: 3 }),
+    );
   });
 
   it('Recipe order: recipes by number, then none; duplicates and gaps flagged; sortable', async () => {

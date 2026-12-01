@@ -41,6 +41,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.type(screen.getByLabelText(/^Title/), 'Weekend us');
     expect(screen.getByText('test-weekend-us')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Description/), '5 quick picks about our weekends');
+    // Order (owner, 1 Dec): on every item, its place in its Explore tab.
+    expect(screen.getByText(/Lower numbers show first in this item’s Explore tab/)).toBeInTheDocument();
+    await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '7');
     await user.click(screen.getByRole('button', { name: 'Add question' }));
     await user.type(screen.getByLabelText(/^Question/), 'On a free Sunday, I’d rather…');
     const options = screen.getAllByRole('textbox', { name: /^Option \d$/ });
@@ -79,6 +82,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(item).toMatchObject({ code: null, pillar: 'quiz', kind: 'quiz-turn', draft: { state: 'editing' } });
     expect(item.draft!.snapshot.catalog).toMatchObject({
       title: 'TEST · Weekend us',
+      order: 7,
       category: 'laughs',
       sub: 'Would You Rather',
       alsoSubs: ['Hot Takes'],

@@ -22,13 +22,12 @@ import {
   LIMITS,
   PLAY_VALUES,
   RANK_TAGS,
-  RECIPE_ORDER,
-  RECIPE_ORDER_HELP,
   VIBES,
   WARM_UP,
   WARM_UP_HELP,
   type EditorValues,
 } from '../schemas/editor';
+import { OrderField } from './order-field';
 
 export function CatalogTab({
   categories,
@@ -130,18 +129,7 @@ export function CatalogTab({
             description="Empty = free."
             className="md:col-span-2"
           />
-          {lockedSub === 'Cook together' && (
-            <FormFieldNumber
-              control={control}
-              name="catalog.order"
-              label="Order"
-              min={RECIPE_ORDER.min}
-              max={RECIPE_ORDER.max}
-              step={1}
-              description={RECIPE_ORDER_HELP}
-              className="md:col-span-2"
-            />
-          )}
+          <OrderField recipe={lockedSub === 'Cook together'} className="md:col-span-2" />
           <FormFieldMultiSelect
             control={control}
             name="catalog.vibes"
