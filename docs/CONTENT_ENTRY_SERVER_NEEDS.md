@@ -216,22 +216,25 @@ Both act on the **draft only**. The live version keeps its image until a reviewe
 
 ### 5. App and Explore
 
-Agreed with the app/backend chat on 1 Dec; the image rule waits for the owner's confirmation.
+Agreed with the app/backend chat on 1 Dec; the image rule approved by the owner on 1 Dec.
 
 - Read `photo` from published content (`LIVE_FIELDS` in `src/features/explore/release1.ts`), and turn
   the path into an address with the app's API base URL (`<API base>/content/media/<id>.<ext>`).
 - The server's Explore catalog carries `photo` too (`mergeLive` / `liveEntry`), so `GET explore/catalog`
   matches what the app shows.
-- **Which image shows (proposed):** an uploaded `photo` wins for every item, with or without a content
+- **Which image shows (owner, approved):** an uploaded `photo` wins for every item, with or without a content
   code: on the Explore card and at the top of the detail page. Without one, the bundled zine image by
   content code; without either, the plain world colour. If the photo fails to load: the zine image, else
   the world colour. (Today the zine image comes first, so a photo uploaded for a Release 1 item would
   never show.)
+- **Published items only (owner):** the image rule never changes who sees what. An unpublished or
+  deleted item, or a Release 1 item still waiting for review, must never reappear because it has a
+  bundled zine image or an uploaded photo; the app shows only what `content/published` and Explore list.
 - Spicy: an uploaded image shows as a normal picture; the Spicy hero already shows art as it is, with a
   48 pt fade.
 - Published content without `photo` behaves exactly as today.
 - Needs a **later** mobile build (not build 11, which is running). The builds running now are not touched.
-- Built on a branch off `feature/hold-heart-layout` once the owner confirms to the app chat.
+- Built on a branch off `feature/hold-heart-layout` (owner's go, 1 Dec), with the server change.
 
 ### 6. Panel (built)
 
