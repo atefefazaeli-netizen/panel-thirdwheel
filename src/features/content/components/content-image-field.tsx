@@ -97,8 +97,8 @@ export function ContentImageField({ disabled }: { disabled?: boolean }) {
       )}
       <p className="text-xs text-muted-foreground">
         Shown on the item’s Explore card and detail page. Cut-out zine style: no stock photos of people, no text in the
-        image; Spicy art is a transparent cut-out. PNG, JPEG or WebP, up to 5 MB. The card is 1.4 : 1 (for example 1400
-        × 1000).
+        image. Spicy: full-bleed art on flat red. PNG, JPEG or WebP, up to 5 MB. The card is 1.4 : 1 (for example 1400 ×
+        1000).
       </p>
     </div>
   );
