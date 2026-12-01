@@ -183,7 +183,15 @@ export const contentHandlers = [
       const contentType = ext === 'png' ? 'image/png' : ext === 'jpg' ? 'image/jpeg' : 'image/webp';
       contentMedia.set(`${id}.${ext}`, { bytes, contentType });
       return HttpResponse.json(
-        { id, url: `${CONTENT_MEDIA_BASE}/${id}.${ext}`, contentType, size: bytes.length, width: 1400, height: 1000 },
+        {
+          id,
+          path: `content/media/${id}.${ext}`,
+          url: `${CONTENT_MEDIA_BASE}/${id}.${ext}`,
+          contentType,
+          size: bytes.length,
+          width: 1400,
+          height: 1000,
+        },
         { status: 201 },
       );
     }),

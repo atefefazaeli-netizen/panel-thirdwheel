@@ -135,9 +135,37 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() =>
       expect(String(db().content.items.get('my-perfect-day')!.draft?.snapshot.catalog.photo)).toMatch(
-        /\/content\/media\/[a-f0-9]{32}\.png$/,
+        /^content\/media\/[a-f0-9]{32}\.png$/,
       ),
     );
+  });
+
+  it('Replace and Remove change the draft only: the published image stays until a reviewer approves', async () => {
+    const published = 'content/media/' + 'a'.repeat(32) + '.png';
+    const item = db().content.items.get('my-perfect-day')!;
+    db().content.items.set('my-perfect-day', {
+      ...item,
+      live: { ...item.live!, catalog: { ...item.live!.catalog, photo: published } },
+      draft: null,
+    });
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    expect(await screen.findByRole('button', { name: 'Replace the image' })).toBeInTheDocument();
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9])], 'new.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(db().content.items.get('my-perfect-day')!.draft).not.toBeNull());
+    const replaced = db().content.items.get('my-perfect-day')!;
+    expect(String(replaced.draft!.snapshot.catalog.photo)).toMatch(/^content\/media\/[a-f0-9]{32}\.png$/);
+    expect(replaced.draft!.snapshot.catalog.photo).not.toBe(published);
+    expect(replaced.live!.catalog.photo).toBe(published);
+
+    await user.click(screen.getByRole('button', { name: 'Remove the image' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('photo'),
+    );
+    expect(db().content.items.get('my-perfect-day')!.live!.catalog.photo).toBe(published);
   });
 
   it('the server refuses any other audience value (400 INVALID_CONTENT)', async () => {

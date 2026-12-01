@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useUploadContentImage } from '../api/queries';
 import { useContentPhoto } from '../hooks/use-content-photo';
-import { CONTENT_IMAGE, uploadedFile } from '../lib/content-image';
+import { CONTENT_IMAGE, photoPath, uploadedFile } from '../lib/content-image';
 import type { EditorValues } from '../schemas/editor';
 
 function Thumbnail({ value }: { value: string }) {
@@ -47,7 +47,9 @@ export function ContentImageField({ disabled }: { disabled?: boolean }) {
     if (file.size > CONTENT_IMAGE.maxBytes) return setProblem('That image is over 5 MB.');
     try {
       const image = await upload.mutateAsync(file);
-      set(image.url);
+      const path = photoPath(image);
+      if (!path) return setProblem('The server didn’t return the image’s address. Try again.');
+      set(path);
       toast.success(
         `Image uploaded (${image.width} × ${image.height}). It reaches the app with the item, after approval.`,
       );

@@ -19,6 +19,8 @@ const enc = encodeURIComponent;
 /** POST admin/content/media (owner, 1 Dec): an uploaded content image. */
 export interface ContentImage {
   id: string;
+  /** What `catalog.photo` saves: `content/media/<id>.<ext>`. */
+  path?: string;
   url: string;
   contentType: string;
   size: number;

@@ -378,7 +378,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(db().content.items.has('test-trips-we-dream-about')).toBe(true));
     expect(String(db().content.items.get('test-trips-we-dream-about')!.draft!.snapshot.catalog.photo)).toMatch(
-      /\/content\/media\/[a-f0-9]{32}\.png$/,
+      /^content\/media\/[a-f0-9]{32}\.png$/,
     );
   });
 

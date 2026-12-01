@@ -147,29 +147,94 @@ the app's filter" until then.
   with the other worlds.
 - **Still open:** which categories each world shows, shared out by topic.
 
-## 15. Content images
+## 15. Content images: the contract (owner, 1 Dec)
 
-- **What the owner wants (1 Dec):** one image per item (each quiz, game or Do idea), uploaded in the
-  Content step and seen in the review. The app shows it at the top of the detail page and on the
-  Explore card (one picture for both, as `src/features/explore/art.ts` does).
-- **Panel (done):** an Image field in the entry flow's Content step and in the item editor: upload
-  (PNG, JPEG or WebP, up to 5 MB), replace or remove. Saved as `catalog.photo` = the address the
-  upload returns; no image = the key left out. The review shows it on the Explore card and the
-  detail page. Until the server has the route, an upload says "Image upload isn't on this server
-  yet" and the item still saves without one.
-- **Server needs (same shape as the Website images, WEBSITE_API.md › 8):**
-  - `POST admin/content/media` (`content.edit`), multipart field `file` → 201
-    `{ id, url, contentType, size, width, height }`. PNG, JPEG or WebP read from the bytes (no SVG or
-    GIF), at most 5 MB, metadata stripped (EXIF location and the rest), stored privately. Refused:
-    422 `CONTENT_IMAGE_REFUSED`.
-  - `GET admin/content/media/<id>.<png|jpg|webp>` (`content.read`): the bytes, live or not, for the
-    panel's preview.
-  - `GET content/media/<id>.<ext>`: the bytes for the app, only while a live item uses the image;
-    404 `CONTENT_MEDIA_NOT_FOUND` otherwise.
-  - Content validation: `catalog.photo` only an address that upload returned (or left out).
-  - Audit `content.media.upload`, target `content:media:<id>`.
-- **App needs:** read `photo` from published content (`LIVE_FIELDS` in
-  `src/features/explore/release1.ts`), so an item without a content code shows its own image
-  (`ideaImage` rule 2) instead of the plain world colour. Spicy cut-outs keep the transparent look.
-- **Content rules (owner's guide):** Cut-out zine style, no stock photos of people, no text in the
-  image, Spicy art as a transparent cut-out. The image goes through review and approval with the item.
+**Status:** panel side built on `feature/worlds-warm-up-connect-again`. Image support is **not complete**
+until the server's upload and storage routes and the app's published-image reader exist and the three
+are tested together. Until then nothing changes for published content: items without an image keep
+showing exactly as today. v0.8.0 is merged and deployed only after that joint test.
+
+### What the owner wants
+
+One image per item (each quiz, game or Do idea), uploaded in the panel's Content step and seen in the
+review. The app shows it at the top of the item's detail page and on its Explore card: one picture for
+both, as `src/features/explore/art.ts` already does.
+
+### 1. Upload
+
+`POST /api/v1/admin/content/media`
+
+| | |
+|---|---|
+| Permission | `content.edit` (Content editor, Owner) |
+| Request | `multipart/form-data`, one field `file` |
+| Accepted | PNG, JPEG or WebP, **read from the file's bytes** (never its name or the browser's header). SVG and GIF refused. At most **5 MB**. At least **560 × 400**, at most **8000** px on a side (the card is 1.4 : 1; 1400 × 1000 is best). |
+| Processing | Metadata removed before storing (EXIF, which can hold a location, XMP, comments, text chunks, anything after the end of the image). Stored privately in object storage under `content/media/`, with a new random id. The file is never changed after upload. |
+| 201 | `{ "id": "<32 hex>", "path": "content/media/<id>.<png\|jpg\|webp>", "url": "<PUBLIC_API_URL>/api/v1/content/media/<id>.<ext>", "contentType": "image/png", "size": 123456, "width": 1400, "height": 1000 }` |
+| 422 | `CONTENT_IMAGE_REFUSED`, with a message saying why (type, size, dimensions) |
+| 401 / 403 | not signed in / no `content.edit` |
+| Audit | `content.media.upload`, target `content:media:<id>`, meta `{ contentType, size, width, height }` |
+
+Uploading only stores a file. It changes no item, draft or live version.
+
+### 2. Reading an image
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/v1/admin/content/media/<id>.<ext>` | `content.read` | The bytes, whatever uses them (draft, live, history or nothing yet), for the panel's preview. `Cache-Control: private, no-store`. |
+| `GET /api/v1/content/media/<id>.<ext>` | anyone (the app loads it as an image) | The bytes **only while the current live version of a published, not unpublished item uses that path**. Anything else: 404 `CONTENT_MEDIA_NOT_FOUND` (a draft-only image, an image no live item uses any more, an unpublished item's image, a wrong extension, an unknown id). Sent with the type recorded at upload, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, and a long cache (the file at a path never changes). |
+
+### 3. The saved field
+
+- **`catalog.photo`**: the **path** from the upload, exactly `content/media/<id>.<ext>`. The panel saves the
+  path, not the full address, so the image keeps working when the API moves to `thirdwheeel.com`.
+- No image: the key is **left out** (never an empty string).
+- Content validation (create, draft save, import): `catalog.photo` must match
+  `^content/media/[a-f0-9]{32}\.(png|jpg|webp)$` **and** name a file that was uploaded. Anything else:
+  400 `INVALID_CONTENT` with `catalog.photo: an uploaded content image`.
+- It is part of the snapshot like any other catalog field: it goes into the draft, into review, and
+  live only when a reviewer approves.
+
+### 4. Replace and Remove
+
+Both act on the **draft only**. The live version keeps its image until a reviewer approves the draft.
+
+| Action in the panel | The draft | The live (published) version | The app |
+|---|---|---|---|
+| Upload on an item with no image | `catalog.photo` = the new path | unchanged | unchanged until approval |
+| **Replace** | `catalog.photo` = the new path | **keeps the old path** | keeps showing the old image |
+| **Remove** | `catalog.photo` left out | **keeps its image** | keeps showing it |
+| Discard the draft | gone | unchanged | unchanged |
+| Approve a draft with a new image | becomes live | new path | shows the new image after its next content check |
+| Approve a draft with the image removed | becomes live | no image | shows the world colour, as today |
+| Roll back to an older version | | that version's path | its image is served again |
+| Unpublish the item | | | the image is no longer served (404) |
+
+- **Files are never deleted** while any draft, live version or stored version (history, rollback) names
+  them. Replacing a draft image therefore never removes the published one.
+- Optional clean-up: an upload no draft or version has ever named, older than 7 days, may be deleted.
+
+### 5. App
+
+- Read `photo` from published content (add it to `LIVE_FIELDS` in `src/features/explore/release1.ts`)
+  and turn the path into an address with the app's API base URL
+  (`<EXPO_PUBLIC_API_URL>/api/v1/content/media/<id>.<ext>`).
+- An item **without** a content code shows its own image (`ideaImage` rule 2), on the Explore card and
+  at the top of the detail page. Items **with** a content code keep their bundled zine image.
+- No `photo`, or a load failure: the plain world colour, as today.
+- Spicy cut-outs keep the transparent look.
+- Needs a **later** mobile build. The builds running now are not touched.
+
+### 6. Panel (built)
+
+- Image field in the entry flow's Content step and in the item editor: Upload, Replace, Remove. Checks
+  the type and size before sending; the server is the final check.
+- Saves `path` as `catalog.photo` (from an older response with `url` only, the path at its end).
+- The review shows the image on the Explore card and the detail page, read through the admin route.
+- Until the server has the upload route, an upload says "Image upload isn't on this server yet" and
+  the item still saves without an image.
+
+### 7. Content rules (owner's guide)
+
+Cut-out zine style; no stock photos of people; no text in the image; Spicy art as a transparent cut-out.
+The image is reviewed and approved with the item.
