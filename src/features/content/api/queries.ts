@@ -2,7 +2,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, useQueries } f
 import { toDataUrl } from '@/features/support/api/queries';
 import { contentApi } from './content-api';
 import { ApiError } from '@/lib/api/errors';
-import type { ContentImportItem, ContentItem, ContentListQuery, ContentSnapshot, CreateContentInput } from './types';
+import { RECIPE_QUERY } from '../lib/recipe-order';
+import type {
+  ContentImportItem,
+  ContentItem,
+  ContentListQuery,
+  ContentSnapshot,
+  ContentSummary,
+  CreateContentInput,
+} from './types';
 
 /** Query keys for the content feature. Invalidate `all` after any write. */
 export const contentKeys = {
@@ -20,6 +28,23 @@ export const contentKeys = {
 
 export const useContentList = (q: ContentListQuery) =>
   useQuery({ queryKey: contentKeys.list(q), queryFn: () => contentApi.list(q), placeholderData: keepPreviousData });
+
+/** Every Cook together recipe (all pages), for the Recipe order view. */
+export const useRecipeList = (enabled: boolean) =>
+  useQuery({
+    queryKey: contentKeys.list({ ...RECIPE_QUERY, limit: 100, page: 0 }),
+    enabled,
+    queryFn: async () => {
+      const rows: ContentSummary[] = [];
+      for (let page = 1; ; page++) {
+        const res = await contentApi.list({ ...RECIPE_QUERY, page, limit: 100 });
+        rows.push(...res.items);
+        if (page >= res.meta.totalPages || page >= 20) break;
+      }
+      // An older server ignores `sub`: keep what is a recipe when rows say so.
+      return rows.filter((r) => r.sub === undefined || r.sub === RECIPE_QUERY.sub);
+    },
+  });
 
 export const useContentFacets = () =>
   useQuery({ queryKey: contentKeys.facets(), queryFn: contentApi.facets, staleTime: 5 * 60_000 });

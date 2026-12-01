@@ -238,7 +238,6 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(await screen.findByText('Nights in › Cook together')).toBeInTheDocument();
     expect(screen.getByText('Before you enter it')).toBeInTheDocument();
     expect(screen.getByText('Meal recommendations')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Region'), 'middle-east');
     await user.click(screen.getByRole('checkbox', { name: 'vegan' }));
     expect(screen.getByRole('checkbox', { name: 'vegan' })).toBeChecked();
     expect(screen.queryByText('Card screen text')).toBeNull();
@@ -253,6 +252,47 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
     expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
     expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
+  });
+
+  it('Cook together: the recipe’s own cooking time, asked for and saved with its card line', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    const time = await screen.findByLabelText(/^Cooking time \(minutes\)/);
+    expect(time).toHaveValue('');
+    expect(screen.getByText('Cooking time: enter the minutes, start to finish.')).toBeInTheDocument();
+    await user.type(time, 'abc');
+    expect(screen.getByText('A whole number of minutes.')).toBeInTheDocument();
+    await user.clear(time);
+    await user.type(time, '75');
+    expect(screen.queryByText('Cooking time: enter the minutes, start to finish.')).toBeNull();
+    expect(screen.getByText(/Shown on the card as “1 hr 15 min · At home”/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Title/), 'Slow lentil soup');
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Red lentils, 200 g');
+    // About the dish (owner, 1 Dec): region, cuisine and countries are asked with the recipe.
+    expect(screen.getByText('Cuisine: write one, for example Levantine.')).toBeInTheDocument();
+    expect(screen.getByText('Countries or cities: add at least one.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Cuisine/), 'Turkish');
+    await user.type(screen.getByLabelText(/^Countries or cities/), 'Turkey, Istanbul');
+    expect(screen.queryByText('Countries or cities: add at least one.')).toBeNull();
+    // No region to enter (owner, 1 Dec): the server works it out from the countries.
+    expect(screen.queryByLabelText(/^Region/)).toBeNull();
+    expect(screen.getAllByLabelText(/^Cuisine/)).toHaveLength(1);
+    await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '4');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-slow-lentil-soup')).toBe(true));
+    const item = db().content.items.get('test-slow-lentil-soup')!;
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      minutes: 75,
+      duration: '1 hr 15 min',
+      meta: '1 hr 15 min · At home',
+      order: 4,
+    });
+    expect(item.draft!.snapshot.body.mealBank).not.toHaveProperty('region');
+    expect(item.draft!.snapshot.body.mealBank).toMatchObject({
+      cuisine: 'Turkish',
+      from: ['Turkey', 'Istanbul'],
+    });
   });
 
   it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {

@@ -290,6 +290,13 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   ) {
     out.push(`catalog.minutes: a whole number from 1 to ${LIMITS.minutes}`);
   }
+  // Owner, 1 Dec (ADMIN_API.md › Content order): the content team's recipe order.
+  if (
+    c.order !== undefined &&
+    (typeof c.order !== 'number' || !Number.isInteger(c.order) || c.order < 1 || c.order > 9999)
+  ) {
+    out.push('catalog.order: a whole number from 1 to 9999');
+  }
   if (c.category !== undefined && !textOk(c.category, 40)) out.push('catalog.category: 1 to 40 characters');
   // Owner, 30 Nov (server content.ts COUPLE_AUDIENCES + RANK_TAGS.audience): who can see the item.
   const AUDIENCES = ['two-women', 'two-men', 'women', 'men'];

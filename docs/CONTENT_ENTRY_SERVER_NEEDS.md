@@ -264,3 +264,16 @@ Agreed with the app/backend chat on 1 Dec; the image rule approved by the owner 
 Cut-out zine style; no stock photos of people; no text in the image. Spicy: full-bleed art on flat red
 (owner, 1 Dec; it replaced the transparent cut-out).
 The image is reviewed and approved with the item.
+## 16. Cook together: cooking time, recipe order, where the dish is from (owner, 1 Dec)
+
+Panel: `fix/cook-together-minutes` (`0e85765`) and `feature/recipe-order`. Server order rule: app repo `claude/compassionate-mayer-as4h2y` @ `b6979e46` (ADMIN_API.md › Content order).
+
+**Built in the panel**
+- **Cooking time:** a new recipe asks for its minutes (required). Saved as `catalog.minutes`, `duration` and `meta` the way the server labels dishes ("1 hr 15 min · At home"). Info only, never a filter.
+- **Order:** `catalog.order`, optional, whole number 1 to 9999, lower first; empty = key left out. On the new recipe (About the dish) and on Catalog for Cook together items. The server's "catalog.order: …" error shows under the field.
+- **About the dish:** Cuisine and Countries or cities, required to save a new recipe, written to `body.mealBank` (`cuisine`, `from`). **No Region field** (owner, 1 Dec): it is worked out from the countries or cities.
+- **Recipe order view:** Content › Recipe order lists Cook together recipes by order (sortable), with duplicates and gaps flagged.
+
+**Needs the server (asked of the app/server chat, 1 Dec)**
+1. **Region from the countries:** `reviewedMeal` drops a recipe without `mealBank.region`. When it is missing, derive it from `mealBank.from` with `regionOf` (first match); when nothing matches, keep the recipe with no region points rather than drop it.
+2. **List rows:** `order: number | null` and `sub: string | null` on `ContentSummaryView` (same snapshot as the title), and an optional exact `sub` query on `GET admin/content`. Until then Recipe order says it needs the server update.

@@ -84,6 +84,11 @@ export const stepFormSchema = z.object({
 });
 export type StepForm = z.infer<typeof stepFormSchema>;
 
+/** Recipe order (catalog.order): whole numbers, lower first when recipes suit a couple equally. */
+export const RECIPE_ORDER = { min: 1, max: 9999 } as const;
+export const RECIPE_ORDER_HELP =
+  'Optional. Lower numbers show first when the server finds two recipes equally right for a couple. Empty = after the numbered recipes.';
+
 export const catalogFormSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(LIMITS.title, `At most ${LIMITS.title} characters.`),
   meta: text(200),
@@ -103,6 +108,13 @@ export const catalogFormSchema = z.object({
   play: z.string().nullable(),
   only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
   price: z.number().min(0, 'Not below 0.').nullable(),
+  /** Cook together (owner, 1 Dec; ADMIN_API.md › Content order): the content team's order, empty = none. */
+  order: z
+    .number()
+    .int('A whole number from 1 to 9999.')
+    .min(RECIPE_ORDER.min, 'A whole number from 1 to 9999.')
+    .max(RECIPE_ORDER.max, 'A whole number from 1 to 9999.')
+    .nullable(),
   sensitive: z.boolean(),
   /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
@@ -304,6 +316,7 @@ const CATALOG_KEYS = [
   'play',
   'only',
   'price',
+  'order',
   'sensitive',
 ];
 const BODY_KEYS = ['intro', 'howYouPlay', 'howItPlays', 'how', 'safety', 'followUp', 'need', 'cards', 'steps', 'deck'];
@@ -412,6 +425,7 @@ export function snapshotToForm(
       play: typeof c.play === 'string' ? c.play : null,
       only: c.only === 'spicy' || c.only === 'kids' || c.only === 'ld' || c.only === 'opt-in' ? c.only : null,
       price: num(c.price),
+      order: num(c.order),
       sensitive: c.sensitive === true,
       occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
@@ -463,6 +477,7 @@ export function formToSnapshot(
   put(catalog, bc, 'play', c.play, !c.play);
   put(catalog, bc, 'only', c.only, !c.only);
   put(catalog, bc, 'price', c.price, c.price == null);
+  put(catalog, bc, 'order', c.order, c.order == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
   put(catalog, bc, 'time', c.time, !c.time);
