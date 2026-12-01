@@ -182,7 +182,7 @@ Uploading only stores a file. It changes no item, draft or live version.
 | Route | Who | What |
 |---|---|---|
 | `GET /api/v1/admin/content/media/<id>.<ext>` | `content.read` | The bytes, whatever uses them (draft, live, history or nothing yet), for the panel's preview. `Cache-Control: private, no-store`. |
-| `GET /api/v1/content/media/<id>.<ext>` | anyone (the app loads it as an image) | The bytes **only while the current live version of a published, not unpublished item uses that path**. Anything else: 404 `CONTENT_MEDIA_NOT_FOUND` (a draft-only image, an image no live item uses any more, an unpublished item's image, a wrong extension, an unknown id). Sent with the type recorded at upload, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, and a long cache (the file at a path never changes). |
+| `GET /api/v1/content/media/<id>.<ext>` | anyone (the app loads it as an image) | The bytes **only while the current live version of a published, not unpublished item uses that path**. Anything else: 404 `CONTENT_MEDIA_NOT_FOUND` (a draft-only image, an image no live item uses any more, an unpublished item's image, a wrong extension, an unknown id). Sent with the type recorded at upload, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, and `Cache-Control: public, max-age=31536000, immutable` (the file at a path never changes). |
 
 ### 3. The saved field
 
@@ -214,16 +214,24 @@ Both act on the **draft only**. The live version keeps its image until a reviewe
   them. Replacing a draft image therefore never removes the published one.
 - Optional clean-up: an upload no draft or version has ever named, older than 7 days, may be deleted.
 
-### 5. App
+### 5. App and Explore
 
-- Read `photo` from published content (add it to `LIVE_FIELDS` in `src/features/explore/release1.ts`)
-  and turn the path into an address with the app's API base URL
-  (`<EXPO_PUBLIC_API_URL>/api/v1/content/media/<id>.<ext>`).
-- An item **without** a content code shows its own image (`ideaImage` rule 2), on the Explore card and
-  at the top of the detail page. Items **with** a content code keep their bundled zine image.
-- No `photo`, or a load failure: the plain world colour, as today.
-- Spicy cut-outs keep the transparent look.
-- Needs a **later** mobile build. The builds running now are not touched.
+Agreed with the app/backend chat on 1 Dec; the image rule waits for the owner's confirmation.
+
+- Read `photo` from published content (`LIVE_FIELDS` in `src/features/explore/release1.ts`), and turn
+  the path into an address with the app's API base URL (`<API base>/content/media/<id>.<ext>`).
+- The server's Explore catalog carries `photo` too (`mergeLive` / `liveEntry`), so `GET explore/catalog`
+  matches what the app shows.
+- **Which image shows (proposed):** an uploaded `photo` wins for every item, with or without a content
+  code: on the Explore card and at the top of the detail page. Without one, the bundled zine image by
+  content code; without either, the plain world colour. If the photo fails to load: the zine image, else
+  the world colour. (Today the zine image comes first, so a photo uploaded for a Release 1 item would
+  never show.)
+- Spicy: an uploaded image shows as a normal picture; the Spicy hero already shows art as it is, with a
+  48 pt fade.
+- Published content without `photo` behaves exactly as today.
+- Needs a **later** mobile build (not build 11, which is running). The builds running now are not touched.
+- Built on a branch off `feature/hold-heart-layout` once the owner confirms to the app chat.
 
 ### 6. Panel (built)
 
