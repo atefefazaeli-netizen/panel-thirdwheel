@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useQueries } from '@tanstack/react-query';
+import { toDataUrl } from '@/features/support/api/queries';
 import { contentApi } from './content-api';
 import { ApiError } from '@/lib/api/errors';
 import type { ContentImportItem, ContentItem, ContentListQuery, ContentSnapshot, CreateContentInput } from './types';
@@ -97,6 +98,15 @@ function useItemWrite<V>(fn: (v: V) => Promise<ContentItem>, opts: { silent?: bo
     },
   });
 }
+
+export const useUploadContentImage = () => useMutation({ mutationFn: contentApi.uploadImage, meta: { silent: true } });
+export const useContentImage = (file: string | null) =>
+  useQuery({
+    queryKey: [...contentKeys.all, 'image', file ?? ''],
+    queryFn: async () => toDataUrl(await contentApi.image(file ?? '')),
+    enabled: !!file,
+    staleTime: Infinity,
+  });
 
 export const useCreateContent = () =>
   useItemWrite((input: CreateContentInput) => contentApi.create(input), { silent: true });

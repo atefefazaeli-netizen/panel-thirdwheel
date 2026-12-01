@@ -19,6 +19,7 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys, useContentLimits, useCreateContent } from '../api/queries';
 import { AppPreview } from '../components/app-preview';
+import { ContentImageField } from '../components/content-image-field';
 import {
   Fixed,
   OutdoorDetails,
@@ -252,6 +253,7 @@ function EntryForm({
               </Alert>
             )}
             <TitleAndId test={test} onTest={setTest} />
+            <ContentImageField />
             {et.placement === 'outdoor' && <OutdoorFields />}
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields />}

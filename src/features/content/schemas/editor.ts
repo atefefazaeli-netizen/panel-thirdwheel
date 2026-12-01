@@ -88,6 +88,8 @@ export const catalogFormSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(LIMITS.title, `At most ${LIMITS.title} characters.`),
   meta: text(200),
   emoji: text(16),
+  /** The item's picture (owner, 1 Dec): the address an upload returned, or empty for none. */
+  photo: z.string().trim().max(500),
   where: z.array(z.enum(WHERES)).min(1, 'Pick at least one place.'),
   category: z.string().trim().min(1, 'Category is required.').max(40),
   sub: text(),
@@ -292,6 +294,7 @@ const CATALOG_KEYS = [
   'title',
   'meta',
   'emoji',
+  'photo',
   'where',
   'category',
   'sub',
@@ -399,6 +402,7 @@ export function snapshotToForm(
       title: str(c.title),
       meta: str(c.meta),
       emoji: str(c.emoji),
+      photo: str(c.photo),
       where: strs(c.where).filter((w): w is (typeof WHERES)[number] => (WHERES as readonly string[]).includes(w)),
       category: str(c.category),
       sub: str(c.sub),
@@ -449,6 +453,7 @@ export function formToSnapshot(
   catalog.title = c.title.trim();
   put(catalog, bc, 'meta', c.meta, !c.meta);
   put(catalog, bc, 'emoji', c.emoji, !c.emoji);
+  put(catalog, bc, 'photo', c.photo?.trim(), !c.photo?.trim());
   catalog.where = c.where;
   catalog.category = c.category;
   put(catalog, bc, 'sub', c.sub, !c.sub);

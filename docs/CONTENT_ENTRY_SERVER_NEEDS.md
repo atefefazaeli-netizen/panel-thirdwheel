@@ -146,3 +146,30 @@ the app's filter" until then.
   shows (the slug stays `clear-air`; Quiz only, no categories). Warm-up and Connect again are listed
   with the other worlds.
 - **Still open:** which categories each world shows, shared out by topic.
+
+## 15. Content images
+
+- **What the owner wants (1 Dec):** one image per item (each quiz, game or Do idea), uploaded in the
+  Content step and seen in the review. The app shows it at the top of the detail page and on the
+  Explore card (one picture for both, as `src/features/explore/art.ts` does).
+- **Panel (done):** an Image field in the entry flow's Content step and in the item editor: upload
+  (PNG, JPEG or WebP, up to 5 MB), replace or remove. Saved as `catalog.photo` = the address the
+  upload returns; no image = the key left out. The review shows it on the Explore card and the
+  detail page. Until the server has the route, an upload says "Image upload isn't on this server
+  yet" and the item still saves without one.
+- **Server needs (same shape as the Website images, WEBSITE_API.md › 8):**
+  - `POST admin/content/media` (`content.edit`), multipart field `file` → 201
+    `{ id, url, contentType, size, width, height }`. PNG, JPEG or WebP read from the bytes (no SVG or
+    GIF), at most 5 MB, metadata stripped (EXIF location and the rest), stored privately. Refused:
+    422 `CONTENT_IMAGE_REFUSED`.
+  - `GET admin/content/media/<id>.<png|jpg|webp>` (`content.read`): the bytes, live or not, for the
+    panel's preview.
+  - `GET content/media/<id>.<ext>`: the bytes for the app, only while a live item uses the image;
+    404 `CONTENT_MEDIA_NOT_FOUND` otherwise.
+  - Content validation: `catalog.photo` only an address that upload returned (or left out).
+  - Audit `content.media.upload`, target `content:media:<id>`.
+- **App needs:** read `photo` from published content (`LIVE_FIELDS` in
+  `src/features/explore/release1.ts`), so an item without a content code shows its own image
+  (`ideaImage` rule 2) instead of the plain world colour. Spicy cut-outs keep the transparent look.
+- **Content rules (owner's guide):** Cut-out zine style, no stock photos of people, no text in the
+  image, Spicy art as a transparent cut-out. The image goes through review and approval with the item.

@@ -3,6 +3,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { type EntryTemplate, type Skin } from '../lib/entry';
+import { useContentPhoto } from '../hooks/use-content-photo';
 import { MODE_LABEL, type TemplateLimits } from '../lib/limits';
 import type { EditorValues } from '../schemas/editor';
 
@@ -295,6 +296,7 @@ export function AppPreview({
   const catalog = useWatch({ control, name: 'catalog' });
   const raw = useWatch({ control, name: 'raw' }) as Json;
   const [view, setView] = React.useState<View>('detail');
+  const photo = useContentPhoto(catalog.photo);
   const spicy = skin === 'spicy';
   const title = catalog.title || 'Title';
   const intro = typeof raw.intro === 'string' ? raw.intro : typeof raw.howItPlays === 'string' ? raw.howItPlays : '';
@@ -320,7 +322,11 @@ export function AppPreview({
               <span>{places[0] ?? ''}</span>
             </div>
             <div className="overflow-hidden rounded-2xl border border-[var(--pl)]">
-              <div className="h-28 bg-gradient-to-br from-[var(--ps)] to-transparent" />
+              {photo ? (
+                <img src={photo} alt="The item’s image" className="h-28 w-full object-cover" />
+              ) : (
+                <div className="h-28 bg-gradient-to-br from-[var(--ps)] to-transparent" />
+              )}
               <div className="flex flex-col gap-0.5 px-3 py-2.5">
                 <p className="text-[14px] font-bold break-words">{title}</p>
                 <Dim>{meta}</Dim>
@@ -334,6 +340,7 @@ export function AppPreview({
               <span>‹ Back</span>
               <span>♡</span>
             </div>
+            {photo && <img src={photo} alt="The item’s image" className="h-32 w-full rounded-2xl object-cover" />}
             <Pill>{spicy ? 'Spicy' : (places[0]?.split(' › ')[1] ?? et.name)}</Pill>
             <p className="text-[19px] leading-tight font-extrabold break-words">{title}</p>
             {intro ? <p className="break-words">{intro}</p> : <Dim>The description shows here once it’s written.</Dim>}

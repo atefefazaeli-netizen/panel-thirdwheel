@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { ContentImageField } from './content-image-field';
 import { ONLY_VALUES, WHERES } from '../api/types';
 import { categoryLabel, NEW_WORLDS, ONLY_LABEL, PILLAR_LABEL, WHERE_LABEL } from '../lib/labels';
 import {
@@ -60,6 +61,9 @@ export function CatalogTab({
             maxLength={LIMITS.title}
             className="md:col-span-4"
           />
+          <div className="md:col-span-6">
+            <ContentImageField />
+          </div>
           <FormFieldText
             control={control}
             name="catalog.emoji"

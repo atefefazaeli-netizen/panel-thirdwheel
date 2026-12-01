@@ -1,6 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { server } from '@/mocks/node';
+import { p } from '@/mocks/utils';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
 
@@ -349,6 +352,48 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=open-answer&skin=light', { roles: ['content_editor'] });
     await user.click((await screen.findAllByRole('button', { name: 'Connect again' })).at(-1)!);
     expect(screen.getAllByText(/Shows on Quiz › Connect again/).length).toBeGreaterThan(0);
+  });
+
+  it('Image: one per item, uploaded in Content, shown on the Explore card and the detail page, saved with the item', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Trips we dream about');
+    expect(screen.getByText('No image yet')).toBeInTheDocument();
+    // Only PNG, JPEG or WebP.
+    // (the file picker only offers those; a dropped or forced file is checked too)
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(screen.getByLabelText('Choose an image'), new File(['GIF89a'], 'a.gif', { type: 'image/gif' }));
+    expect(await screen.findByText('Choose a PNG, JPEG or WebP image.')).toBeInTheDocument();
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'trip.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    // The Content step shows it, and so does the review's detail page and Explore card.
+    expect(await screen.findAllByAltText('The item’s image')).toHaveLength(2);
+    await user.click(screen.getByRole('tab', { name: 'Explore card' }));
+    expect(screen.getAllByAltText('The item’s image')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Replace the image' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-trips-we-dream-about')).toBe(true));
+    expect(String(db().content.items.get('test-trips-we-dream-about')!.draft!.snapshot.catalog.photo)).toMatch(
+      /\/content\/media\/[a-f0-9]{32}\.png$/,
+    );
+  });
+
+  it('Image: removing it saves none; a server without the route says so and the item still saves', async () => {
+    server.use(http.post(p('admin/content/media'), () => HttpResponse.json({ message: 'Not Found' }, { status: 404 })));
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
+    await user.type(screen.getByLabelText(/^Title/), 'No picture');
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5])], 'x.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Image upload isn’t on this server yet');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-no-picture')).toBe(true));
+    expect(db().content.items.get('test-no-picture')!.draft!.snapshot.catalog).not.toHaveProperty('photo');
   });
 
   it('Create and send for review: only when nothing blocks approval; the draft lands in review', async () => {

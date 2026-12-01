@@ -126,6 +126,20 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(screen.queryByRole('option', { name: /Clear/ })).toBeNull();
   });
 
+  it('item editor: an existing item gets an image the same way, and it is saved with the draft', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])], 'day.png', { type: 'image/png' });
+    await user.upload(await screen.findByLabelText('Choose an image'), png);
+    expect(await screen.findByAltText('The item’s image')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(String(db().content.items.get('my-perfect-day')!.draft?.snapshot.catalog.photo)).toMatch(
+        /\/content\/media\/[a-f0-9]{32}\.png$/,
+      ),
+    );
+  });
+
   it('the server refuses any other audience value (400 INVALID_CONTENT)', async () => {
     const { validateSnapshot } = await import('@/mocks/content-domain');
     const base = {
