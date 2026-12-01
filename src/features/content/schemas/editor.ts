@@ -72,10 +72,16 @@ export const stepFormSchema = z.object({
 });
 export type StepForm = z.infer<typeof stepFormSchema>;
 
-/** Recipe order (catalog.order): whole numbers, lower first when recipes suit a couple equally. */
-export const RECIPE_ORDER = { min: 1, max: 9999 } as const;
+/**
+ * Content order (catalog.order, owner 1 Dec): the content team's order within an Explore tab, and
+ * among Cook together recipes that suit a couple equally. Whole numbers, lower first, optional.
+ * Visibility rules, the couple's filters and their preferences keep coming first (ADMIN_API.md › Content order).
+ */
+export const CONTENT_ORDER = { min: 1, max: 9999 } as const;
+export const CONTENT_ORDER_HELP =
+  'Optional. Lower numbers show first in this item’s Explore tab. Empty = after the numbered items. Who can see it, the couple’s filters and their preferences still come first.';
 export const RECIPE_ORDER_HELP =
-  'Optional. Lower numbers show first when the server finds two recipes equally right for a couple. Empty = after the numbered recipes.';
+  'Optional. Lower numbers show first in the Explore tab and when two recipes suit a couple equally. Empty = after the numbered recipes. The couple’s diet, things to avoid and preferences still come first.';
 
 export const catalogFormSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(LIMITS.title, `At most ${LIMITS.title} characters.`),
@@ -94,12 +100,12 @@ export const catalogFormSchema = z.object({
   play: z.string().nullable(),
   only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
   price: z.number().min(0, 'Not below 0.').nullable(),
-  /** Cook together (owner, 1 Dec; ADMIN_API.md › Content order): the content team's order, empty = none. */
+  /** Every item (owner, 1 Dec; ADMIN_API.md › Content order): the content team's order, empty = none. */
   order: z
     .number()
     .int('A whole number from 1 to 9999.')
-    .min(RECIPE_ORDER.min, 'A whole number from 1 to 9999.')
-    .max(RECIPE_ORDER.max, 'A whole number from 1 to 9999.')
+    .min(CONTENT_ORDER.min, 'A whole number from 1 to 9999.')
+    .max(CONTENT_ORDER.max, 'A whole number from 1 to 9999.')
     .nullable(),
   sensitive: z.boolean(),
   /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */

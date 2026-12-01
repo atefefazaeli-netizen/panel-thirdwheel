@@ -31,6 +31,7 @@ import {
 } from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
 import { DishFields } from '../components/dish-fields';
+import { OrderField } from '../components/order-field';
 import { MealBankFields } from '../components/meal-bank-fields';
 import { dishProblems } from '../hooks/use-meal-bank';
 import { useTemplateIssues } from '../hooks/use-template-issues';
@@ -264,6 +265,7 @@ function EntryForm({
             {et.placement === 'outdoor' && <OutdoorFields />}
             {et.placement === 'cook' && <CookTimeField />}
             {et.placement === 'cook' && <DishFields />}
+            <OrderField recipe={et.placement === 'cook'} />
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields origin={false} />}
           </Step>
