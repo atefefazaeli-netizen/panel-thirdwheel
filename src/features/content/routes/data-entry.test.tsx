@@ -110,6 +110,69 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('audience');
   });
 
+  it('Cook together: Order on Catalog, saved as catalog.order, cleared by emptying it, validated', async () => {
+    const user = userEvent.setup();
+    apply(importDraft(null, sample('test-cook-together') as never, null, LEAD, now(), 'panel'));
+    renderRoute('/content/test-cook-together', { roles: ['content_editor'] });
+    const order = await screen.findByRole('spinbutton', { name: 'Order' });
+    expect(
+      screen.getByText(/Lower numbers show first when the server finds two recipes equally right/),
+    ).toBeInTheDocument();
+    await user.type(order, '0');
+    expect(await screen.findByText('A whole number from 1 to 9999.')).toBeInTheDocument();
+    await user.clear(order);
+    await user.type(order, '12');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('test-cook-together')!.draft!.snapshot.catalog).toMatchObject({ order: 12 }),
+    );
+    await user.clear(screen.getByRole('spinbutton', { name: 'Order' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('test-cook-together')!.draft!.snapshot.catalog).not.toHaveProperty('order'),
+    );
+  });
+
+  it('Order shows only on Cook together recipes', async () => {
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    await screen.findByText('Tags', { selector: '[data-slot=card-title]' });
+    expect(screen.queryByRole('spinbutton', { name: 'Order' })).toBeNull();
+  });
+
+  it('Recipe order: recipes by number, then none; duplicates and gaps flagged; sortable', async () => {
+    const user = userEvent.setup();
+    const recipe = sample('test-cook-together') as { catalog: Record<string, unknown> };
+    for (const [id, title, order] of [
+      ['test-r-soup', 'TEST · Soup', 3],
+      ['test-r-tacos', 'TEST · Tacos', 1],
+      ['test-r-curry', 'TEST · Curry', 3],
+      ['test-r-bread', 'TEST · Bread', null],
+    ] as const)
+      apply(
+        importDraft(
+          null,
+          { ...(recipe as object), id, catalog: { ...recipe.catalog, title, ...(order ? { order } : {}) } } as never,
+          null,
+          LEAD,
+          now(),
+          'panel',
+        ),
+      );
+    renderRoute('/content', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Recipe order' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Same number: 3')).toBeInTheDocument();
+    expect(within(dialog).getByText('Gaps: 2')).toBeInTheDocument();
+    const titles = () =>
+      within(dialog)
+        .getAllByRole('link')
+        .map((a) => a.textContent)
+        .filter((t) => t?.startsWith('TEST · '));
+    expect(titles()).toEqual(['TEST · Tacos', 'TEST · Curry', 'TEST · Soup', 'TEST · Bread']);
+    await user.click(within(dialog).getByRole('button', { name: 'Sort by recipe' }));
+    expect(titles()).toEqual(['TEST · Bread', 'TEST · Curry', 'TEST · Soup', 'TEST · Tacos']);
+  });
+
   it('an item on no template still shows the body box on Catalog', async () => {
     renderRoute('/content/blind-taste-test', { roles: ['content_editor'] });
     expect(await screen.findByText('Card screen text')).toBeInTheDocument();

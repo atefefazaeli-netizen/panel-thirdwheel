@@ -57,6 +57,8 @@ function summary(i: StoredItem): ContentSummary {
     category: str(c?.category),
     type: str(c?.type),
     only: str(c?.only),
+    sub: str(c?.sub),
+    order: typeof c?.order === 'number' ? c.order : null,
     liveVersion: i.liveVersion,
     draftState: i.draft?.state ?? null,
     retired: i.retired,
@@ -170,6 +172,7 @@ export const contentHandlers = [
           if (q.get('category') && s.category !== q.get('category')) return false;
           if (q.get('type') && s.type !== q.get('type')) return false;
           if (q.get('only') && s.only !== q.get('only')) return false;
+          if (q.get('sub') && s.sub !== q.get('sub')) return false;
           if (q.get('needsReview') && String(s.needsReview) !== q.get('needsReview')) return false;
           if (state === 'retired' && !i.retired) return false;
           if (state === 'live' && (i.retired || i.liveVersion === 0)) return false;

@@ -30,7 +30,9 @@ import {
   WhoStep,
 } from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
+import { DishFields } from '../components/dish-fields';
 import { MealBankFields } from '../components/meal-bank-fields';
+import { dishProblems } from '../hooks/use-meal-bank';
 import { useTemplateIssues } from '../hooks/use-template-issues';
 import {
   COUPLES_LABEL,
@@ -66,6 +68,7 @@ import {
   type CreateRecipe,
   type TemplateLimits,
 } from '../lib/limits';
+import { detailsToFieldErrors } from '../lib/review';
 import { testId, testTitle } from '../lib/test-items';
 import {
   answerPairIssues,
@@ -260,8 +263,9 @@ function EntryForm({
             <TitleAndId test={test} onTest={setTest} />
             {et.placement === 'outdoor' && <OutdoorFields />}
             {et.placement === 'cook' && <CookTimeField />}
+            {et.placement === 'cook' && <DishFields />}
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
-            {t.template === 'cook-together' && <MealBankFields />}
+            {t.template === 'cook-together' && <MealBankFields origin={false} />}
           </Step>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
@@ -418,7 +422,7 @@ function ReviewAndSave({
   const canSubmit = useCan('content.submit');
   const [busy, setBusy] = React.useState(false);
   const [problems, setProblems] = React.useState<string[] | null>(null);
-  const { control, handleSubmit, formState } = useFormContext<EditorValues>();
+  const { control, handleSubmit, formState, setError } = useFormContext<EditorValues>();
   const { issues } = useTemplateIssues(spec, t, recipe.pillar, null);
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
@@ -436,6 +440,7 @@ function ReviewAndSave({
     ...pairs,
     ...(et.placement === 'outdoor' && price == null ? ['Budget for two: pick Free or enter an amount.'] : []),
     ...(et.placement === 'cook' && !minutes ? ['Cooking time: enter the minutes, start to finish.'] : []),
+    ...(et.placement === 'cook' ? dishProblems(raw?.mealBank) : []),
     ...(otherErrors(formState.errors) && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']
       : []),
@@ -473,8 +478,13 @@ function ReviewAndSave({
           } else toast.success(`Created ${item.id} as a draft`);
           await navigate({ to: '/content/$id', params: { id: item.id }, search: { tab: 'content' } });
         } catch (e) {
-          if (e instanceof ApiError && Array.isArray(e.details) && e.details.length) setProblems(e.details as string[]);
-          else toast.error(errorMessage(e));
+          if (e instanceof ApiError && Array.isArray(e.details) && e.details.length) {
+            const details = e.details as string[];
+            // The server's field errors (e.g. "catalog.order: …") also show under their field.
+            for (const m of detailsToFieldErrors(details).mapped)
+              setError(m.path as Parameters<typeof setError>[0], { type: 'server', message: m.message });
+            setProblems(details);
+          } else toast.error(errorMessage(e));
         } finally {
           setBusy(false);
         }

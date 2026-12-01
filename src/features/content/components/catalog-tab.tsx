@@ -13,7 +13,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ONLY_VALUES, WHERES } from '../api/types';
 import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, WHERE_LABEL } from '../lib/labels';
-import { HOW_YOU_PLAY, LIMITS, PLAY_VALUES, RANK_TAGS, VIBES, type EditorValues } from '../schemas/editor';
+import {
+  HOW_YOU_PLAY,
+  LIMITS,
+  PLAY_VALUES,
+  RANK_TAGS,
+  RECIPE_ORDER,
+  RECIPE_ORDER_HELP,
+  VIBES,
+  type EditorValues,
+} from '../schemas/editor';
 
 export function CatalogTab({
   categories,
@@ -112,6 +121,18 @@ export function CatalogTab({
             description="Empty = free."
             className="md:col-span-2"
           />
+          {lockedSub === 'Cook together' && (
+            <FormFieldNumber
+              control={control}
+              name="catalog.order"
+              label="Order"
+              min={RECIPE_ORDER.min}
+              max={RECIPE_ORDER.max}
+              step={1}
+              description={RECIPE_ORDER_HELP}
+              className="md:col-span-2"
+            />
+          )}
           <FormFieldMultiSelect
             control={control}
             name="catalog.vibes"
