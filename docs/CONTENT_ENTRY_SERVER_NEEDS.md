@@ -149,10 +149,23 @@ the app's filter" until then.
 
 ## 15. Content images: the contract (owner, 1 Dec)
 
-**Status:** panel side built on `feature/worlds-warm-up-connect-again`. Image support is **not complete**
-until the server's upload and storage routes and the app's published-image reader exist and the three
-are tested together. Until then nothing changes for published content: items without an image keep
-showing exactly as today. v0.8.0 is merged and deployed only after that joint test.
+**Status (1 Dec):** panel side built on `feature/worlds-warm-up-connect-again`. Server and app built by
+the app chat, not merged, not deployed, in no build yet:
+
+| Part | Branch (app repo) | Commits |
+|---|---|---|
+| Server | `feature/content-images` (off `main` `cfbe3165`) | `61c93069`, `8439bed8` (the year-long public cache) |
+| App, on the server's branch | `feature/content-images` | `f527565e`, `c3d21333` |
+| App, for the next phone builds | `feature/content-images-app` (off `feature/hold-heart-layout` `ae0727b2`) | `0111f550` |
+
+- The server must ship from `feature/content-images` (off `main`): `feature/hold-heart-layout` lacks
+  `main`'s Website module and the "published content only" change (`5a2b6b54`), so a server built from
+  it would remove the Website API.
+- The reader reaches phones in the next builds after the running ones (iPhone 12, the next Android),
+  once the owner picks the line. The running builds are not touched.
+- Tests (app chat): server unit 1631, content-media e2e 2 against MongoDB 8 (upload, draft, submit,
+  approve, public read, unpublish, restore), app unit 540 / 534. Its full server e2e comparison with
+  `main` is still running. The joint panel + server + app test is still to run.
 
 ### What the owner wants
 
