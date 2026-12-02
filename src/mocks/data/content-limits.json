@@ -99,15 +99,6 @@
      "severity": "error"
     },
     {
-     "field": "body.cards",
-     "label": "questions",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.cards[].text",
      "label": "Question",
      "rule": "required",
@@ -163,15 +154,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.cards[].text",
@@ -243,15 +225,6 @@
      "severity": "error"
     },
     {
-     "field": "body.deck.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.deck.cards[].text",
      "label": "Statement",
      "rule": "required",
@@ -316,18 +289,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.cards",
-     "alt": [
-      "body.deck.rounds"
-     ],
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.cards[].text",
@@ -409,15 +370,6 @@
      "severity": "error"
     },
     {
-     "field": "body.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.cards[].text",
      "label": "Statement",
      "rule": "required",
@@ -475,15 +427,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.deck.statements",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10); spicy: a separate deck of 8–15 spicy statements",
-     "severity": "advice"
     },
     {
      "field": "body.deck.statements[].q",
@@ -581,15 +524,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.deck.questions",
-     "label": "questions",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.deck.questions[].q",
@@ -1226,7 +1160,7 @@
      "min": 3,
      "max": 3,
      "optional": true,
-     "figma": "per word: 3 wrong answers; the guesser picks from the word and these, shuffled",
+     "figma": "per word: 3 wrong answers (stored; the guess is typed today)",
      "severity": "error"
     },
     {
@@ -1239,7 +1173,7 @@
    ],
    "fixed": [
     "60 seconds a word",
-    "The guesser taps one of 4 shuffled options (no typing)"
+    "The guess is typed (owner, 18 Nov); the wrong answers are stored for an options mode the owner hasn’t decided"
    ],
    "notInModel": []
   },

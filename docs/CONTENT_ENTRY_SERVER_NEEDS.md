@@ -310,12 +310,19 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
 | `when: { field, is: string[] }` | The rule applies only when the value at `field` (an absolute path; a choice that is absent reads as its `default`) is one of `is`. The panel hides fields whose `when` is false. |
 | `maxFrom` | Count: the maximum comes from the number at that path (the mirror of `minFrom`). |
 
+**Server clarifications (app/server chat, 2 Dec), applied in the panel's checker:**
+- A setting or choice that is absent reads as its default: no issue.
+- A `minFrom` / `maxFrom` number outside the rule's own range doesn't move the bounds. `perRound: 5` is reported once, as "Cards per round: 2 to 4", not on every round.
+- The 8 to 15 advice rows are gone from the server spec, so they are gone from the panel's mock too.
+
 ### B. The 13 changes
 
 1. **Never have I ever: each card's own answers and a top line** (`never-have-i-ever`). Builds on section 11 (owner, 30 Nov); no Standard / Custom switch.
    - `body.deck.statements[].left` and `.right`: optional, both or neither, length ≤ 20, one line. Empty: the app's Never / I have. Swipe left = `left`, swipe right = `right`; results compare by side, not by the word (WAR-Q08: "Hand back" / "Keep it").
    - `body.deck.statements[].overline`: optional top line above the statement, length ≤ 40, one line.
    - Until the server's limits list names them, the panel adds these three fields itself (the server already stores extra statement keys).
+   - **Server:** both or neither is enforced. One answer alone is an error on the missing side ("Swipe answers: both or neither."), and empty text counts as absent.
+   - **App:** a card with its own answers hides the "NEVER HAVE I EVER…" header and shows only the top line, if any. The owner still has to confirm this.
 2. **You or Me: question line** (`swipe-to-choose`, `spin-the-bottle`)
    - `body.deck.ask` (the key the sample test items and the Figma drafts already carry): optional, length ≤ 60, one line; a new item starts with "Who’s more likely to…".
    - Absent (older items): the app shows its own line. Empty: no line, for cards that already include it.
@@ -353,7 +360,7 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
      - `word`: required.
      - `decoys`: exactly 3 wrong answers, each required (optional on older words).
    - At least 6 words.
-   - **Guess behaviour:** the guesser taps one of 4 shuffled options (the word and its 3 decoys) and never types; the app's guess screen already works this way.
+   - **Guess behaviour (server chat, 2 Dec):** the guess is typed (owner, 18 Nov; the server checks it, one guess per word). The wrong answers are validated and stored, but they don't change play until the owner decides on an options mode.
    - **Migration needed:** a string word becomes `{ word }`.
 9. **Slots: 4 to 8 words per reel** (`date-slots`)
    - `body.deck.reels[].words`: 4 to 8, replacing exactly 6. Reels can differ (6, 5, 5).
@@ -405,6 +412,17 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
       - An entry that holds nothing new for its item is skipped.
       - An item with a draft keeps it unless "Replace its draft" is ticked.
       - Live content never changes until a clinician approves.
+
+**Migration `20261202-10-batch1-shapes` (server, 2 Dec) converts drafts only:**
+- Pick a Card: flat cards become rounds of 3, a short tail joins the last round, and `rounds: 9` and `deal` go.
+- Timer: a text challenge becomes `{ text, target: deck.target ?? 10 }`, and `rounds` goes.
+- Draw & guess: a text word becomes `{ word }`.
+
+Live content is never rewritten, because installed phone builds read the older shapes. The panel converts an item with only live content in an older shape when it opens (`src/features/content/lib/shapes.ts`, same rules). Saving writes the new shape as a draft, and it goes live only when approved. In the app, older live Pick a Card decks with a flat list still play as before.
+
+**Import results:** the server adds `matchedCode` and `askedId` when it finds an item by its code. The same code twice in one import rejects the second ("Listed twice in this import (code X)").
+
+**Deploy order:** server, then the new iOS and Android builds, then the panel. Approving content in the Batch 1 shapes needs the new phone builds out, because older builds don't read the new Pick a Card, Timer and Draw & guess shapes.
 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.

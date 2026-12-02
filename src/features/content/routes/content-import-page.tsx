@@ -506,6 +506,11 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
   return (
     <span className="flex flex-col gap-0.5">
       <span className={result.status === 'updated' ? 'text-xs text-warning' : 'text-xs text-success'}>{what}</span>
+      {result.matchedCode && (
+        <span className="text-xs text-muted-foreground">
+          Found by its code {result.matchedCode} (sent as {result.askedId})
+        </span>
+      )}
       {held}
       {limitLines.length ? (
         <span className="flex flex-col text-xs text-destructive" aria-label="Content limits">

@@ -122,7 +122,7 @@ export const GUIDE_TEMPLATES: readonly GuideTemplate[] = [
     n: 12,
     name: 'Draw & guess',
     group: 'game',
-    what: 'One draws a word in 60 seconds, the other picks it from four options.',
+    what: 'One draws a word in 60 seconds, the other guesses it.',
     variants: [{ label: 'Use this template', template: 'draw-it' }],
   },
   {

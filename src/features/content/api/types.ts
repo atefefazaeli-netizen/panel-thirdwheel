@@ -274,6 +274,9 @@ export interface ContentImportItemResult {
   held?: string[];
   /** Content limits the imported draft breaks (`field: message`); a warning, approve refuses them. */
   limits?: string[];
+  /** Server, 2 Dec: the item was found by its code (`matchedCode`), not by the id sent (`askedId`). */
+  matchedCode?: string;
+  askedId?: string;
 }
 
 export interface ContentImportResult {

@@ -489,8 +489,12 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[], fields: rea
     switch (f.rule) {
       case 'count': {
         const n = Array.isArray(v) ? v.length : f.oneText && typeof v === 'string' && v.trim() ? 1 : 0;
-        const fromMin = numAt(root, f.minFrom);
-        const fromMax = numAt(root, f.maxFrom);
+        // A number outside the rule's own range doesn't move the bounds (server, 2 Dec): its own
+        // setting reports it once (perRound 5: "Cards per round: 2 to 4"), not every round.
+        const inRange = (n: number | undefined) =>
+          n !== undefined && (f.min === undefined || n >= f.min) && (f.max === undefined || n <= f.max) ? n : undefined;
+        const fromMin = inRange(numAt(root, f.minFrom));
+        const fromMax = inRange(numAt(root, f.maxFrom));
         const min = fromMin !== undefined ? Math.max(f.min ?? 0, fromMin) : f.min;
         const max = fromMax !== undefined ? Math.min(f.max ?? fromMax, fromMax) : f.max;
         if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
@@ -512,6 +516,8 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[], fields: rea
         break;
       }
       case 'setting':
+        // Absent with a default: it reads as the default (server, 2 Dec).
+        if (v === undefined && f.default !== undefined) break;
         if (typeof v !== 'number' || (f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max))
           out.push({
             ...base,

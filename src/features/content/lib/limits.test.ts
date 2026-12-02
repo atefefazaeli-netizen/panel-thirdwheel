@@ -44,10 +44,7 @@ describe('content limits engine (driven by GET admin/content/limits)', () => {
           ],
         },
       }),
-    ).toEqual([
-      'body.cards: 8 to 15 questions, has 6. [advice]',
-      'body.cards[4].pick: exactly 3 options, has 2. [error]',
-    ]);
+    ).toEqual(['body.cards[4].pick: exactly 3 options, has 2. [error]']);
     expect(
       lines('quiz', 'fill-the-blank', {
         catalog: {},
@@ -58,7 +55,6 @@ describe('content limits engine (driven by GET admin/content/limits)', () => {
         },
       }),
     ).toEqual([
-      'body.cards: 8 to 15 statements, has 5. [advice]',
       'body.cards[4].text: Statement: mark the blank with ___ once, has 0. [error]',
       'body.deck.words: Word set: fixed as Always · Usually · Sometimes · Rarely · Never. [error]',
     ]);
@@ -390,6 +386,15 @@ describe('Batch 1 template fields (owner, 2 Dec)', () => {
     ).toEqual(['body.deck.rounds[2].cards: exactly 3 cards, has 2.']);
     expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', perRound: 2, rounds: rounds(2, 2) } })).toEqual([
       'body.deck.rounds: 3 to 8 rounds, has 2.',
+    ]);
+  });
+
+  it('server rules: an absent setting reads as its default; an out-of-range per-round number is reported once', () => {
+    const card = { tag: 'Tag', text: 'Question?' };
+    const rounds = (n: number, per: number) => Array.from({ length: n }, () => ({ cards: Array(per).fill(card) }));
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', rounds: rounds(3, 3) } })).toEqual([]);
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', perRound: 5, rounds: rounds(3, 3) } })).toEqual([
+      'body.deck.perRound: Cards per round: 2 to 4.',
     ]);
   });
 
