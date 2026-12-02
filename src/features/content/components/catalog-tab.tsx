@@ -27,7 +27,10 @@ import {
   WARM_UP_HELP,
   type EditorValues,
 } from '../schemas/editor';
+import type { TemplateLimits } from '../lib/limits';
+import { HowItWorksField } from './how-it-works-field';
 import { InterestsField } from './interests-field';
+import { MetaTimeField } from './meta-time-field';
 import { OrderField } from './order-field';
 
 export function CatalogTab({
@@ -36,6 +39,7 @@ export function CatalogTab({
   lockedSub,
   pillar,
   templateMode = false,
+  template = null,
 }: {
   categories: string[];
   kind: string;
@@ -45,6 +49,8 @@ export function CatalogTab({
   pillar?: 'quiz' | 'play' | 'do';
   /** Template mode: the sub-category that keeps the item on its board (Cook together). */
   lockedSub?: string;
+  /** The board the item plays: its count goes into the meta line with the time (owner, 2 Dec). */
+  template?: TemplateLimits | null;
 }) {
   const { control } = useFormContext<EditorValues>();
   const isGame = kind.startsWith('play') || kind === 'type-play';
@@ -113,13 +119,17 @@ export function CatalogTab({
             suffix="min"
             className="md:col-span-2"
           />
-          <FormFieldText
-            control={control}
-            name="catalog.duration"
-            label="Duration label"
-            placeholder="5–15 min"
-            className="md:col-span-2"
-          />
+          {template && lockedSub !== 'Cook together' ? (
+            <MetaTimeField template={template} className="md:col-span-4" />
+          ) : (
+            <FormFieldText
+              control={control}
+              name="catalog.duration"
+              label="Duration label"
+              placeholder="5–15 min"
+              className="md:col-span-2"
+            />
+          )}
           <FormFieldNumber
             control={control}
             name="catalog.price"
@@ -131,6 +141,7 @@ export function CatalogTab({
             className="md:col-span-2"
           />
           <OrderField recipe={lockedSub === 'Cook together'} className="md:col-span-2" />
+          <HowItWorksField className="md:col-span-6" />
           <FormFieldMultiSelect
             control={control}
             name="catalog.vibes"

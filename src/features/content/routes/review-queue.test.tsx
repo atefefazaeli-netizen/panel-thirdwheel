@@ -38,15 +38,15 @@ describe('review queue: Figma drafts and content limits', () => {
     await user.click(figma);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ source: 'figma-board' }));
     expect(within(queue()).getAllByRole('button')).toHaveLength(9);
-    // Family Duty 4 statements, Extra Spicy 1, Scratch 3 dares, Pick a Card's Act It Out deck 2 words,
-    // Beat the Clock 1 challenge for 6 rounds.
-    expect(within(queue()).getAllByText(/limit blocks approval/)).toHaveLength(5);
+    // Family Duty 4 statements, Extra Spicy 1, Scratch 3 dares, Pick a Card 2 rounds and its Act It Out
+    // deck 2 words. Beat the Clock's one challenge is one round (owner, 2 Dec).
+    expect(within(queue()).getAllByText(/blocks? approval/)).toHaveLength(4);
 
-    await user.click(within(queue()).getByText('Beat the Clock'));
+    await user.click(within(queue()).getByText('Pick a Card'));
     const panel = await screen.findByRole('region', { name: 'Content limits' });
-    expect(panel).toHaveTextContent('Timer challenge (Beat the Clock)');
-    expect(panel).toHaveTextContent('1 limit blocks approval');
-    expect(panel).toHaveTextContent('at least 6 challenges (one per round: 6 rounds), has 1. (blocks approval)');
+    expect(panel).toHaveTextContent('Card deck (Pick a Card)');
+    expect(panel).toHaveTextContent('2 limits block approval');
+    expect(panel).toHaveTextContent('3 to 8 rounds, has 2. (blocks approval)');
     expect(screen.getByText('From the Figma board: needs clinical review')).toBeInTheDocument();
   });
 
@@ -70,13 +70,11 @@ describe('review queue: Figma drafts and content limits', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Approve and publish' }));
     expect(await screen.findByText('Not approved: the draft breaks its template')).toBeInTheDocument();
     expect(
-      screen.getByText('This draft breaks a content limit of its template. Fix it before it goes live.'),
+      screen.getByText('This draft breaks 2 content limits of its template. Fix them before it goes live.'),
     ).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('list', { name: 'What breaks the template' })).getByText(
-        'body.deck.decks[0].words: at least 6 Act It Out words, has 2.',
-      ),
-    ).toBeInTheDocument();
+    const lines = within(screen.getByRole('list', { name: 'What breaks the template' }));
+    expect(lines.getByText('body.deck.rounds: 3 to 8 rounds, has 2.')).toBeInTheDocument();
+    expect(lines.getByText('body.deck.decks[0].words: at least 6 Act It Out words, has 2.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the Content tab' })).toHaveAttribute(
       'href',
       '/content/pick-a-card?tab=content',
@@ -87,13 +85,14 @@ describe('review queue: Figma drafts and content limits', () => {
 
   it('409 DECK_TOO_SHORT comes first for a board under 5 cards', async () => {
     const user = userEvent.setup();
-    renderRoute('/review?id=beat-the-clock', { roles: ['content_reviewer'] });
+    // Family Duty has 4 statements. (Beat the Clock has no deck minimum since 2 Dec: one round per challenge.)
+    renderRoute('/review?id=you-or-me-family-duty', { roles: ['content_reviewer'] });
     await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Approve and publish' });
     await user.click(within(dialog).getByRole('button', { name: 'Approve and publish' }));
     expect(await screen.findByText('Not approved: the deck is too short')).toBeInTheDocument();
-    expect(screen.getByText('This deck has 1 card. Add at least 5 before it goes live.')).toBeInTheDocument();
-    expect(db().content.items.get('beat-the-clock')!.draft?.state).toBe('in_review');
+    expect(screen.getByText('This deck has 4 cards. Add at least 5 before it goes live.')).toBeInTheDocument();
+    expect(db().content.items.get('you-or-me-family-duty')!.draft?.state).toBe('in_review');
   });
 
   it('a clinician can send a draft back with a note', async () => {

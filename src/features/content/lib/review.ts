@@ -76,6 +76,8 @@ export function detailsToFieldErrors(details: readonly string[]): {
     'only',
     'price',
     'order',
+    'interests',
+    'howItWorks',
   ]);
   const BODY = new Set(['intro', 'howItPlays', 'how', 'safety', 'followUp', 'need', 'howYouPlay']);
   for (const d of details) {

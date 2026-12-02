@@ -9,6 +9,7 @@ import {
   concrete,
   countHint,
   createRecipe,
+  dropWhenOff,
   emptyEntry,
   gateLimits,
   pathKeys,
@@ -17,6 +18,7 @@ import {
   templateForm,
   templateOf,
   type ContentLimitsSpec,
+  type FieldLimit,
   type FormNode,
   type TemplateLimits,
 } from './limits';
@@ -42,10 +44,7 @@ describe('content limits engine (driven by GET admin/content/limits)', () => {
           ],
         },
       }),
-    ).toEqual([
-      'body.cards: 8 to 15 questions, has 6. [advice]',
-      'body.cards[4].pick: exactly 3 options, has 2. [error]',
-    ]);
+    ).toEqual(['body.cards[4].pick: exactly 3 options, has 2. [error]']);
     expect(
       lines('quiz', 'fill-the-blank', {
         catalog: {},
@@ -56,18 +55,28 @@ describe('content limits engine (driven by GET admin/content/limits)', () => {
         },
       }),
     ).toEqual([
-      'body.cards: 8 to 15 statements, has 5. [advice]',
       'body.cards[4].text: Statement: mark the blank with ___ once, has 0. [error]',
       'body.deck.words: Word set: fixed as Always · Usually · Sometimes · Rarely · Never. [error]',
     ]);
+    // Owner, 2 Dec: rounds follow the challenges; each has its own target, rule and seconds.
     expect(
       lines('do', 'beat-the-clock', {
         catalog: {},
-        body: { deck: { type: 'beat-the-clock', rounds: 6, seconds: 45, challenges: ['One'] } },
+        body: {
+          deck: {
+            type: 'beat-the-clock',
+            seconds: 5,
+            challenges: [
+              { text: 'Name countries in Africa', rule: 'Take turns. No repeats.', target: 10 },
+              { text: '', target: 0, seconds: 45 },
+            ],
+          },
+        },
       }),
     ).toEqual([
-      'body.deck.challenges: at least 6 challenges (one per round: 6 rounds), has 1. [error]',
-      'body.deck.seconds: Seconds: exactly 60. [error]',
+      'body.deck.challenges[1].text: Challenge: required. [error]',
+      'body.deck.challenges[1].target: Target: 1 to 99. [error]',
+      'body.deck.seconds: Default seconds: 10 to 300. [error]',
     ]);
   });
 
@@ -191,7 +200,7 @@ describe('the template form comes from the spec’s field paths', () => {
     ]);
   });
 
-  it('Slots: three reels, each a label and six words; Timer: challenges as text', () => {
+  it('Slots: three reels, each a label and 4 to 8 words; Timer: each challenge with its rule, target and seconds', () => {
     expect(shape(templateForm(t('date-slots').fields, {}))).toEqual([
       {
         list: 'body.deck.reels',
@@ -204,7 +213,16 @@ describe('the template form comes from the spec’s field paths', () => {
       { number: 'body.deck.pulls' },
     ]);
     expect(shape(templateForm(t('beat-the-clock').fields, {}))).toEqual([
-      { list: 'body.deck.challenges', item: 'text', fixedLength: false },
+      {
+        list: 'body.deck.challenges',
+        item: [
+          { text: 'body.deck.challenges[].text' },
+          { text: 'body.deck.challenges[].rule' },
+          { number: 'body.deck.challenges[].target' },
+          { number: 'body.deck.challenges[].seconds' },
+        ],
+        fixedLength: false,
+      },
       { number: 'body.deck.seconds' },
     ]);
   });
@@ -216,7 +234,8 @@ describe('the template form comes from the spec’s field paths', () => {
 
   it('follows an older format’s path when that is where the data is (G-1-03 rounds)', () => {
     const nodes = templateForm(t('swipe-to-choose').fields, { body: { deck: { rounds: [{ q: 'Who…' }] } } });
-    expect(shape(nodes)[0]).toEqual({
+    expect(shape(nodes)[0]).toEqual({ text: 'body.deck.ask' });
+    expect(shape(nodes)[1]).toEqual({
       list: 'body.deck.rounds',
       item: [{ text: 'body.deck.rounds[].q' }],
       fixedLength: false,
@@ -257,8 +276,28 @@ describe('the template form comes from the spec’s field paths', () => {
       deck: { type: 'fill-the-blank', words: ['Always', 'Usually', 'Sometimes', 'Rarely', 'Never'] },
       cards: [],
     });
-    expect(createRecipe(t('act-it-out'))).toHaveProperty('reason');
-    expect(createRecipe(t('partner-picks'))).toHaveProperty('reason');
+    expect(createRecipe(t('shelf'))).toHaveProperty('reason');
+  });
+
+  it('Pick a Card starts with 5 rounds of 3 empty cards; Timer and Act It Out with their default seconds', () => {
+    const start = (k: string) => {
+      const made = createRecipe(t(k));
+      return 'recipe' in made ? starterBody(t(k), made.recipe) : null;
+    };
+    const card = { tag: '', text: '' };
+    expect(start('pick-a-card')).toEqual({
+      deck: {
+        type: 'pick-a-card',
+        rounds: Array.from({ length: 5 }, () => ({ cards: [card, card, card] })),
+        perRound: 3,
+      },
+    });
+    expect(start('beat-the-clock')).toEqual({ deck: { type: 'beat-the-clock', challenges: [], seconds: 60 } });
+    expect(start('act-it-out')).toEqual({ deck: { type: 'act-it-out', prompts: [], seconds: 45 } });
+    expect(start('swipe-to-choose')).toMatchObject({ deck: { ask: 'Who’s more likely to…' } });
+    expect(start('partner-picks')).toEqual({ deck: { type: 'partner-picks', ending: 'favourite', prompts: [] } });
+    const words = templateForm(t('draw-it').fields, {})[0] as Extract<FormNode, { kind: 'list' }>;
+    expect(emptyEntry(words)).toEqual({ word: '', decoys: ['', '', ''] });
   });
 
   it('paths: concrete indexes and immutable, order-keeping writes', () => {
@@ -283,5 +322,140 @@ describe('dropped advice (owner, 2 Dec)', () => {
     // A 6-question quiz: the server's advice issue is dropped, a real limit is kept.
     expect(isDroppedAdvice({ severity: 'advice', rule: 'count', min: 8, max: 15 })).toBe(true);
     expect(isDroppedAdvice({ severity: 'error', rule: 'count', min: 5, max: 20 })).toBe(false);
+  });
+});
+
+describe('Batch 1 template fields (owner, 2 Dec)', () => {
+  const sp = withoutDroppedAdvice(specJson as unknown as ContentLimitsSpec);
+  const check = (pillar: string, template: string, body: Record<string, unknown>, catalog = {}) =>
+    checkLimits(sp, pillar, template, { catalog, body }).issues.map((i) => `${i.field}: ${i.message}`);
+  const intro = 'Five of them';
+
+  it('length: the own answers fit the swipe stamp; a top line is optional', () => {
+    const st = (x: Record<string, unknown>) => ({ q: 'slept in an airport', ...x });
+    expect(
+      check('quiz', 'never-have-i-ever', {
+        intro,
+        deck: {
+          type: 'V-NH',
+          statements: [
+            st({ left: 'Hand back', right: 'Keep it', overline: 'Honesty' }),
+            st({ left: 'A very long left answer here', right: 'Ok' }),
+            st({}),
+            st({}),
+            st({}),
+          ],
+        },
+      }),
+    ).toEqual(['body.deck.statements[1].left: Swipe left answer (empty: Never): at most 20 characters, has 28.']);
+  });
+
+  it('when: Partner picks’ question and ending apply to new decks only, older shapes keep their own', () => {
+    const prompts = Array.from({ length: 5 }, (_, i) => ({ q: `Question ${i + 1}`, helper: '' }));
+    expect(check('quiz', 'partner-picks', { intro, deck: { type: 'partner-picks', ending: 'rule', prompts } })).toEqual(
+      [],
+    );
+    expect(
+      check('quiz', 'partner-picks', { intro, deck: { type: 'partner-picks', ending: 'other', prompts } }),
+    ).toEqual([
+      'body.deck.ending: Ending: one of Pick a favourite · Pick the lie · Pick one rule (saved to Our deal breakers).',
+    ]);
+    // Two Truths & a Lie keeps its one prompt and no ending.
+    expect(check('play', 'partner-picks', { deck: { type: 'V-2T', prompt: 'When I was little…' } })).toEqual([
+      'body.deck.prompt: at least 5 prompts, has 1.',
+    ]);
+    const old = templateForm(t('partner-picks').fields, { body: { deck: { type: 'V-2T', prompt: 'x' } } });
+    expect(old.map((n) => n.path)).toEqual(['body.deck.prompt']);
+    const made = templateForm(t('partner-picks').fields, { body: { deck: { type: 'partner-picks' } } });
+    expect(made.map((n) => [n.kind, n.path])).toEqual([
+      ['list', 'body.deck.prompts'],
+      ['choice', 'body.deck.ending'],
+    ]);
+  });
+
+  it('maxFrom and minFrom: every round has exactly the cards-per-round number', () => {
+    const card = { tag: 'Tag', text: 'Question?' };
+    const rounds = (n: number, per: number) => Array.from({ length: n }, () => ({ cards: Array(per).fill(card) }));
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', perRound: 3, rounds: rounds(5, 3) } })).toEqual(
+      [],
+    );
+    expect(
+      check('do', 'pick-a-card', {
+        deck: { type: 'pick-a-card', perRound: 3, rounds: [...rounds(2, 3), { cards: [card, card] }] },
+      }),
+    ).toEqual(['body.deck.rounds[2].cards: exactly 3 cards, has 2.']);
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', perRound: 2, rounds: rounds(2, 2) } })).toEqual([
+      'body.deck.rounds: 3 to 8 rounds, has 2.',
+    ]);
+  });
+
+  it('server rules: an absent setting reads as its default; an out-of-range per-round number is reported once', () => {
+    const card = { tag: 'Tag', text: 'Question?' };
+    const rounds = (n: number, per: number) => Array.from({ length: n }, () => ({ cards: Array(per).fill(card) }));
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', rounds: rounds(3, 3) } })).toEqual([]);
+    expect(check('do', 'pick-a-card', { deck: { type: 'pick-a-card', perRound: 5, rounds: rounds(3, 3) } })).toEqual([
+      'body.deck.perRound: Cards per round: 2 to 4.',
+    ]);
+  });
+
+  it('Draw & guess: each word with exactly 3 wrong answers; Slots: 4 to 8 words per reel', () => {
+    const w = (word: string, decoys?: string[]) => ({ word, ...(decoys ? { decoys } : {}) });
+    expect(
+      check('do', 'draw-it', {
+        deck: {
+          type: 'draw-it',
+          words: [w('A', ['b', 'c', 'd']), w('B'), w('C', ['x', '']), w('D'), w('E'), w('F')],
+        },
+      }),
+    ).toEqual([
+      'body.deck.words[2].decoys: exactly 3 wrong answers, has 2.',
+      'body.deck.words[2].decoys[1]: Wrong answer: required.',
+    ]);
+    const reel = (label: string, n: number) => ({ label, words: Array.from({ length: n }, (_, i) => `${label} ${i}`) });
+    expect(
+      check('do', 'date-slots', {
+        deck: { type: 'date-slots', reels: [reel('MOVE', 6), reel('WHERE', 5), reel('FOR', 5)] },
+      }),
+    ).toEqual([]);
+    expect(
+      check('do', 'date-slots', {
+        deck: { type: 'date-slots', reels: [reel('MOVE', 3), reel('WHERE', 5), reel('FOR', 9)] },
+      }),
+    ).toEqual(['body.deck.reels[0].words: 4 to 8 words, has 3.', 'body.deck.reels[2].words: 4 to 8 words, has 9.']);
+  });
+
+  it('a light game can sit in the Spicy world when it says so (skin: light)', () => {
+    const rounds = Array.from({ length: 3 }, () => ({ cards: Array(3).fill({ tag: 'T', text: 'Q' }) }));
+    const body = { deck: { type: 'pick-a-card', perRound: 3, rounds } };
+    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy' })).toEqual([
+      'catalog.only: Card deck (Pick a Card) has no spicy version.',
+    ]);
+    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy', skin: 'light' })).toEqual([]);
+  });
+
+  it('dropWhenOff clears values whose field no longer applies', () => {
+    const fields: FieldLimit[] = [
+      {
+        field: 'body.mode',
+        label: 'Mode',
+        rule: 'choice',
+        values: ['a', 'b'],
+        default: 'a',
+        severity: 'error',
+        figma: '',
+      },
+      {
+        field: 'body.list[].extra',
+        label: 'Extra',
+        rule: 'required',
+        when: { field: 'body.mode', is: ['b'] },
+        severity: 'error',
+        figma: '',
+      },
+    ];
+    const root = { body: { mode: 'a', list: [{ q: '1', extra: 'x' }, { q: '2' }] } };
+    expect(dropWhenOff(root, fields)).toEqual({ body: { mode: 'a', list: [{ q: '1' }, { q: '2' }] } });
+    const on = { body: { mode: 'b', list: [{ q: '1', extra: 'x' }] } };
+    expect(dropWhenOff(on, fields)).toBe(on);
   });
 });

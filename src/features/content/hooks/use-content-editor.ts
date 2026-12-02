@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as React from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import type { ContentItem, ContentSnapshot } from '../api/types';
+import { upgradeShapes } from '../lib/shapes';
 import { boardOf, templateOf, type ContentLimitsSpec, type TemplateLimits } from '../lib/limits';
 import { editorSchema, snapshotToForm, type EditorValues } from '../schemas/editor';
 
@@ -22,7 +23,8 @@ export function itemTemplate(item: ContentItem, spec: ContentLimitsSpec | undefi
 
 /** The editor's starting values for an item: template mode when it plays a board. */
 export function editorValues(item: ContentItem, spec: ContentLimitsSpec | undefined) {
-  const v = snapshotToForm(editableSnapshot(item));
+  // Owner, 2 Dec: an older live deck opens in the Batch 1 shape (the server converts drafts only).
+  const v = snapshotToForm(upgradeShapes(editableSnapshot(item)));
   const t = itemTemplate(item, spec);
   // An existing item keeps its own markers exactly as they are (no recipe rewrites them).
   return t ? { ...v, template: t.template, recipe: null } : v;

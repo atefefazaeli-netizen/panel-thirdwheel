@@ -48,6 +48,26 @@ export const useRecipeList = (enabled: boolean) =>
   });
 
 /**
+ * Existing items by code (owner, 2 Dec: re-importing "WAR-Q01" updates that item, whatever its id).
+ * The list search matches codes; only an exact code counts. Answers `code → id`.
+ */
+export const useCodeMatches = (codes: readonly string[]) =>
+  useQuery({
+    queryKey: [...contentKeys.all, 'code-matches', [...codes].sort()] as const,
+    enabled: codes.length > 0,
+    staleTime: 0,
+    queryFn: async () => {
+      const out: Record<string, string> = {};
+      for (const code of new Set(codes)) {
+        const res = await contentApi.list({ q: code, limit: 20, page: 1 });
+        const hit = res.items.find((r) => r.code === code);
+        if (hit) out[code] = hit.id;
+      }
+      return out;
+    },
+  });
+
+/**
  * The app's onboarding interests, from the server (owner, 2 Dec: one list, never copied here).
  * A server without the route answers 404: the field then says it needs the server update.
  */

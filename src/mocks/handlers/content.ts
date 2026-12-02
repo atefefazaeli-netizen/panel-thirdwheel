@@ -286,14 +286,24 @@ export const contentHandlers = [
           reject('', 'Not an item');
           continue;
         }
-        const id = typeof input.id === 'string' ? input.id : '';
+        const askedId = typeof input.id === 'string' ? input.id : '';
+        const code = typeof input.code === 'string' && input.code ? input.code : null;
+        // Server, 2 Dec: an item whose code matches updates that item, whatever its id.
+        const byCode = code && !c.items.has(askedId) ? [...c.items.values()].find((x) => x.code === code) : undefined;
+        const id = byCode?.id ?? askedId;
         if (seen.has(id)) {
           reject(id, 'Listed twice in this import');
           continue;
         }
+        if (code && seen.has(`code:${code}`)) {
+          reject(id, `Listed twice in this import (code ${code})`);
+          continue;
+        }
         seen.add(id);
+        if (code) seen.add(`code:${code}`);
         try {
           const existing = c.items.get(id) ?? null;
+          if (byCode) input.id = id;
           const t = importDraft(
             existing,
             input as Parameters<typeof importDraft>[1],
@@ -317,6 +327,7 @@ export const contentHandlers = [
             id,
             status: existing ? 'updated' : 'created',
             ...(existing ? { replacedDraft: existing.draft?.state ?? null } : {}),
+            ...(byCode ? { matchedCode: code!, askedId } : {}),
             ...(held ? { held } : {}),
             ...(limits.length ? { limits } : {}),
           });
