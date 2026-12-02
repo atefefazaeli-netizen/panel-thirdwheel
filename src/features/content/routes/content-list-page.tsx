@@ -11,6 +11,7 @@ import { contentApi } from '../api/content-api';
 import { contentKeys, useContentFacets, useContentList } from '../api/queries';
 import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
 import { contentColumns } from '../components/content-columns';
+import { RecipeOrderDialog } from '../components/recipe-order-dialog';
 import { RemoveTestItems } from '../components/remove-test-items';
 import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
 import type { ContentSearch } from '../schemas/search';
@@ -104,6 +105,7 @@ export function ContentListPage() {
         actions={
           <>
             <RemoveTestItems />
+            <RecipeOrderDialog />
             <Can perm="content.edit">
               <Button variant="outline" asChild>
                 <Link to="/content/import">

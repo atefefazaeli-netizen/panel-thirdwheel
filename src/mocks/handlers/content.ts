@@ -57,6 +57,8 @@ function summary(i: StoredItem): ContentSummary {
     category: str(c?.category),
     type: str(c?.type),
     only: str(c?.only),
+    sub: str(c?.sub),
+    order: typeof c?.order === 'number' ? c.order : null,
     liveVersion: i.liveVersion,
     draftState: i.draft?.state ?? null,
     retired: i.retired,
@@ -156,7 +158,53 @@ function step(
 
 const note = (b: Record<string, unknown>) => (typeof b.note === 'string' ? b.note : null);
 
+/** Content images uploaded in the panel (owner, 1 Dec), by file name. */
+const contentMedia = new Map<string, { bytes: Uint8Array; contentType: string }>();
+const CONTENT_MEDIA_BASE = p('content/media').replace(/\/$/, '');
+
 export const contentHandlers = [
+  http.post(p('admin/content/media'), ({ request }) =>
+    guard(request, 'content.edit', async () => {
+      const form = await request.formData().catch(() => null);
+      const file = form?.get('file');
+      const refuse = (message: string) => apiError(422, message, 'CONTENT_IMAGE_REFUSED');
+      if (!file || typeof file === 'string' || typeof (file as Blob).arrayBuffer !== 'function')
+        return refuse('Choose an image file to upload.');
+      const bytes = new Uint8Array(await (file as Blob).arrayBuffer());
+      const ext =
+        bytes[0] === 0x89 && bytes[1] === 0x50
+          ? 'png'
+          : bytes[0] === 0xff && bytes[1] === 0xd8
+            ? 'jpg'
+            : bytes[0] === 0x52 && bytes[8] === 0x57
+              ? 'webp'
+              : null;
+      if (!ext) return refuse('Only PNG, JPEG and WebP images can be uploaded.');
+      if (bytes.length > 5 * 1024 * 1024) return refuse('That image is over 5 MB.');
+      const id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      const contentType = ext === 'png' ? 'image/png' : ext === 'jpg' ? 'image/jpeg' : 'image/webp';
+      contentMedia.set(`${id}.${ext}`, { bytes, contentType });
+      return HttpResponse.json(
+        {
+          id,
+          path: `content/media/${id}.${ext}`,
+          url: `${CONTENT_MEDIA_BASE}/${id}.${ext}`,
+          contentType,
+          size: bytes.length,
+          width: 1400,
+          height: 1000,
+        },
+        { status: 201 },
+      );
+    }),
+  ),
+  http.get(p('admin/content/media/:file'), ({ request, params }) =>
+    guard(request, 'content.read', () => {
+      const m = contentMedia.get(String(params.file));
+      if (!m) return apiError(404, 'No such image.', 'CONTENT_MEDIA_NOT_FOUND');
+      return new HttpResponse(m.bytes.slice().buffer, { headers: { 'Content-Type': m.contentType } });
+    }),
+  ),
   http.get(p('admin/content'), ({ request }) =>
     guard(request, 'content.read', () => {
       const url = new URL(request.url);
@@ -170,6 +218,7 @@ export const contentHandlers = [
           if (q.get('category') && s.category !== q.get('category')) return false;
           if (q.get('type') && s.type !== q.get('type')) return false;
           if (q.get('only') && s.only !== q.get('only')) return false;
+          if (q.get('sub') && s.sub !== q.get('sub')) return false;
           if (q.get('needsReview') && String(s.needsReview) !== q.get('needsReview')) return false;
           if (state === 'retired' && !i.retired) return false;
           if (state === 'live' && (i.retired || i.liveVersion === 0)) return false;

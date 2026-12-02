@@ -1,6 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { server } from '@/mocks/node';
+import { p } from '@/mocks/utils';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
 
@@ -38,6 +41,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.type(screen.getByLabelText(/^Title/), 'Weekend us');
     expect(screen.getByText('test-weekend-us')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Description/), '5 quick picks about our weekends');
+    // Order (owner, 1 Dec): on every item, its place in its Explore tab.
+    expect(screen.getByText(/Lower numbers show first in this item’s Explore tab/)).toBeInTheDocument();
+    await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '7');
     await user.click(screen.getByRole('button', { name: 'Add question' }));
     await user.type(screen.getByLabelText(/^Question/), 'On a free Sunday, I’d rather…');
     const options = screen.getAllByRole('textbox', { name: /^Option \d$/ });
@@ -76,6 +82,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(item).toMatchObject({ code: null, pillar: 'quiz', kind: 'quiz-turn', draft: { state: 'editing' } });
     expect(item.draft!.snapshot.catalog).toMatchObject({
       title: 'TEST · Weekend us',
+      order: 7,
       category: 'laughs',
       sub: 'Would You Rather',
       alsoSubs: ['Hot Takes'],
@@ -235,7 +242,6 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(await screen.findByText('Nights in › Cook together')).toBeInTheDocument();
     expect(screen.getByText('Before you enter it')).toBeInTheDocument();
     expect(screen.getByText('Meal recommendations')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Region'), 'middle-east');
     await user.click(screen.getByRole('checkbox', { name: 'vegan' }));
     expect(screen.getByRole('checkbox', { name: 'vegan' })).toBeChecked();
     expect(screen.queryByText('Card screen text')).toBeNull();
@@ -250,6 +256,63 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
     expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
     expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
+  });
+
+  it('Cook together: the recipe’s own cooking time, asked for and saved with its card line', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    const time = await screen.findByLabelText(/^Cooking time \(minutes\)/);
+    expect(time).toHaveValue('');
+    expect(screen.getByText('Cooking time: enter the minutes, start to finish.')).toBeInTheDocument();
+    await user.type(time, 'abc');
+    expect(screen.getByText('A whole number of minutes.')).toBeInTheDocument();
+    await user.clear(time);
+    await user.type(time, '75');
+    expect(screen.queryByText('Cooking time: enter the minutes, start to finish.')).toBeNull();
+    expect(screen.getByText(/Shown on the card as “1 hr 15 min · At home”/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Title/), 'Slow lentil soup');
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Red lentils, 200 g');
+    // About the dish (owner, 1 Dec): region, cuisine and countries are asked with the recipe.
+    expect(screen.getByText('Cuisine: write one, for example Levantine.')).toBeInTheDocument();
+    expect(screen.getByText('Countries or cities: add at least one.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Cuisine/), 'Turkish');
+    await user.type(screen.getByLabelText(/^Countries or cities/), 'Turkey, Istanbul');
+    expect(screen.queryByText('Countries or cities: add at least one.')).toBeNull();
+    // No region to enter (owner, 1 Dec): the server works it out from the countries.
+    expect(screen.queryByLabelText(/^Region/)).toBeNull();
+    expect(screen.getAllByLabelText(/^Cuisine/)).toHaveLength(1);
+    await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '4');
+    // Contains and interests: the app's own options as chips (owner, 1 Dec).
+    await user.click(
+      within(screen.getByRole('group', { name: 'Things to avoid chips in the app' })).getByRole('button', {
+        name: 'Spicy food',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Allergies and diets couples type in' })).getByRole('button', {
+        name: 'Nuts',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Food and drink' })).getByRole('button', { name: 'Brunch' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-slow-lentil-soup')).toBe(true));
+    const item = db().content.items.get('test-slow-lentil-soup')!;
+    expect(item.draft!.snapshot.catalog).toMatchObject({
+      minutes: 75,
+      duration: '1 hr 15 min',
+      meta: '1 hr 15 min · At home',
+      order: 4,
+    });
+    expect(item.draft!.snapshot.body.mealBank).not.toHaveProperty('region');
+    expect(item.draft!.snapshot.body.mealBank).toMatchObject({
+      cuisine: 'Turkish',
+      contains: ['spicy', 'nuts'],
+      tags: ['brunch'],
+      from: ['Turkey', 'Istanbul'],
+    });
   });
 
   it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {
@@ -280,30 +343,117 @@ describe('content entry flow (owner, 27 Nov)', () => {
     });
   });
 
-  it('Couples: All couples by default; Only two women is saved, flagged until the app filters, and warned on approve', async () => {
-    const user = userEvent.setup();
-    renderRoute('/content/new?template=open-answer&skin=light', { roles: ['owner'] });
-    const couples = await screen.findByRole('radiogroup', { name: 'Couples' });
-    expect(within(couples).getByRole('radio', { name: 'All couples' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(within(couples).getByRole('radio', { name: 'Only two women' }));
-    expect(within(checks()).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Our Story' }));
-    await user.type(screen.getByLabelText(/^Title/), 'Our first date');
-    await user.type(screen.getByLabelText(/^Description/), 'Questions about how we met');
-    await user.click(screen.getByText('Paste several at once'));
-    await user.click(screen.getByLabelText(/^One question per line/));
-    await user.paste('Where did we meet?\nWho spoke first?\nWhat did you wear?\nWhat did we eat?\nWho texted first?');
-    await user.click(screen.getByRole('button', { name: /^Add 5/ }));
-    expect(screen.getByText(/Seen by everyone \(only two women\)\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Create and send for review' }));
-    await waitFor(() => expect(db().content.items.get('test-our-first-date')?.draft?.state).toBe('in_review'));
-    expect(db().content.items.get('test-our-first-date')!.draft!.snapshot.catalog).toMatchObject({ couples: 'women' });
+  it('Audience: All couples leaves it out; Two women and Two men save two-women / two-men', async () => {
+    const cases = [
+      ['All couples', undefined, 'test-for-everyone'],
+      ['Two women', 'two-women', 'test-for-two-women'],
+      ['Two men', 'two-men', 'test-for-two-men'],
+    ] as const;
+    for (const [label, value, id] of cases) {
+      const user = userEvent.setup();
+      const { unmount } = renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+      const audience = await screen.findByRole('radiogroup', { name: 'Audience' });
+      expect(
+        within(audience)
+          .getAllByRole('radio')
+          .map((r) => r.textContent),
+      ).toEqual(['All couples', 'Two women', 'Two men']);
+      expect(within(audience).getByRole('radio', { name: 'All couples' })).toHaveAttribute('aria-checked', 'true');
+      expect(
+        screen.getByText(
+          'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.',
+        ),
+      ).toBeInTheDocument();
+      // The older lift values are not offered anywhere, and no "only lifts, never hides" wording for it.
+      expect(screen.queryByRole('button', { name: /^Women$|^Men$/ })).toBeNull();
+      await user.click(within(audience).getByRole('radio', { name: label }));
+      await user.click(screen.getByRole('button', { name: 'Bucket List' }));
+      await user.type(screen.getByLabelText(/^Title/), id.replace('test-', '').replace(/-/g, ' '));
+      await user.click(screen.getByRole('button', { name: 'Create draft' }));
+      await waitFor(() => expect(db().content.items.has(id)).toBe(true));
+      const catalog = db().content.items.get(id)!.draft!.snapshot.catalog;
+      if (value) expect(catalog).toMatchObject({ audience: value });
+      else expect(catalog).not.toHaveProperty('audience');
+      unmount();
+    }
+  });
 
-    await screen.findByRole('heading', { name: /TEST · Our first date/ });
-    await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Approve and publish' });
-    expect(within(dialog).getByText('Only two women')).toBeInTheDocument();
-    expect(within(dialog).getByText(/doesn’t filter by couple type yet/)).toBeInTheDocument();
+  it('Also in Warm-up: on Quiz and Play items, adds warm-up to alsoIn and takes it out again; not on Do', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=pick-one&skin=light', { roles: ['content_editor'] });
+    const warm = await screen.findByRole('switch', { name: 'Also in Warm-up' });
+    expect(
+      screen.getByText('Shows in Warm-up for couples together under 6 months. It stays in its own world too.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Would You Rather' }));
+    await user.click(warm);
+    expect(screen.getByText(/Shows on Quiz › Laughs, Warm-up › Would You Rather/)).toBeInTheDocument();
+    await user.click(warm);
+    await user.click(warm);
+    await user.type(screen.getByLabelText(/^Title/), 'Easy picks');
+    await user.type(screen.getByLabelText(/^Description/), 'Easy picks to start');
+    await user.click(screen.getByRole('button', { name: 'Add question' }));
+    await user.type(screen.getByLabelText(/^Question/), 'Tea or coffee?');
+    for (const [i, o] of screen.getAllByRole('textbox', { name: /^Option \d$/ }).entries())
+      await user.type(o, `Choice ${i + 1}`);
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-easy-picks')).toBe(true));
+    expect(db().content.items.get('test-easy-picks')!.draft!.snapshot.catalog).toMatchObject({
+      category: 'laughs',
+      alsoIn: ['warm-up'],
+    });
+  });
+
+  it('Also in Warm-up is not offered on Do items; Connect again is a Quiz world and not a Play one', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=cook-together&skin=light', { roles: ['content_editor'] });
+    await screen.findByRole('heading', { name: 'Where it shows' });
+    expect(screen.queryByRole('switch', { name: 'Also in Warm-up' })).toBeNull();
+    renderRoute('/content/new?template=open-answer&skin=light', { roles: ['content_editor'] });
+    await user.click((await screen.findAllByRole('button', { name: 'Connect again' })).at(-1)!);
+    expect(screen.getAllByText(/Shows on Quiz › Connect again/).length).toBeGreaterThan(0);
+  });
+
+  it('Image: one per item, uploaded in Content, shown on the Explore card and the detail page, saved with the item', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
+    await user.type(screen.getByLabelText(/^Title/), 'Trips we dream about');
+    expect(screen.getByText('No image yet')).toBeInTheDocument();
+    // Only PNG, JPEG or WebP.
+    // (the file picker only offers those; a dropped or forced file is checked too)
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(screen.getByLabelText('Choose an image'), new File(['GIF89a'], 'a.gif', { type: 'image/gif' }));
+    expect(await screen.findByText('Choose a PNG, JPEG or WebP image.')).toBeInTheDocument();
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'trip.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    // The Content step shows it, and so does the review's detail page and Explore card.
+    expect(await screen.findAllByAltText('The item’s image')).toHaveLength(2);
+    await user.click(screen.getByRole('tab', { name: 'Explore card' }));
+    expect(screen.getAllByAltText('The item’s image')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Replace the image' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-trips-we-dream-about')).toBe(true));
+    expect(String(db().content.items.get('test-trips-we-dream-about')!.draft!.snapshot.catalog.photo)).toMatch(
+      /^content\/media\/[a-f0-9]{32}\.png$/,
+    );
+  });
+
+  it('Image: removing it saves none; a server without the route says so and the item still saves', async () => {
+    server.use(http.post(p('admin/content/media'), () => HttpResponse.json({ message: 'Not Found' }, { status: 404 })));
+    const user = userEvent.setup();
+    renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
+    await user.type(screen.getByLabelText(/^Title/), 'No picture');
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5])], 'x.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Image upload isn’t on this server yet');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(db().content.items.has('test-no-picture')).toBe(true));
+    expect(db().content.items.get('test-no-picture')!.draft!.snapshot.catalog).not.toHaveProperty('photo');
   });
 
   it('Create and send for review: only when nothing blocks approval; the draft lands in review', async () => {

@@ -102,28 +102,19 @@ chat as a change request; the panel side is small once the server is ready.
   a "never have I ever" sentence, so the header may need to change (or be hidden) when a statement
   has its own answers.
 
-## 12. Couple type: all couples, only two women, only two men
+## 12. Audience: all couples, two women, two men (done 30 Nov)
 
-- **What the owner wants (30 Nov):** on Who sees it, one choice per item: **All couples** (the
-  default), **Only two women** or **Only two men**. A limited item shows only to that kind of
-  couple and is hidden from everyone else, straight couples included.
-- **Today:** nothing knows a couple's make-up. Each person's gender is on their own profile
-  (`woman`, `man`, `nonbinary`, `other` or not set), private, never shown to the partner. No content
-  is filtered by it.
-- **Panel (done, owner 30 Nov: "this has to be easy to enter"):** Who sees it › Couples: All couples
-  (default, nothing saved), Only two women or Only two men, saved as `catalog.couples: 'women' | 'men'`.
-  Until the server and app filter on it, a limited item shows to every couple, so the form, the
-  review and the Approve dialog all say so: don't approve a limited item before the update.
-- **Server needs:** a content field (for example `catalog.couples: 'women' | 'men'`, absent = all
-  couples) in the content validation; Explore (`forCouple`, the catalog and Spicy rules alike)
-  shows a limited item only when both partners' gender is `woman` (women) or both `man` (men). A
-  partner who is non-binary, chose other or hasn't set a gender, and anyone not linked yet, sees
-  only all-couples items.
-- **App needs:** the same rule where it filters its bundled catalog (`coupleFit.ts`), from a value
-  the server gives (the couple matches women / men / neither), never the partner's gender itself.
-- **Privacy, for the owner to decide:** a partner who sees "Only two women" items can tell that the
-  other partner's profile says woman. Gender is private today ("never sent to the partner"), so this
-  changes that promise slightly; the About you copy may need a line about it.
+- **Server:** app repo `feature/hold-heart-layout` @ `534b047a`. `catalog.audience` takes `two-women`
+  (both partners' gender is woman) or `two-men` (both man); no audience = all couples. The older
+  `women` / `men` lift values are still accepted. Anything else: 400 `INVALID_CONTENT`. Mixed,
+  non-binary, other or unset genders: items tagged two-women / two-men stay hidden.
+- **Panel:** Who sees it › Audience in the entry flow, and the Audience field in the item editor:
+  All couples (leaves `catalog.audience` out), Two women, Two men. The older values are not offered;
+  an item that has one keeps it.
+- **Until that server is deployed** (production runs `fdc61e0`), saving Two women or Two men is
+  refused with 400. Nothing is shown to the wrong couples.
+- **Privacy, still for the owner:** a partner who sees two-women items can tell the other partner's
+  profile says woman.
 
 ## 13. Explore filters: what the panel sets, and one mismatch
 
@@ -144,3 +135,146 @@ items show up under them:
 $150+), while the owner's default currency is AED. Either the app's bands move to AED (for example
 under 100, 100–275, 275–550, 550+) or amounts are entered in dollars. The panel says "same currency as
 the app's filter" until then.
+
+## 14. Warm-up and Connect again (done 30 Nov)
+
+- **Server and app:** `534b047a`. Warm-up (`warm-up`) leads Quiz and Play, only for couples together
+  under 6 months; items join it through `catalog.alsoIn: ['warm-up']` and stay in their own world.
+  Clear the air (`clear-air`) reads Connect again and shows once its quizzes are published.
+- **Panel:** an "Also in Warm-up" switch on Quiz and Play items (entry flow and item editor) adds or
+  removes `warm-up` in `catalog.alsoIn`. Connect again replaces Clear the air wherever a world name
+  shows (the slug stays `clear-air`; Quiz only, no categories). Warm-up and Connect again are listed
+  with the other worlds.
+- **Still open:** which categories each world shows, shared out by topic.
+
+## 15. Content images: the contract (owner, 1 Dec)
+
+**Status (1 Dec):** panel side built on `feature/worlds-warm-up-connect-again`. Server and app built by
+the app chat, not merged, not deployed, in no build yet:
+
+| Part | Branch (app repo) | Commits |
+|---|---|---|
+| Server | `feature/content-images` (off `main` `cfbe3165`) | `61c93069`, `8439bed8` (the year-long public cache) |
+| App, on the server's branch | `feature/content-images` | `f527565e`, `c3d21333` |
+| App, for the next phone builds | `feature/content-images-app` (off `feature/hold-heart-layout` `ae0727b2`) | `0111f550` |
+
+- The server must ship from `feature/content-images` (off `main`): `feature/hold-heart-layout` lacks
+  `main`'s Website module and the "published content only" change (`5a2b6b54`), so a server built from
+  it would remove the Website API.
+- The reader reaches phones in the next builds after the running ones (iPhone 12, the next Android),
+  once the owner picks the line. The running builds are not touched.
+- Tests (app chat): server unit 1631, content-media e2e 2 against MongoDB 8 (upload, draft, submit,
+  approve, public read, unpublish, restore), app unit 540 / 534. Its full server e2e comparison with
+  `main` is still running. Joint panel + server + app test: passed on 1 Dec, see
+  `docs/CONTENT_IMAGES_JOINT_TEST.md` (phone screens wait for the next builds).
+
+### What the owner wants
+
+One image per item (each quiz, game or Do idea), uploaded in the panel's Content step and seen in the
+review. The app shows it at the top of the item's detail page and on its Explore card: one picture for
+both, as `src/features/explore/art.ts` already does.
+
+### 1. Upload
+
+`POST /api/v1/admin/content/media`
+
+| | |
+|---|---|
+| Permission | `content.edit` (Content editor, Owner) |
+| Request | `multipart/form-data`, one field `file` |
+| Accepted | PNG, JPEG or WebP, **read from the file's bytes** (never its name or the browser's header). SVG and GIF refused. At most **5 MB**. At least **560 × 400**, at most **8000** px on a side (the card is 1.4 : 1; 1400 × 1000 is best). |
+| Processing | Metadata removed before storing (EXIF, which can hold a location, XMP, comments, text chunks, anything after the end of the image). Stored privately in object storage under `content/media/`, with a new random id. The file is never changed after upload. |
+| 201 | `{ "id": "<32 hex>", "path": "content/media/<id>.<png\|jpg\|webp>", "url": "<PUBLIC_API_URL>/api/v1/content/media/<id>.<ext>", "contentType": "image/png", "size": 123456, "width": 1400, "height": 1000 }` |
+| 422 | `CONTENT_IMAGE_REFUSED`, with a message saying why (type, size, dimensions) |
+| 401 / 403 | not signed in / no `content.edit` |
+| Audit | `content.media.upload`, target `content:media:<id>`, meta `{ contentType, size, width, height }` |
+
+Uploading only stores a file. It changes no item, draft or live version.
+
+### 2. Reading an image
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/v1/admin/content/media/<id>.<ext>` | `content.read` | The bytes, whatever uses them (draft, live, history or nothing yet), for the panel's preview. `Cache-Control: private, no-store`. |
+| `GET /api/v1/content/media/<id>.<ext>` | anyone (the app loads it as an image) | The bytes **only while the current live version of a published, not unpublished item uses that path**. Anything else: 404 `CONTENT_MEDIA_NOT_FOUND` (a draft-only image, an image no live item uses any more, an unpublished item's image, a wrong extension, an unknown id). Sent with the type recorded at upload, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, and `Cache-Control: public, max-age=31536000, immutable` (the file at a path never changes). |
+
+### 3. The saved field
+
+- **`catalog.photo`**: the **path** from the upload, exactly `content/media/<id>.<ext>`. The panel saves the
+  path, not the full address, so the image keeps working when the API moves to `thirdwheeel.com`.
+- No image: the key is **left out** (never an empty string).
+- Content validation (create, draft save, import): `catalog.photo` must match
+  `^content/media/[a-f0-9]{32}\.(png|jpg|webp)$` **and** name a file that was uploaded. Anything else:
+  400 `INVALID_CONTENT` with `catalog.photo: an uploaded content image`.
+- It is part of the snapshot like any other catalog field: it goes into the draft, into review, and
+  live only when a reviewer approves.
+
+### 4. Replace and Remove
+
+Both act on the **draft only**. The live version keeps its image until a reviewer approves the draft.
+
+| Action in the panel | The draft | The live (published) version | The app |
+|---|---|---|---|
+| Upload on an item with no image | `catalog.photo` = the new path | unchanged | unchanged until approval |
+| **Replace** | `catalog.photo` = the new path | **keeps the old path** | keeps showing the old image |
+| **Remove** | `catalog.photo` left out | **keeps its image** | keeps showing it |
+| Discard the draft | gone | unchanged | unchanged |
+| Approve a draft with a new image | becomes live | new path | shows the new image after its next content check |
+| Approve a draft with the image removed | becomes live | no image | shows the world colour, as today |
+| Roll back to an older version | | that version's path | its image is served again |
+| Unpublish the item | | | the image is no longer served (404) |
+
+- **Files are never deleted** while any draft, live version or stored version (history, rollback) names
+  them. Replacing a draft image therefore never removes the published one.
+- Optional clean-up: an upload no draft or version has ever named, older than 7 days, may be deleted.
+
+### 5. App and Explore
+
+Agreed with the app/backend chat on 1 Dec; the image rule approved by the owner on 1 Dec.
+
+- Read `photo` from published content (`LIVE_FIELDS` in `src/features/explore/release1.ts`), and turn
+  the path into an address with the app's API base URL (`<API base>/content/media/<id>.<ext>`).
+- The server's Explore catalog carries `photo` too (`mergeLive` / `liveEntry`), so `GET explore/catalog`
+  matches what the app shows.
+- **Which image shows (owner, approved):** an uploaded `photo` wins for every item, with or without a content
+  code: on the Explore card and at the top of the detail page. Without one, the bundled zine image by
+  content code; without either, the plain world colour. If the photo fails to load: the zine image, else
+  the world colour. (Today the zine image comes first, so a photo uploaded for a Release 1 item would
+  never show.)
+- **Published items only (owner):** the image rule never changes who sees what. An unpublished or
+  deleted item, or a Release 1 item still waiting for review, must never reappear because it has a
+  bundled zine image or an uploaded photo; the app shows only what `content/published` and Explore list.
+- Spicy: an uploaded image shows as a normal picture (full-bleed art on flat red); the Spicy hero already shows art as it is, with a
+  48 pt fade.
+- Published content without `photo` behaves exactly as today.
+- Needs a **later** mobile build (not build 11, which is running). The builds running now are not touched.
+- Built on a branch off `feature/hold-heart-layout` (owner's go, 1 Dec), with the server change.
+
+### 6. Panel (built)
+
+- Image field in the entry flow's Content step and in the item editor: Upload, Replace, Remove. Checks
+  the type and size before sending; the server is the final check.
+- Saves `path` as `catalog.photo` (from an older response with `url` only, the path at its end).
+- The review shows the image on the Explore card and the detail page, read through the admin route.
+- Until the server has the upload route, an upload says "Image upload isn't on this server yet" and
+  the item still saves without an image.
+
+### 7. Content rules (owner's guide)
+
+Cut-out zine style; no stock photos of people; no text in the image. Spicy: full-bleed art on flat red
+(owner, 1 Dec; it replaced the transparent cut-out).
+The image is reviewed and approved with the item.
+## 16. Content order on every item; Cook together cooking time and where the dish is from (owner, 1 Dec)
+
+Panel: `fix/cook-together-minutes` (`0e85765`) and `feature/recipe-order`. Server order rule: app repo `claude/compassionate-mayer-as4h2y` @ `b6979e46` (ADMIN_API.md › Content order).
+
+**Built in the panel**
+- **Cooking time:** a new recipe asks for its minutes (required). Saved as `catalog.minutes`, `duration` and `meta` the way the server labels dishes ("1 hr 15 min · At home"). Info only, never a filter.
+- **Order (every item, owner 1 Dec):** `catalog.order`, optional, whole number 1 to 9999, lower first; empty = key left out. In every new entry (Content step) and on Catalog for every item. Explore: lower first within the item's tab. Cook together: also breaks ties between recipes that suit a couple equally. Visibility rules, the couple's filters and their preferences keep coming first (server `3d6ca763`). The server's "catalog.order: …" error shows under the field.
+- **About the dish:** Cuisine and Countries or cities, required to save a new recipe, written to `body.mealBank` (`cuisine`, `from`). **No Region field** (owner, 1 Dec): it is worked out from the countries or cities.
+- **Contains and interests as chips (owner, 1 Dec):** the meal box offers the app's own options instead of free text. Contains: Alcohol and Spicy food (the app's Things to avoid chips) plus Nuts, Egg, Dairy, Gluten, Fish and seafood, Meat, Pork, Soy, Sesame, Mushroom (what couples type there), saved as the server's keys (`alcohol`, `spicy`, `nuts`, …). Interests: the app's 8 interest groups, saved lowercase in `tags`. Older free-text values stay visible as chips. If the app's options change, update `src/features/content/lib/meal-options.ts`.
+- **Recipe order view:** Content › Recipe order lists Cook together recipes by order (sortable), with duplicates and gaps flagged.
+
+**Server (app/server chat, 1 Dec): done on `claude/compassionate-mayer-as4h2y` @ `9ffb9647`**
+1. **Region from the countries (`9ffb9647`):** a valid stored region wins; else the first place in `mealBank.from` that `regionOf` maps; else no region, the recipe is kept with no region points.
+2. **List rows (`3d6ca763`):** `order` and `sub` on every summary (same snapshot as the title), optional exact `sub` query. Migration `20261201-10-content-sub-order` fills older rows (runs with `npm run migrate`); until it runs, older recipes don't show in Recipe order.

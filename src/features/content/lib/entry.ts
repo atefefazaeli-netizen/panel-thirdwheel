@@ -98,6 +98,8 @@ export const QUIZ_WORLDS: readonly World[] = [
       c('Legacy', 'Our legacy'),
     ],
   },
+  // Owner, 30 Nov: "Connect again" replaces "Clear the air" (the id stays `clear-air`); no categories.
+  { id: 'clear-air', label: 'Connect again', cats: [] },
 ];
 
 /** The Spicy world: the only world a Spicy item lives in. */
@@ -119,8 +121,18 @@ export const SPICY_WORLD: World = {
   ],
 };
 
-/** Play worlds: the quiz worlds' tiles, with no categories inside. */
-export const PLAY_WORLDS: readonly World[] = QUIZ_WORLDS.map((w) => ({ id: w.id, label: w.label, cats: [] }));
+/** Play worlds: the quiz worlds' tiles, with no categories inside (Connect again has no games). */
+export const PLAY_WORLDS: readonly World[] = QUIZ_WORLDS.filter((w) => w.id !== 'clear-air').map((w) => ({
+  id: w.id,
+  label: w.label,
+  cats: [],
+}));
+
+/**
+ * Owner, 30 Nov: Warm-up, first on Quiz and Play, only for couples together under 6 months. An item
+ * joins it through `catalog.alsoIn` and stays in its own world too (the "Also in Warm-up" switch).
+ */
+export const WARM_UP_WORLD: World = { id: 'warm-up', label: 'Warm-up', cats: [] };
 
 /** Do worlds an Outdoor item can sit in (Nights in is for games and Cook together; Spicy is never Out). */
 export const OUT_WORLDS: readonly World[] = [
@@ -251,9 +263,14 @@ export interface PlacementChoice {
   worlds: string[];
   /** Extra tabs switched on, with their one world (and category). */
   extra: Partial<Record<Tab, { world: string; cat?: string } | null>>;
+  /** "Also in Warm-up" (Quiz and Play items): `catalog.alsoIn` gets 'warm-up'. */
+  warmUp?: boolean;
 }
 
-export const emptyPlacement = (): PlacementChoice => ({ cats: [], worlds: [], extra: {} });
+export const emptyPlacement = (): PlacementChoice => ({ cats: [], worlds: [], extra: {}, warmUp: false });
+
+/** Items stored on Quiz or Play can also be in Warm-up. */
+export const canWarmUp = (t: EntryTemplate) => storedHome(t) === 'quiz' || storedHome(t) === 'play';
 
 /** The worlds a home tab offers for this template and skin. */
 export function homeWorlds(t: EntryTemplate, skin: Skin): readonly World[] {
@@ -293,6 +310,7 @@ export function placementCatalog(t: EntryTemplate, skin: Skin, p: PlacementChoic
     if (cats.length) out.sub = cats[0];
     if (cats.length > 1) out.alsoSubs = cats.slice(1);
   }
+  if (p.warmUp && canWarmUp(t)) out.alsoIn = [...((out.alsoIn as string[]) ?? []), WARM_UP_WORLD.id];
   const also: Json[] = [];
   for (const tab of extraTabs(t)) {
     const e = p.extra[tab];
@@ -333,7 +351,9 @@ export function placementLines(t: EntryTemplate, skin: Skin, p: PlacementChoice)
   if (cat.category) {
     const worlds =
       cat.category === 'nights-in' ? [{ id: 'nights-in', label: 'Nights in', cats: [] }] : homeWorlds(t, skin);
-    const ws = [cat.category, ...((cat.alsoIn as string[]) ?? [])].map((w) => label(worlds, w)).join(', ');
+    const ws = [cat.category, ...((cat.alsoIn as string[]) ?? [])]
+      .map((w) => label([...worlds, WARM_UP_WORLD], w))
+      .join(', ');
     const cs = [cat.sub, ...((cat.alsoSubs as string[]) ?? [])].filter((x): x is string => !!x).map(catLabel);
     lines.push(`${TAB_LABEL[home]} › ${ws}${cs.length ? ` › ${cs.join(', ')}` : ''}`);
   }
@@ -400,18 +420,17 @@ export function forcedWho(skin: Skin, p: PlacementChoice, t: EntryTemplate): { o
 export const onlyFor = (skin: Skin, p: PlacementChoice, t: EntryTemplate, who: Who): string | null =>
   forcedWho(skin, p, t)?.only ?? (who === 'everyone' ? null : who);
 
-/* ---------- Couples (owner, 30 Nov) ---------- */
+/* ---------- Audience (owner, 30 Nov) ---------- */
 
-/** Which couples an item is for: every couple, or only two women, or only two men. */
-export type Couples = 'all' | 'women' | 'men';
-export const COUPLES_LABEL: Record<Couples, string> = {
+/** Who can see an item (`catalog.audience`): every couple, two women only, or two men only. */
+export type Audience = 'all' | 'two-women' | 'two-men';
+export const AUDIENCE_LABEL: Record<Audience, string> = {
   all: 'All couples',
-  women: 'Only two women',
-  men: 'Only two men',
+  'two-women': 'Two women',
+  'two-men': 'Two men',
 };
-/** Until the server and the app filter on `catalog.couples`, a limited item shows to every couple. */
-export const COUPLES_NOT_FILTERED =
-  'The app doesn’t filter by couple type yet: until its update, this item shows to every couple. Don’t approve it before then.';
+/** The stored value: no audience for all couples. */
+export const audienceValue = (a: Audience): 'two-women' | 'two-men' | null => (a === 'all' ? null : a);
 
 /* ---------- What Explore's filters read (app filters.ts) ---------- */
 
@@ -444,15 +463,26 @@ export const OCCASION_WORDS = {
   gift: 'Gift',
 } as const;
 export const TIME_WORDS = { evening: 'Evening', weekend: 'Weekend', late: 'Late night' } as const;
-export const AUDIENCE_WORDS = { women: 'Women', men: 'Men' } as const;
 /** Relationship stage (owner, 27 Nov): not in the form until the server has its field (docs/CONTENT_ENTRY_SERVER_NEEDS.md). */
 export const STAGES = ['0 to 6 months', '6 months to 1 year', '1 to 3 years', 'More than 3 years'] as const;
 
 /* ---------- Time and the card's meta line, from the template ---------- */
 
+/** A recipe's time as the server labels its dishes: "40 min", "1 hr", "1 hr 15 min". */
+export function cookDuration(m: number): string {
+  return m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+
+/** Cook together: the time, duration and meta line for a recipe of `m` minutes. */
+export function cookTiming(m: number): { minutes: number; duration: string; meta: string } {
+  const duration = cookDuration(m);
+  return { minutes: m, duration, meta: `${duration} · At home` };
+}
+
 export function timing(t: EntryTemplate): { minutes: number; duration: string; meta: string } {
   if (t.placement === 'outdoor') return { minutes: 45, duration: 'Under 1 hr', meta: 'Under 1 hr · Outside' };
-  if (t.placement === 'cook') return { minutes: 35, duration: 'Under 1 hr', meta: 'Under 1 hr · At home' };
+  // Owner, 1 Dec: every recipe has its own time, so the entry starts empty (0) and asks for it.
+  if (t.placement === 'cook') return { minutes: 0, duration: '', meta: 'At home' };
   if (t.group === 'quiz') return { minutes: 5, duration: 'Under 5 min', meta: 'Under 5 min · One phone' };
   return { minutes: 20, duration: 'Under 30 min', meta: 'Under 30 min · At home' };
 }

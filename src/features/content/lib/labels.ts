@@ -40,14 +40,22 @@ export const KIND_LABEL: Record<string, string> = {
   'type-do': 'Do type',
 };
 
+/** World names the slug doesn't spell (owner, 30 Nov: Clear the air reads Connect again; the id stays clear-air). */
+const WORLD_NAME: Record<string, string> = { 'clear-air': 'Connect again', 'warm-up': 'Warm-up' };
+
+/** The worlds every Quiz and Play list offers, even before an item uses them (owner, 30 Nov). */
+export const NEW_WORLDS = { quiz: ['warm-up', 'clear-air'], play: ['warm-up'] } as const;
+
 export const categoryLabel = (c: string | null | undefined) =>
-  c
-    ? c
-        .replace(/-/g, ' ')
-        .replace(/^\w/, (x) => x.toUpperCase())
-        .replace('Know me', 'Know Me')
-        .replace('Real life', 'Real Life')
-    : '';
+  c && WORLD_NAME[c]
+    ? WORLD_NAME[c]
+    : c
+      ? c
+          .replace(/-/g, ' ')
+          .replace(/^\w/, (x) => x.toUpperCase())
+          .replace('Know me', 'Know Me')
+          .replace('Real life', 'Real Life')
+      : '';
 
 /** Which body field the app plays for a kind (ADMIN_API.md › Content). */
 /**

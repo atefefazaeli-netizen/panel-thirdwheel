@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
-  AUDIENCE_WORDS,
-  COUPLES_LABEL,
-  COUPLES_NOT_FILTERED,
+  AUDIENCE_LABEL,
+  canWarmUp,
   extraTabs,
   extraWorlds,
   forcedWho,
@@ -26,7 +25,7 @@ import {
   WHERE_WORDS,
   whereOptions,
   WHO_LABEL,
-  type Couples,
+  type Audience,
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
@@ -36,6 +35,7 @@ import {
   type World,
 } from '../lib/entry';
 import { createRecipe, MODE_LABEL, templateOf, type ContentLimitsSpec } from '../lib/limits';
+import { AUDIENCE_HELP, WARM_UP_HELP } from '../schemas/editor';
 
 /** One numbered step of the entry flow. */
 export function Step({
@@ -398,6 +398,19 @@ export function PlacementStep({
                     )}
                   </>
                 )}
+                {canWarmUp(et) && (
+                  <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+                    <Switch
+                      checked={!!value.warmUp}
+                      aria-label="Also in Warm-up"
+                      onCheckedChange={(v) => onChange({ ...value, warmUp: v })}
+                    />
+                    <span>
+                      <span className="font-medium">Also in Warm-up</span>
+                      <span className="block text-muted-foreground">{WARM_UP_HELP}</span>
+                    </span>
+                  </label>
+                )}
               </Accordion>
             );
           const allowed = extras.includes(tab);
@@ -525,16 +538,16 @@ export function WhoStep({
   placement,
   who,
   onWho,
-  couples,
-  onCouples,
+  audience,
+  onAudience,
 }: {
   et: EntryTemplate;
   skin: Skin;
   placement: PlacementChoice;
   who: Who;
   onWho: (w: Who) => void;
-  couples: Couples;
-  onCouples: (c: Couples) => void;
+  audience: Audience;
+  onAudience: (a: Audience) => void;
 }) {
   const forced = forcedWho(skin, placement, et);
   return (
@@ -558,27 +571,22 @@ export function WhoStep({
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-semibold">Couples</p>
-        <div role="radiogroup" aria-label="Couples" className="flex flex-wrap gap-2">
-          {(Object.keys(COUPLES_LABEL) as Couples[]).map((c) => (
+        <p className="text-sm font-semibold">Audience</p>
+        <div role="radiogroup" aria-label="Audience" className="flex flex-wrap gap-2">
+          {(Object.keys(AUDIENCE_LABEL) as Audience[]).map((a) => (
             <Button
-              key={c}
+              key={a}
               type="button"
               role="radio"
-              aria-checked={couples === c}
-              variant={couples === c ? 'default' : 'outline'}
-              onClick={() => onCouples(c)}
+              aria-checked={audience === a}
+              variant={audience === a ? 'default' : 'outline'}
+              onClick={() => onAudience(a)}
             >
-              {COUPLES_LABEL[c]}
+              {AUDIENCE_LABEL[a]}
             </Button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {couples === 'all'
-            ? 'Every couple sees it. Pick “Only two women” or “Only two men” for content made for them.'
-            : `Only couples where both partners’ profiles say ${couples === 'women' ? 'woman' : 'man'}. Hidden from everyone else.`}
-        </p>
-        {couples !== 'all' && <p className="text-xs font-medium text-warning">{COUPLES_NOT_FILTERED}</p>}
+        <p className="text-xs text-muted-foreground">{AUDIENCE_HELP}</p>
       </div>
     </Step>
   );
@@ -684,17 +692,11 @@ function OneOf<K extends string>({
 export function RankingStep({
   occasion,
   time,
-  audience,
   onChange,
 }: {
   occasion: One<keyof typeof OCCASION_WORDS>;
   time: One<keyof typeof TIME_WORDS>;
-  audience: One<keyof typeof AUDIENCE_WORDS>;
-  onChange: (v: {
-    occasion?: One<keyof typeof OCCASION_WORDS>;
-    time?: One<keyof typeof TIME_WORDS>;
-    audience?: One<keyof typeof AUDIENCE_WORDS>;
-  }) => void;
+  onChange: (v: { occasion?: One<keyof typeof OCCASION_WORDS>; time?: One<keyof typeof TIME_WORDS> }) => void;
 }) {
   return (
     <Step
@@ -714,12 +716,6 @@ export function RankingStep({
         words={TIME_WORDS}
         value={time}
         onChange={(v) => onChange({ time: v })}
-      />
-      <OneOf
-        label="Audience · a small lift for that viewer"
-        words={AUDIENCE_WORDS}
-        value={audience}
-        onChange={(v) => onChange({ audience: v })}
       />
     </Step>
   );
