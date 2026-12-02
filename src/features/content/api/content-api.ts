@@ -3,6 +3,7 @@ import { api, normalizePage, type Paginated } from '@/lib/api';
 import type {
   ContentChange,
   ContentFacets,
+  InterestCatalog,
   ContentImportItem,
   ContentImportResult,
   ContentItem,
@@ -40,6 +41,8 @@ export const contentApi = {
   list: async (q: ContentListQuery): Promise<Paginated<ContentSummary>> =>
     normalizePage(await api.get('admin/content', { query: { ...q } })),
   facets: () => api.get<ContentFacets>('admin/content/facets'),
+  /** The app's onboarding interests (catalog.interests values). 404 on a server without it. */
+  interests: () => api.get<InterestCatalog>('admin/content/interests'),
   /** The content panel limits per template: the template form and its checks are built from it. */
   limits: () => api.get<ContentLimitsSpec>('admin/content/limits'),
   /** Live content that breaks its template's limits (reported only). */

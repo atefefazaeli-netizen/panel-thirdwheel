@@ -1,0 +1,123 @@
+{
+  "groups": [
+    {
+      "name": "Food and drink",
+      "items": [
+        "Foodie",
+        "Street food",
+        "Fine dining",
+        "Brunch",
+        "Coffee",
+        "Cooking",
+        "Baking",
+        "Sushi",
+        "BBQ",
+        "Sweet tooth",
+        "Tea",
+        "Mocktails",
+        "Wine",
+        "Cocktails"
+      ]
+    },
+    {
+      "name": "Going out",
+      "items": [
+        "Live music",
+        "Comedy",
+        "Cinema",
+        "Theater",
+        "Museums",
+        "Galleries",
+        "Markets",
+        "Festivals",
+        "Karaoke",
+        "Trivia",
+        "Rooftops",
+        "Dancing"
+      ]
+    },
+    {
+      "name": "Staying in",
+      "items": [
+        "Film nights",
+        "Board games",
+        "Video games",
+        "Puzzles",
+        "Reading",
+        "Podcasts",
+        "House plants",
+        "Crafts"
+      ]
+    },
+    {
+      "name": "Active",
+      "items": [
+        "Walking",
+        "Hiking",
+        "Running",
+        "Yoga",
+        "Gym",
+        "Padel",
+        "Tennis",
+        "Swimming",
+        "Cycling",
+        "Climbing",
+        "Surfing",
+        "Kayaking"
+      ]
+    },
+    {
+      "name": "Creative",
+      "items": [
+        "Pottery",
+        "Painting",
+        "Photography",
+        "Making music",
+        "Writing",
+        "Design",
+        "Dance classes",
+        "Cooking classes"
+      ]
+    },
+    {
+      "name": "Travel",
+      "items": [
+        "Road trips",
+        "Beaches",
+        "Camping",
+        "City breaks",
+        "Staycations",
+        "Desert trips",
+        "Spa weekends"
+      ]
+    },
+    {
+      "name": "Film, TV and music",
+      "items": [
+        "Documentaries",
+        "Rom-com",
+        "Thriller",
+        "Anime",
+        "K-drama",
+        "Reality TV",
+        "Jazz",
+        "Hip hop",
+        "Indie",
+        "Classical",
+        "Arabic pop",
+        "Bollywood"
+      ]
+    },
+    {
+      "name": "Slowing down",
+      "items": [
+        "Deep chats",
+        "Slow mornings",
+        "Massage",
+        "Meditation",
+        "Journaling",
+        "Time offline"
+      ]
+    }
+  ]
+}

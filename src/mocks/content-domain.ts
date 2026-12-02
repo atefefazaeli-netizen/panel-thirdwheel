@@ -1,7 +1,6 @@
 // The content workflow for the mock API. A port of the backend's pure domain
 // (backend/apps/api/src/modules/content/domain/content.ts) so the mock enforces the same rules,
 // errors and change log as the real API. Dates are ISO strings here.
-import { INTEREST_VALUES } from '@/features/content/lib/meal-options';
 import type {
   ChangeAction,
   ContentChange,
@@ -25,8 +24,12 @@ import {
   type ItemLimits,
   type LimitIssue,
 } from '@/features/content/lib/limits';
+import interestsData from './data/content-interests.json';
 import limitsSpec from './data/content-limits.json';
 import provenanceData from './data/content-provenance.json';
+
+/** The fixture of GET admin/content/interests (the server serves the app's list; dev and tests only). */
+const INTEREST_VALUES: string[] = interestsData.groups.flatMap((g) => [g.name, ...g.items]);
 
 /** The backend's content.provenance.ts (seed provenance and the held list), as JSON for the mock. */
 export const SEED_PROVENANCE = provenanceData.provenance as unknown as Record<
@@ -291,11 +294,12 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   ) {
     out.push(`catalog.minutes: a whole number from 1 to ${LIMITS.minutes}`);
   }
-  // Owner, 2 Dec (requested of the server): the app's interests or whole groups, at most 12.
+  // Owner, 2 Dec (requested of the server): the app's interests or whole groups, at most 12, no repeats.
   if (
     c.interests !== undefined &&
     (!Array.isArray(c.interests) ||
       c.interests.length > 12 ||
+      new Set(c.interests).size !== c.interests.length ||
       !c.interests.every((x) => typeof x === 'string' && INTEREST_VALUES.includes(x)))
   ) {
     out.push("catalog.interests: up to 12 of the app's interests or interest groups");

@@ -1,6 +1,9 @@
 import { mealList } from '../hooks/use-meal-bank';
 import { useFormContext } from 'react-hook-form';
-import { AVOID_OPTIONS, extras, INTEREST_GROUPS, interestLabels, tagOf, toggle } from '../lib/meal-options';
+import { ApiError } from '@/lib/api';
+import { useContentInterests } from '../api/queries';
+import { interestLabels } from '../lib/interests';
+import { AVOID_OPTIONS, extras, tagOf, toggle } from '../lib/meal-options';
 import type { EditorValues } from '../schemas/editor';
 import { Chip } from './entry-steps';
 
@@ -49,17 +52,20 @@ export function AvoidChips({ value, onChange }: { value: unknown; onChange: Chan
   );
 }
 
-/** Interests the dish suits: the app's interest chips, so it reaches couples who picked them. */
+/**
+ * Interests the dish suits: the app's interests from the server (no panel copy). Saved lowercase in
+ * body.mealBank.tags (dish suggestions) and, as the app spells them, in catalog.interests (Explore).
+ */
 export function InterestChips({ value, onChange }: { value: unknown; onChange: Change }) {
   const { setValue } = useFormContext<EditorValues>();
+  const list = useContentInterests();
   const saved = mealList(value);
-  const offered = INTEREST_GROUPS.flatMap((g) => g.items.map(tagOf));
-  const other = extras(saved, offered);
+  const offered = (list.data?.groups ?? []).flatMap((g) => g.items.map(tagOf));
+  const other = list.data ? extras(saved, offered) : saved;
   const set = (tag: string) => {
     const tags = toggle(saved, tag);
     onChange('tags', tags);
-    // Explore reads catalog.interests on every item (owner, 2 Dec): the same picks, as the app spells them.
-    setValue('catalog.interests', interestLabels(tags), { shouldDirty: true });
+    if (list.data) setValue('catalog.interests', interestLabels(list.data, tags), { shouldDirty: true });
   };
   return (
     <fieldset className="flex flex-col gap-2">
@@ -67,7 +73,14 @@ export function InterestChips({ value, onChange }: { value: unknown; onChange: C
       <p className="text-xs text-muted-foreground">
         The same chips couples pick in the app. The dish ranks higher for couples who picked them.
       </p>
-      {INTEREST_GROUPS.map((g, i) => (
+      {list.isError && (
+        <p className="text-xs text-muted-foreground" role="status">
+          {list.error instanceof ApiError && list.error.status === 404
+            ? 'Interests need the server update. Anything already saved is kept.'
+            : 'The app’s interests didn’t load. Anything already saved is kept.'}
+        </p>
+      )}
+      {list.data?.groups.map((g, i) => (
         <details key={g.name} open={i === 0 || g.items.some((x) => saved.includes(tagOf(x)))}>
           <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
             {g.name} ({g.items.filter((x) => saved.includes(tagOf(x))).length} picked)

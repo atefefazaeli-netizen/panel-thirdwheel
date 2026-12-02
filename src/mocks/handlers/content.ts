@@ -37,6 +37,7 @@ import { db, recordAudit } from '../db';
 import { emitMockEvent } from '../events';
 import { guard, type MockActor } from '../session';
 import { apiError, badRequest, nowIso, p, paginate, readJson } from '../utils';
+import interestsData from '../data/content-interests.json';
 
 const actorOf = (me: MockActor): Actor => ({
   id: me.userId,
@@ -252,6 +253,10 @@ export const contentHandlers = [
     }),
   ),
 
+  // Requested of the server (2 Dec): the app's onboarding interests. The fixture stands in for it.
+  http.get(p('admin/content/interests'), ({ request }) =>
+    guard(request, 'content.read', () => HttpResponse.json(interestsData)),
+  ),
   http.get(p('admin/content/limits'), ({ request }) =>
     guard(request, 'content.read', () => HttpResponse.json(LIMITS_SPEC)),
   ),

@@ -47,6 +47,19 @@ export const useRecipeList = (enabled: boolean) =>
     },
   });
 
+/**
+ * The app's onboarding interests, from the server (owner, 2 Dec: one list, never copied here).
+ * A server without the route answers 404: the field then says it needs the server update.
+ */
+export const useContentInterests = () =>
+  useQuery({
+    queryKey: [...contentKeys.all, 'interests'] as const,
+    queryFn: contentApi.interests,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+  });
+
 export const useContentFacets = () =>
   useQuery({ queryKey: contentKeys.facets(), queryFn: contentApi.facets, staleTime: 5 * 60_000 });
 

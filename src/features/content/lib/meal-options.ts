@@ -1,8 +1,7 @@
-// The options a couple has in the app, so the recipe's tags connect to what they entered.
-// Interests: app src/features/onboarding/data/interests.ts INTEREST_GROUPS (Figma About you ·
-// Interests 80:695). Things to avoid: the server's food keys (explore/domain/cooking.ts AVOID_WORDS),
-// read from the app's Things to avoid chips (Alcohol, Spicy food) and what couples type there
-// ("No nuts", "Vegan"). Keep in step with those files.
+// What a couple can enter in the app, so a recipe connects to it. Interests are not listed here:
+// the panel reads them from the server (GET admin/content/interests, owner 2 Dec: one list, no copy).
+// Things to avoid: the server's food keys (explore/domain/cooking.ts AVOID_WORDS), read from the
+// app's Things to avoid chips (Alcohol, Spicy food) and what couples type there ("No nuts", "Vegan").
 
 export interface AvoidOption {
   /** Saved in body.mealBank.contains: the server's key. */
@@ -27,110 +26,6 @@ export const AVOID_OPTIONS: AvoidOption[] = [
   { key: 'mushroom', label: 'Mushroom', from: 'typed' },
 ];
 
-export interface InterestGroup {
-  name: string;
-  items: string[];
-}
-
-/** The app's interest chips, group by group. Saved lowercase in body.mealBank.tags (the server compares lowercase). */
-export const INTEREST_GROUPS: InterestGroup[] = [
-  {
-    name: 'Food and drink',
-    items: [
-      'Foodie',
-      'Street food',
-      'Fine dining',
-      'Brunch',
-      'Coffee',
-      'Cooking',
-      'Baking',
-      'Sushi',
-      'BBQ',
-      'Sweet tooth',
-      'Tea',
-      'Mocktails',
-      'Wine',
-      'Cocktails',
-    ],
-  },
-  {
-    name: 'Going out',
-    items: [
-      'Live music',
-      'Comedy',
-      'Cinema',
-      'Theater',
-      'Museums',
-      'Galleries',
-      'Markets',
-      'Festivals',
-      'Karaoke',
-      'Trivia',
-      'Rooftops',
-      'Dancing',
-    ],
-  },
-  {
-    name: 'Staying in',
-    items: ['Film nights', 'Board games', 'Video games', 'Puzzles', 'Reading', 'Podcasts', 'House plants', 'Crafts'],
-  },
-  {
-    name: 'Active',
-    items: [
-      'Walking',
-      'Hiking',
-      'Running',
-      'Yoga',
-      'Gym',
-      'Padel',
-      'Tennis',
-      'Swimming',
-      'Cycling',
-      'Climbing',
-      'Surfing',
-      'Kayaking',
-    ],
-  },
-  {
-    name: 'Creative',
-    items: [
-      'Pottery',
-      'Painting',
-      'Photography',
-      'Making music',
-      'Writing',
-      'Design',
-      'Dance classes',
-      'Cooking classes',
-    ],
-  },
-  {
-    name: 'Travel',
-    items: ['Road trips', 'Beaches', 'Camping', 'City breaks', 'Staycations', 'Desert trips', 'Spa weekends'],
-  },
-  {
-    name: 'Film, TV and music',
-    items: [
-      'Documentaries',
-      'Rom-com',
-      'Thriller',
-      'Anime',
-      'K-drama',
-      'Reality TV',
-      'Jazz',
-      'Hip hop',
-      'Indie',
-      'Classical',
-      'Arabic pop',
-      'Bollywood',
-    ],
-  },
-  {
-    name: 'Slowing down',
-    items: ['Deep chats', 'Slow mornings', 'Massage', 'Meditation', 'Journaling', 'Time offline'],
-  },
-];
-
 export const tagOf = (interest: string) => interest.trim().toLowerCase();
 
 /** Toggles `value` in a list. */
@@ -140,12 +35,3 @@ export const toggle = (list: readonly string[], value: string) =>
 /** Saved values the chips don't offer (older entries): shown so nothing is lost. */
 export const extras = (saved: readonly string[], offered: readonly string[]) =>
   saved.filter((x) => !offered.includes(x));
-
-/** Interest groups by name ("Creative"), for a whole-group tag. */
-export const INTEREST_GROUP_NAMES = INTEREST_GROUPS.map((g) => g.name);
-/** Every value catalog.interests accepts: an app interest or a whole group, as the app spells it. */
-export const INTEREST_VALUES = [...INTEREST_GROUP_NAMES, ...INTEREST_GROUPS.flatMap((g) => g.items)];
-
-/** Recipe tags (lowercase) as the app spells its interests, for catalog.interests. */
-export const interestLabels = (tags: readonly string[]) =>
-  INTEREST_GROUPS.flatMap((g) => g.items).filter((x) => tags.includes(tagOf(x)));
