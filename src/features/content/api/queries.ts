@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, useQueries } f
 import { toDataUrl } from '@/features/support/api/queries';
 import { contentApi } from './content-api';
 import { ApiError } from '@/lib/api/errors';
+import { withoutDroppedAdvice } from '../lib/limits';
 import { RECIPE_QUERY } from '../lib/recipe-order';
 import type {
   ContentImportItem,
@@ -46,12 +47,31 @@ export const useRecipeList = (enabled: boolean) =>
     },
   });
 
+/**
+ * The app's onboarding interests, from the server (owner, 2 Dec: one list, never copied here).
+ * A server without the route answers 404: the field then says it needs the server update.
+ */
+export const useContentInterests = () =>
+  useQuery({
+    queryKey: [...contentKeys.all, 'interests'] as const,
+    queryFn: contentApi.interests,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+  });
+
 export const useContentFacets = () =>
   useQuery({ queryKey: contentKeys.facets(), queryFn: contentApi.facets, staleTime: 5 * 60_000 });
 
 /** GET admin/content/limits: static per release, so read once a session. */
 export const useContentLimits = () =>
-  useQuery({ queryKey: contentKeys.limits(), queryFn: contentApi.limits, staleTime: Infinity, gcTime: Infinity });
+  useQuery({
+    queryKey: contentKeys.limits(),
+    queryFn: contentApi.limits,
+    select: withoutDroppedAdvice,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
 
 /** GET admin/content/limits/report: live content that breaks its template. */
 export const useLimitReport = () => useQuery({ queryKey: contentKeys.limitReport(), queryFn: contentApi.limitReport });

@@ -24,8 +24,12 @@ import {
   type ItemLimits,
   type LimitIssue,
 } from '@/features/content/lib/limits';
+import interestsData from './data/content-interests.json';
 import limitsSpec from './data/content-limits.json';
 import provenanceData from './data/content-provenance.json';
+
+/** The fixture of GET admin/content/interests (the server serves the app's list; dev and tests only). */
+const INTEREST_VALUES: string[] = interestsData.groups.flatMap((g) => [g.name, ...g.items]);
 
 /** The backend's content.provenance.ts (seed provenance and the held list), as JSON for the mock. */
 export const SEED_PROVENANCE = provenanceData.provenance as unknown as Record<
@@ -289,6 +293,16 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
     (typeof c.minutes !== 'number' || !Number.isInteger(c.minutes) || c.minutes < 1 || c.minutes > LIMITS.minutes)
   ) {
     out.push(`catalog.minutes: a whole number from 1 to ${LIMITS.minutes}`);
+  }
+  // Owner, 2 Dec (requested of the server): the app's interests or whole groups, at most 12, no repeats.
+  if (
+    c.interests !== undefined &&
+    (!Array.isArray(c.interests) ||
+      c.interests.length > 12 ||
+      new Set(c.interests).size !== c.interests.length ||
+      !c.interests.every((x) => typeof x === 'string' && INTEREST_VALUES.includes(x)))
+  ) {
+    out.push("catalog.interests: up to 12 of the app's interests or interest groups");
   }
   // Owner, 1 Dec (ADMIN_API.md › Content order): the content team's recipe order.
   if (

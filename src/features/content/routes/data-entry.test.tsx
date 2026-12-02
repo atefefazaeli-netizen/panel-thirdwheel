@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { approveDraft, importDraft, type Transition } from '@/mocks/content-domain';
+import { server } from '@/mocks/node';
+import { p } from '@/mocks/utils';
 import { DOCTOR, LEAD } from '@/mocks/data/content';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
@@ -223,6 +226,60 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() =>
       expect(db().content.items.get('test-cook-together')!.draft!.snapshot.catalog).not.toHaveProperty('order'),
+    );
+  });
+
+  it('Interests on every item: the app’s interests or a whole group, saved as catalog.interests', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    await user.click(await screen.findByText(/^Creative \(/));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Interests: Creative' })).getByRole('button', { name: 'Any Creative' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({
+        interests: ['Creative'],
+      }),
+    );
+  });
+
+  it('Interests on a server without the list: says so, keeps what is saved, items still save', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(p('admin/content/interests'), () =>
+        HttpResponse.json({ statusCode: 404, message: 'Cannot GET' }, { status: 404 }),
+      ),
+    );
+    const item = db().content.items.get('my-perfect-day')!;
+    const withPottery = <T extends { catalog: object }>(snap: T): T => ({
+      ...snap,
+      catalog: { ...snap.catalog, interests: ['Pottery'] },
+    });
+    db().content.items.set('my-perfect-day', {
+      ...item,
+      ...(item.live ? { live: withPottery(item.live) } : {}),
+      ...(item.draft ? { draft: { ...item.draft, snapshot: withPottery(item.draft.snapshot) } } : {}),
+    });
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    expect(
+      await screen.findByText('Interests need the server update. Anything already saved is kept.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pottery/ })).toHaveAttribute('aria-pressed', 'true');
+    await choose(
+      user,
+      (await screen.findByText('Tags', { selector: '[data-slot=card-title]' })).closest(
+        '[data-slot=card]',
+      ) as HTMLElement,
+      'Time',
+      'Evening',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({
+        time: 'evening',
+        interests: ['Pottery'],
+      }),
     );
   });
 

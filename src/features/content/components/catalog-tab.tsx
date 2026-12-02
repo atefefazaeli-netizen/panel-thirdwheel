@@ -27,6 +27,7 @@ import {
   WARM_UP_HELP,
   type EditorValues,
 } from '../schemas/editor';
+import { InterestsField } from './interests-field';
 import { OrderField } from './order-field';
 
 export function CatalogTab({
@@ -225,7 +226,7 @@ export function CatalogTab({
           </CardContent>
         </Card>
       )}
-      <TagsCard categories={categories} pillar={pillar} />
+      <TagsCard categories={categories} pillar={pillar} recipe={lockedSub === 'Cook together'} />
     </div>
   );
 }
@@ -304,7 +305,16 @@ function WarmUpSwitch() {
  * lift an item in Explore's ranking and never hide it; extra tabs list it on up to two more tabs.
  * Apart-only and family are "Shows only when" above (Long distance, Kids at home).
  */
-function TagsCard({ categories, pillar }: { categories: string[]; pillar?: 'quiz' | 'play' | 'do' }) {
+function TagsCard({
+  categories,
+  pillar,
+  recipe,
+}: {
+  categories: string[];
+  pillar?: 'quiz' | 'play' | 'do';
+  /** Cook together: interests are picked in the meal box (they also feed the dish suggestions). */
+  recipe?: boolean;
+}) {
   const { control } = useFormContext<EditorValues>();
   const extra = useFieldArray({ control, name: 'catalog.alsoPillars' });
   const others = (['quiz', 'play', 'do'] as const).filter((p) => p !== pillar);
@@ -338,6 +348,11 @@ function TagsCard({ categories, pillar }: { categories: string[]; pillar?: 'quiz
         />
         <AudienceSelect />
         {(pillar === 'quiz' || pillar === 'play') && <WarmUpSwitch />}
+        {!recipe && (
+          <div className="md:col-span-6">
+            <InterestsField />
+          </div>
+        )}
         <fieldset className="flex flex-col gap-2 md:col-span-6" aria-label="Extra tabs">
           <legend className="text-sm font-medium">Extra tabs</legend>
           <p className="text-xs text-muted-foreground">

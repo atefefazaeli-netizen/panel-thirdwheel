@@ -44,6 +44,18 @@ describe('content entry flow (owner, 27 Nov)', () => {
     // Order (owner, 1 Dec): on every item, its place in its Explore tab.
     expect(screen.getByText(/Lower numbers show first in this item’s Explore tab/)).toBeInTheDocument();
     await user.type(screen.getByRole('spinbutton', { name: 'Order' }), '7');
+    // Interests (owner, 2 Dec): the app's onboarding interests, several at once, or a whole group.
+    await user.click(screen.getByText(/^Creative \(/));
+    const creative = screen.getByRole('group', { name: 'Interests: Creative' });
+    await user.click(within(creative).getByRole('button', { name: 'Any Creative' }));
+    await user.click(within(creative).getByRole('button', { name: 'Pottery' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Interests: Slowing down' })).getByRole('button', {
+        name: 'Deep chats',
+      }),
+    );
+    // No advice on the question count (owner, 2 Dec): 5 questions, nothing about 8 to 15.
+    expect(screen.queryByText(/8 to 15/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Add question' }));
     await user.type(screen.getByLabelText(/^Question/), 'On a free Sunday, I’d rather…');
     const options = screen.getAllByRole('textbox', { name: /^Option \d$/ });
@@ -83,6 +95,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(item.draft!.snapshot.catalog).toMatchObject({
       title: 'TEST · Weekend us',
       order: 7,
+      interests: ['Creative', 'Pottery', 'Deep chats'],
       category: 'laughs',
       sub: 'Would You Rather',
       alsoSubs: ['Hot Takes'],
@@ -305,6 +318,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       duration: '1 hr 15 min',
       meta: '1 hr 15 min · At home',
       order: 4,
+      interests: ['Brunch'],
     });
     expect(item.draft!.snapshot.body.mealBank).not.toHaveProperty('region');
     expect(item.draft!.snapshot.body.mealBank).toMatchObject({

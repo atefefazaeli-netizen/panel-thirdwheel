@@ -305,3 +305,12 @@ export interface CreateContentInput {
   kind: string;
   snapshot: ContentSnapshot;
 }
+
+/**
+ * GET admin/content/interests (requested 2 Dec): the app's onboarding interests, in the app's order
+ * and spelling. One list for app, server and panel; the panel keeps no copy. A value is an interest
+ * label ("Pottery") or, for a whole group, the group's name ("Creative").
+ */
+export interface InterestCatalog {
+  groups: { name: string; items: string[] }[];
+}

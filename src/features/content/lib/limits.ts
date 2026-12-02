@@ -57,6 +57,20 @@ export interface ContentLimitsSpec {
   templates: readonly TemplateLimits[];
 }
 
+/**
+ * Owner, 2 Dec: no advice on how many questions or statements a deck has (Figma's ideal 8 to 15).
+ * The hard limits (5 to 20) still apply. Dropped from the spec, the server's item check and import lines.
+ */
+export const isDroppedAdvice = (r: { severity: LimitSeverity; rule: LimitRule; min?: number; max?: number }) =>
+  r.severity === 'advice' && r.rule === 'count' && r.min === 8 && r.max === 15;
+export const isDroppedAdviceLine = (line: string) => /\b8 to 15 (questions|statements|cards)\b/.test(line);
+export function withoutDroppedAdvice(spec: ContentLimitsSpec): ContentLimitsSpec {
+  return {
+    ...spec,
+    templates: spec.templates.map((t) => ({ ...t, fields: t.fields.filter((f) => !isDroppedAdvice(f)) })),
+  };
+}
+
 export interface LimitIssue {
   field: string;
   rule: LimitRule;
