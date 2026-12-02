@@ -179,6 +179,10 @@ export interface ContentSummary {
   category: string | null;
   type: string | null;
   only: string | null;
+  /** Requested from the server (1 Dec, Recipe order): absent until it is deployed. */
+  sub?: string | null;
+  /** catalog.order of the same snapshot as the title (Cook together). Absent until the server sends it. */
+  order?: number | null;
   liveVersion: number;
   draftState: DraftState | null;
   retired: boolean;
@@ -287,6 +291,8 @@ export interface ContentListQuery {
   category?: string;
   type?: string;
   only?: string;
+  /** Exact catalog.sub (requested from the server, 1 Dec). */
+  sub?: string;
   needsReview?: 'true' | 'false';
   page?: number;
   limit?: number;

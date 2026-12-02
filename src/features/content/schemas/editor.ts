@@ -26,6 +26,18 @@ export const RANK_TAGS = {
   time: ['evening', 'weekend', 'late'],
   audience: ['women', 'men'],
 } as const;
+/**
+ * Owner, 30 Nov (server `COUPLE_AUDIENCES`): `catalog.audience` is who can see an item. Two women or
+ * two men shows it only to couples whose genders both match; no audience = all couples. The older
+ * `women` / `men` lift values are still accepted and kept, never offered.
+ */
+export const COUPLE_AUDIENCES = ['two-women', 'two-men'] as const;
+export const AUDIENCE_VALUES = [...COUPLE_AUDIENCES, ...RANK_TAGS.audience] as const;
+export const AUDIENCE_HELP =
+  'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.';
+/** Owner, 30 Nov: the Warm-up world (Quiz and Play) lists items through `catalog.alsoIn`. */
+export const WARM_UP = 'warm-up';
+export const WARM_UP_HELP = 'Shows in Warm-up for couples together under 6 months. It stays in its own world too.';
 export const PLAY_VALUES = ['one-phone', 'two-phones'] as const;
 export const HOW_YOU_PLAY = ['One phone', 'Two phones'] as const;
 
@@ -72,10 +84,23 @@ export const stepFormSchema = z.object({
 });
 export type StepForm = z.infer<typeof stepFormSchema>;
 
+/**
+ * Content order (catalog.order, owner 1 Dec): the content team's order within an Explore tab, and
+ * among Cook together recipes that suit a couple equally. Whole numbers, lower first, optional.
+ * Visibility rules, the couple's filters and their preferences keep coming first (ADMIN_API.md › Content order).
+ */
+export const CONTENT_ORDER = { min: 1, max: 9999 } as const;
+export const CONTENT_ORDER_HELP =
+  'Optional. Lower numbers show first in this item’s Explore tab. Empty = after the numbered items. Who can see it, the couple’s filters and their preferences still come first.';
+export const RECIPE_ORDER_HELP =
+  'Optional. Lower numbers show first in the Explore tab and when two recipes suit a couple equally. Empty = after the numbered recipes. The couple’s diet, things to avoid and preferences still come first.';
+
 export const catalogFormSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(LIMITS.title, `At most ${LIMITS.title} characters.`),
   meta: text(200),
   emoji: text(16),
+  /** The item's picture (owner, 1 Dec): the address an upload returned, or empty for none. */
+  photo: z.string().trim().max(500),
   where: z.array(z.enum(WHERES)).min(1, 'Pick at least one place.'),
   category: z.string().trim().min(1, 'Category is required.').max(40),
   sub: text(),
@@ -89,11 +114,20 @@ export const catalogFormSchema = z.object({
   play: z.string().nullable(),
   only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
   price: z.number().min(0, 'Not below 0.').nullable(),
+  /** Every item (owner, 1 Dec; ADMIN_API.md › Content order): the content team's order, empty = none. */
+  order: z
+    .number()
+    .int('A whole number from 1 to 9999.')
+    .min(CONTENT_ORDER.min, 'A whole number from 1 to 9999.')
+    .max(CONTENT_ORDER.max, 'A whole number from 1 to 9999.')
+    .nullable(),
   sensitive: z.boolean(),
   /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
   time: z.enum(RANK_TAGS.time).nullable(),
-  audience: z.enum(RANK_TAGS.audience).nullable(),
+  audience: z.enum(AUDIENCE_VALUES).nullable(),
+  /** Other worlds on the item's own tab (`alsoIn`): Warm-up, and extra worlds the entry flow ticks. */
+  alsoIn: z.array(z.string().trim().min(1).max(40)),
   /** Other Explore tabs the item shows on (owner, 23 Nov): at most 2, never its own tab. */
   alsoPillars: z
     .array(
@@ -274,9 +308,11 @@ const CATALOG_KEYS = [
   'time',
   'audience',
   'alsoPillars',
+  'alsoIn',
   'title',
   'meta',
   'emoji',
+  'photo',
   'where',
   'category',
   'sub',
@@ -286,6 +322,7 @@ const CATALOG_KEYS = [
   'play',
   'only',
   'price',
+  'order',
   'sensitive',
 ];
 const BODY_KEYS = ['intro', 'howYouPlay', 'howItPlays', 'how', 'safety', 'followUp', 'need', 'cards', 'steps', 'deck'];
@@ -384,6 +421,7 @@ export function snapshotToForm(
       title: str(c.title),
       meta: str(c.meta),
       emoji: str(c.emoji),
+      photo: str(c.photo),
       where: strs(c.where).filter((w): w is (typeof WHERES)[number] => (WHERES as readonly string[]).includes(w)),
       category: str(c.category),
       sub: str(c.sub),
@@ -393,10 +431,12 @@ export function snapshotToForm(
       play: typeof c.play === 'string' ? c.play : null,
       only: c.only === 'spicy' || c.only === 'kids' || c.only === 'ld' || c.only === 'opt-in' ? c.only : null,
       price: num(c.price),
+      order: num(c.order),
       sensitive: c.sensitive === true,
       occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
-      audience: (RANK_TAGS.audience as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      alsoIn: strs(c.alsoIn),
       alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
         pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
         category: str(x.category),
@@ -433,6 +473,7 @@ export function formToSnapshot(
   catalog.title = c.title.trim();
   put(catalog, bc, 'meta', c.meta, !c.meta);
   put(catalog, bc, 'emoji', c.emoji, !c.emoji);
+  put(catalog, bc, 'photo', c.photo?.trim(), !c.photo?.trim());
   catalog.where = c.where;
   catalog.category = c.category;
   put(catalog, bc, 'sub', c.sub, !c.sub);
@@ -442,10 +483,12 @@ export function formToSnapshot(
   put(catalog, bc, 'play', c.play, !c.play);
   put(catalog, bc, 'only', c.only, !c.only);
   put(catalog, bc, 'price', c.price, c.price == null);
+  put(catalog, bc, 'order', c.order, c.order == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);
+  put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);
   const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
   put(catalog, bc, 'alsoPillars', also, also.length === 0);
 

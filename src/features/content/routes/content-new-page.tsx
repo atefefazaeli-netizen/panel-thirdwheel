@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowLeftIcon, CircleAlertIcon, CircleCheckIcon, LightbulbIcon } from 'lucide-react';
 import * as React from 'react';
-import { useForm, useFormContext, useWatch } from 'react-hook-form';
+import { useForm, useFormContext, useWatch, type FieldErrors } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorState, PageHeader } from '@/components/shared';
@@ -19,6 +19,7 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys, useContentLimits, useCreateContent } from '../api/queries';
 import { AppPreview } from '../components/app-preview';
+import { ContentImageField } from '../components/content-image-field';
 import {
   Fixed,
   OutdoorDetails,
@@ -30,11 +31,14 @@ import {
   WhoStep,
 } from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
+import { DishFields } from '../components/dish-fields';
+import { OrderField } from '../components/order-field';
 import { MealBankFields } from '../components/meal-bank-fields';
+import { dishProblems } from '../hooks/use-meal-bank';
 import { useTemplateIssues } from '../hooks/use-template-issues';
 import {
-  COUPLES_LABEL,
-  COUPLES_NOT_FILTERED,
+  AUDIENCE_LABEL,
+  audienceValue,
   defaultWhere,
   emptyPlacement,
   entryTemplateOf,
@@ -45,10 +49,11 @@ import {
   placementCatalog,
   placementLines,
   placementProblems,
+  cookTiming,
   storedHome,
   timing,
   variantFor,
-  type Couples,
+  type Audience,
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
@@ -65,8 +70,16 @@ import {
   type CreateRecipe,
   type TemplateLimits,
 } from '../lib/limits';
+import { detailsToFieldErrors } from '../lib/review';
 import { testId, testTitle } from '../lib/test-items';
-import { answerPairIssues, editorSchema, formToSnapshot, snapshotToForm, type EditorValues } from '../schemas/editor';
+import {
+  answerPairIssues,
+  editorSchema,
+  formToSnapshot,
+  LIMITS,
+  snapshotToForm,
+  type EditorValues,
+} from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
@@ -139,7 +152,7 @@ export function ContentNewPage() {
   );
 }
 
-type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time' | 'audience'>;
+type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time'>;
 
 function initialPlacement(et: EntryTemplate): PlacementChoice {
   const p = emptyPlacement();
@@ -165,7 +178,7 @@ function EntryForm({
   const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et));
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
-  const [couples, setCouples] = React.useState<Couples>('all');
+  const [audience, setAudience] = React.useState<Audience>('all');
   const [test, setTest] = React.useState(true);
 
   const schema = React.useMemo(() => editorSchema(recipe.kind), [recipe.kind]);
@@ -206,11 +219,13 @@ function EntryForm({
       })),
       opts,
     );
+    form.setValue('catalog.alsoIn', (cat.alsoIn as string[]) ?? [], opts);
+    form.setValue('catalog.audience', audienceValue(audience), opts);
     form.setValue('catalog.where', where, opts);
     form.setValue('catalog.only', onlyFor(skin, placement, et, who) as EditorValues['catalog']['only'], opts);
-  }, [et, skin, placement, where, who, form]);
+  }, [et, skin, placement, where, who, audience, form]);
 
-  const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time', 'catalog.audience'] });
+  const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time'] });
   const setRank = (v: Partial<Rank>) => {
     for (const [k, val] of Object.entries(v))
       form.setValue(`catalog.${k as keyof Rank}`, val as never, { shouldDirty: true, shouldValidate: true });
@@ -234,10 +249,10 @@ function EntryForm({
             placement={placement}
             who={who}
             onWho={setWho}
-            couples={couples}
-            onCouples={setCouples}
+            audience={audience}
+            onAudience={setAudience}
           />
-          <RankingStep occasion={rank[0]} time={rank[1]} audience={rank[2]} onChange={setRank} />
+          <RankingStep occasion={rank[0]} time={rank[1]} onChange={setRank} />
           <Step
             n={6}
             title="Content"
@@ -250,9 +265,13 @@ function EntryForm({
               </Alert>
             )}
             <TitleAndId test={test} onTest={setTest} />
+            <ContentImageField />
             {et.placement === 'outdoor' && <OutdoorFields />}
+            {et.placement === 'cook' && <CookTimeField />}
+            {et.placement === 'cook' && <DishFields />}
+            <OrderField recipe={et.placement === 'cook'} />
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
-            {t.template === 'cook-together' && <MealBankFields />}
+            {t.template === 'cook-together' && <MealBankFields origin={false} />}
           </Step>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
@@ -265,7 +284,7 @@ function EntryForm({
               recipe={recipe}
               skin={skin}
               placement={placement}
-              couples={couples}
+              audience={audience}
               test={test}
             />
           </Step>
@@ -308,6 +327,55 @@ function TitleAndId({ test, onTest }: { test: boolean; onTest: (v: boolean) => v
   );
 }
 
+/** Cook together: the recipe's own time, start to finish. Shown on the card ("40 min · At home"), never a filter. */
+function CookTimeField() {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const minutes = useWatch({ control, name: 'catalog.minutes' });
+  const [text, setText] = React.useState(minutes ? String(minutes) : '');
+  const n = Number(text);
+  const problem =
+    text === ''
+      ? null
+      : !/^\d+$/.test(text) || n < 1
+        ? 'A whole number of minutes.'
+        : n > LIMITS.minutes
+          ? `At most ${LIMITS.minutes} (a week).`
+          : null;
+  const opts = { shouldDirty: true, shouldValidate: true } as const;
+  const onChange = (v: string) => {
+    setText(v);
+    const m = Number(v);
+    const time = /^\d+$/.test(v) && m >= 1 && m <= LIMITS.minutes ? cookTiming(m) : cookTiming(0);
+    setValue('catalog.minutes', time.minutes, opts);
+    setValue('catalog.duration', time.minutes ? time.duration : '', opts);
+    setValue('catalog.meta', time.minutes ? time.meta : 'At home', opts);
+  };
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border p-3">
+      <Label htmlFor="entry-cook-minutes">
+        Cooking time (minutes)<span className="text-destructive"> *</span>
+      </Label>
+      <Input
+        id="entry-cook-minutes"
+        inputMode="numeric"
+        className="w-32"
+        value={text}
+        aria-invalid={!!problem}
+        onChange={(e) => onChange(e.target.value.trim())}
+      />
+      <p className="text-xs text-muted-foreground">
+        Start to finish, prep included. Shown on the card as{' '}
+        {minutes ? `“${cookTiming(minutes).meta}”` : '“40 min · At home”'}. Info only: never a filter.
+      </p>
+      {problem && (
+        <p className="text-xs text-destructive" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Outdoor: Time and Budget for two, written to the catalog the app's Out filters read. */
 function OutdoorFields() {
   const { control, setValue } = useFormContext<EditorValues>();
@@ -329,6 +397,12 @@ function OutdoorFields() {
   );
 }
 
+/** Field errors besides the cooking time, which has its own line in the review. */
+function otherErrors(errors: FieldErrors<EditorValues>): boolean {
+  const { catalog, ...rest } = errors;
+  return Object.keys(rest).length > 0 || Object.keys(catalog ?? {}).some((k) => k !== 'minutes');
+}
+
 function ReviewAndSave({
   spec,
   et,
@@ -336,7 +410,7 @@ function ReviewAndSave({
   recipe,
   skin,
   placement,
-  couples,
+  audience,
   test,
 }: {
   spec: ContentLimitsSpec;
@@ -345,7 +419,7 @@ function ReviewAndSave({
   recipe: CreateRecipe;
   skin: Skin;
   placement: PlacementChoice;
-  couples: Couples;
+  audience: Audience;
   test: boolean;
 }) {
   const navigate = route.useNavigate();
@@ -354,11 +428,12 @@ function ReviewAndSave({
   const canSubmit = useCan('content.submit');
   const [busy, setBusy] = React.useState(false);
   const [problems, setProblems] = React.useState<string[] | null>(null);
-  const { control, handleSubmit, formState } = useFormContext<EditorValues>();
+  const { control, handleSubmit, formState, setError } = useFormContext<EditorValues>();
   const { issues } = useTemplateIssues(spec, t, recipe.pillar, null);
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
   const price = useWatch({ control, name: 'catalog.price' });
+  const minutes = useWatch({ control, name: 'catalog.minutes' });
   const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
   const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
 
@@ -370,7 +445,9 @@ function ReviewAndSave({
     ...placeErrors,
     ...pairs,
     ...(et.placement === 'outdoor' && price == null ? ['Budget for two: pick Free or enter an amount.'] : []),
-    ...(Object.keys(formState.errors).length && title.trim() && !placeErrors.length
+    ...(et.placement === 'cook' && !minutes ? ['Cooking time: enter the minutes, start to finish.'] : []),
+    ...(et.placement === 'cook' ? dishProblems(raw?.mealBank) : []),
+    ...(otherErrors(formState.errors) && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']
       : []),
   ];
@@ -386,10 +463,9 @@ function ReviewAndSave({
           const snapshot = formToSnapshot(values);
           const extra = placementCatalog(et, skin, placement);
           const catalog = { ...snapshot.catalog } as Record<string, unknown>;
-          for (const k of ['alsoIn', 'alsoSubs'] as const) if (extra[k]) catalog[k] = extra[k];
+          if (extra.alsoSubs) catalog.alsoSubs = extra.alsoSubs;
           const filters = filterFields(et, t.modes);
           if (filters.need) catalog.need = filters.need;
-          if (couples !== 'all') catalog.couples = couples;
           if (test) catalog.title = testTitle(String(catalog.title));
           const slug = slugify(values.catalog.title);
           const item = await create.mutateAsync({
@@ -407,8 +483,13 @@ function ReviewAndSave({
           } else toast.success(`Created ${item.id} as a draft`);
           await navigate({ to: '/content/$id', params: { id: item.id }, search: { tab: 'content' } });
         } catch (e) {
-          if (e instanceof ApiError && Array.isArray(e.details) && e.details.length) setProblems(e.details as string[]);
-          else toast.error(errorMessage(e));
+          if (e instanceof ApiError && Array.isArray(e.details) && e.details.length) {
+            const details = e.details as string[];
+            // The server's field errors (e.g. "catalog.order: …") also show under their field.
+            for (const m of detailsToFieldErrors(details).mapped)
+              setError(m.path as Parameters<typeof setError>[0], { type: 'server', message: m.message });
+            setProblems(details);
+          } else toast.error(errorMessage(e));
         } finally {
           setBusy(false);
         }
@@ -431,7 +512,7 @@ function ReviewAndSave({
               : only === 'opt-in'
                 ? 'couples who turned on Someday Talks'
                 : 'everyone'}
-        {couples !== 'all' ? ` (${COUPLES_LABEL[couples].toLowerCase()})` : ''}.
+        {audience !== 'all' ? ` (${AUDIENCE_LABEL[audience].toLowerCase()} only)` : ''}.
       </p>
       {problems && (
         <Alert variant="destructive">
@@ -462,12 +543,6 @@ function ReviewAndSave({
         ))}
         {blocking.length > 6 && (
           <li className="text-xs text-destructive">and {blocking.length - 6} more in the content above</li>
-        )}
-        {couples !== 'all' && (
-          <li className="flex gap-2 text-warning">
-            <LightbulbIcon className="mt-0.5 size-4 shrink-0" />
-            {COUPLES_NOT_FILTERED}
-          </li>
         )}
         {advice.slice(0, 3).map((i, k) => (
           <li key={`a${k}`} className="flex gap-2 text-warning">

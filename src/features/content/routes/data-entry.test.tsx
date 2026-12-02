@@ -88,6 +88,99 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     expect(screen.queryByRole('button', { name: 'Remove test items' })).toBeNull();
   });
 
+  it('item editor: Audience offers All couples, Two women, Two men; Also in Warm-up adds and removes warm-up; Connect again is listed', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    const tags = (await screen.findByText('Tags', { selector: '[data-slot=card-title]' })).closest(
+      '[data-slot=card]',
+    ) as HTMLElement;
+    expect(
+      within(tags).getByText(/Two women or Two men shows only to couples whose genders both match/),
+    ).toBeInTheDocument();
+    expect(within(tags).queryByText(/Occasion, time and audience only lift/)).toBeNull();
+    expect(within(tags).queryByText('A light lift for that gender only.')).toBeNull();
+    await user.click(within(tags).getByRole('combobox', { name: 'Audience' }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      'All couples',
+      'Two women',
+      'Two men',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Two men' }));
+    const warm = within(tags).getByRole('switch', { name: 'Also in Warm-up' });
+    await user.click(warm);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({
+        audience: 'two-men',
+        alsoIn: ['warm-up'],
+      }),
+    );
+    await user.click(warm);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('alsoIn'),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Category' }));
+    expect(await screen.findByRole('option', { name: 'Connect again' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Warm-up' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Clear/ })).toBeNull();
+  });
+
+  it('item editor: an existing item gets an image the same way, and it is saved with the draft', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])], 'day.png', { type: 'image/png' });
+    await user.upload(await screen.findByLabelText('Choose an image'), png);
+    expect(await screen.findByAltText('The item’s image')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(String(db().content.items.get('my-perfect-day')!.draft?.snapshot.catalog.photo)).toMatch(
+        /^content\/media\/[a-f0-9]{32}\.png$/,
+      ),
+    );
+  });
+
+  it('Replace and Remove change the draft only: the published image stays until a reviewer approves', async () => {
+    const published = 'content/media/' + 'a'.repeat(32) + '.png';
+    const item = db().content.items.get('my-perfect-day')!;
+    db().content.items.set('my-perfect-day', {
+      ...item,
+      live: { ...item.live!, catalog: { ...item.live!.catalog, photo: published } },
+      draft: null,
+    });
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    expect(await screen.findByRole('button', { name: 'Replace the image' })).toBeInTheDocument();
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9])], 'new.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose an image'), png);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(db().content.items.get('my-perfect-day')!.draft).not.toBeNull());
+    const replaced = db().content.items.get('my-perfect-day')!;
+    expect(String(replaced.draft!.snapshot.catalog.photo)).toMatch(/^content\/media\/[a-f0-9]{32}\.png$/);
+    expect(replaced.draft!.snapshot.catalog.photo).not.toBe(published);
+    expect(replaced.live!.catalog.photo).toBe(published);
+
+    await user.click(screen.getByRole('button', { name: 'Remove the image' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('photo'),
+    );
+    expect(db().content.items.get('my-perfect-day')!.live!.catalog.photo).toBe(published);
+  });
+
+  it('the server refuses any other audience value (400 INVALID_CONTENT)', async () => {
+    const { validateSnapshot } = await import('@/mocks/content-domain');
+    const base = {
+      catalog: { title: 'x', where: ['anywhere'], category: 'laughs', minutes: 5 },
+      body: { deck: { type: 'V-YNM' } },
+    };
+    for (const ok of ['two-women', 'two-men', 'women', 'men'])
+      expect(validateSnapshot({ ...base, catalog: { ...base.catalog, audience: ok } }, 'type-quiz')).toEqual([]);
+    expect(validateSnapshot({ ...base, catalog: { ...base.catalog, audience: 'everyone' } }, 'type-quiz')).toContain(
+      'catalog.audience: one of two-women, two-men, women, men',
+    );
+  });
+
   it('tags: occasion, time, audience and an extra tab are saved on the catalog', async () => {
     const user = userEvent.setup();
     renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
@@ -108,6 +201,75 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
       }),
     );
     expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).not.toHaveProperty('audience');
+  });
+
+  it('Cook together: Order on Catalog, saved as catalog.order, cleared by emptying it, validated', async () => {
+    const user = userEvent.setup();
+    apply(importDraft(null, sample('test-cook-together') as never, null, LEAD, now(), 'panel'));
+    renderRoute('/content/test-cook-together', { roles: ['content_editor'] });
+    const order = await screen.findByRole('spinbutton', { name: 'Order' });
+    expect(
+      screen.getByText(/Lower numbers show first in the Explore tab and when two recipes suit a couple equally/),
+    ).toBeInTheDocument();
+    await user.type(order, '0');
+    expect(await screen.findByText('A whole number from 1 to 9999.')).toBeInTheDocument();
+    await user.clear(order);
+    await user.type(order, '12');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('test-cook-together')!.draft!.snapshot.catalog).toMatchObject({ order: 12 }),
+    );
+    await user.clear(screen.getByRole('spinbutton', { name: 'Order' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('test-cook-together')!.draft!.snapshot.catalog).not.toHaveProperty('order'),
+    );
+  });
+
+  it('Order is on every item: its place in its Explore tab, saved as catalog.order', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    const order = await screen.findByRole('spinbutton', { name: 'Order' });
+    expect(screen.getByText(/Lower numbers show first in this item’s Explore tab/)).toBeInTheDocument();
+    await user.type(order, '3');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({ order: 3 }),
+    );
+  });
+
+  it('Recipe order: recipes by number, then none; duplicates and gaps flagged; sortable', async () => {
+    const user = userEvent.setup();
+    const recipe = sample('test-cook-together') as { catalog: Record<string, unknown> };
+    for (const [id, title, order] of [
+      ['test-r-soup', 'TEST · Soup', 3],
+      ['test-r-tacos', 'TEST · Tacos', 1],
+      ['test-r-curry', 'TEST · Curry', 3],
+      ['test-r-bread', 'TEST · Bread', null],
+    ] as const)
+      apply(
+        importDraft(
+          null,
+          { ...(recipe as object), id, catalog: { ...recipe.catalog, title, ...(order ? { order } : {}) } } as never,
+          null,
+          LEAD,
+          now(),
+          'panel',
+        ),
+      );
+    renderRoute('/content', { roles: ['content_editor'] });
+    await user.click(await screen.findByRole('button', { name: 'Recipe order' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Same number: 3')).toBeInTheDocument();
+    expect(within(dialog).getByText('Gaps: 2')).toBeInTheDocument();
+    const titles = () =>
+      within(dialog)
+        .getAllByRole('link')
+        .map((a) => a.textContent)
+        .filter((t) => t?.startsWith('TEST · '));
+    expect(titles()).toEqual(['TEST · Tacos', 'TEST · Curry', 'TEST · Soup', 'TEST · Bread']);
+    await user.click(within(dialog).getByRole('button', { name: 'Sort by recipe' }));
+    expect(titles()).toEqual(['TEST · Bread', 'TEST · Curry', 'TEST · Soup', 'TEST · Tacos']);
   });
 
   it('an item on no template still shows the body box on Catalog', async () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import specJson from '@/mocks/data/content-limits.json';
 import { templateFields } from '../hooks/use-template-issues';
 import {
+  cookDuration,
+  cookTiming,
   ENTRY_TEMPLATES,
   OUT_WORLDS,
   QUIZ_WORLDS,
@@ -196,5 +198,14 @@ describe('sample test items use the app’s stored category keys', () => {
       const world = (i.catalog as { category?: string }).category!;
       if (sub) expect(keys[world], `${i.id}: ${world} › ${sub}`).toContain(sub);
     }
+  });
+});
+
+describe('cook together time', () => {
+  it('labels a recipe like the server’s dishes', () => {
+    expect(cookDuration(40)).toBe('40 min');
+    expect(cookDuration(60)).toBe('1 hr');
+    expect(cookDuration(75)).toBe('1 hr 15 min');
+    expect(cookTiming(120)).toEqual({ minutes: 120, duration: '2 hr', meta: '2 hr · At home' });
   });
 });

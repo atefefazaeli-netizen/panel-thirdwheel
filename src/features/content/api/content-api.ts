@@ -16,7 +16,27 @@ import type {
 
 const enc = encodeURIComponent;
 
+/** POST admin/content/media (owner, 1 Dec): an uploaded content image. */
+export interface ContentImage {
+  id: string;
+  /** What `catalog.photo` saves: `content/media/<id>.<ext>`. */
+  path?: string;
+  url: string;
+  contentType: string;
+  size: number;
+  width: number;
+  height: number;
+}
+
 export const contentApi = {
+  /** An item's picture: PNG, JPEG or WebP; the server checks it by its bytes and strips metadata. */
+  uploadImage: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.upload<ContentImage>('admin/content/media', form, { timeoutMs: 60_000 });
+  },
+  /** An uploaded image, live or not, for the panel's own preview. */
+  image: (file: string) => api.blob(`admin/content/media/${file}`),
   list: async (q: ContentListQuery): Promise<Paginated<ContentSummary>> =>
     normalizePage(await api.get('admin/content', { query: { ...q } })),
   facets: () => api.get<ContentFacets>('admin/content/facets'),
