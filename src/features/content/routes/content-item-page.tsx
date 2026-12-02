@@ -30,6 +30,8 @@ import {
 import type { ContentItem } from '../api/types';
 import { CardsTab } from '../components/cards-tab';
 import { CatalogTab } from '../components/catalog-tab';
+import { ChangeTemplate } from '../components/change-template';
+import { neverPublished, switchedSnapshot, templateSwitches } from '../lib/change-template';
 import { ConflictBanner } from '../components/conflict-banner';
 import { ContentStateBadge } from '../components/content-state-badge';
 import { DeckTab } from '../components/deck-tab';
@@ -116,6 +118,8 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
       : !template && tab === 'content'
         ? 'catalog'
         : tab;
+  const switches = templateSwitches(spec, item, template);
+  const canSwitch = !readOnly && neverPublished(item) && switches.length > 0;
   const title = (editableSnapshot(item).catalog.title as string) || item.id;
   const categories = [
     ...new Set([
@@ -313,6 +317,27 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
             </TabsContent>
             {template && spec && (
               <TabsContent value="content" className="mt-2">
+                {canSwitch && (
+                  <ChangeTemplate
+                    current={template}
+                    options={switches}
+                    disabledReason={
+                      stale
+                        ? 'Changed by someone else: load the latest first.'
+                        : isDirty
+                          ? 'Save or reset your edits first.'
+                          : busy
+                            ? 'Working.'
+                            : null
+                    }
+                    onChange={(to) =>
+                      act(
+                        (rev) => save.mutateAsync({ snapshot: switchedSnapshot(editableSnapshot(item), to), rev }),
+                        `Template changed to ${to.template.name}`,
+                      )
+                    }
+                  />
+                )}
                 <TemplateForm
                   spec={spec}
                   template={template}
