@@ -329,6 +329,9 @@ const NOT_CREATABLE: Record<string, string> = {
     'Couples add their own Shelf games; the defaults (Backgammon, Chess) are built into the app, not panel content.',
 };
 
+/** How a new item of this template lands on its board, without the spec (the data-entry import). */
+export const recipeOf = (template: string): CreateRecipe | null => RECIPES[template] ?? null;
+
 export function createRecipe(t: TemplateLimits): { recipe: CreateRecipe } | { reason: string } {
   if (t.kind !== 'board') return { reason: 'A shared screen, not a board.' };
   if (NOT_CREATABLE[t.template]) return { reason: NOT_CREATABLE[t.template]! };

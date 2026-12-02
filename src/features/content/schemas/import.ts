@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { ContentImportItem } from '../api/types';
 import { KINDS_BY_PILLAR } from '../api/types';
+import { convertDataEntry, isDataEntryFile, type DataEntryContext } from '../lib/data-entry';
 import { minutesOf } from '../lib/entry';
 
 const ALL_KINDS = Object.values(KINDS_BY_PILLAR).flat();
@@ -125,6 +126,12 @@ export interface ImportRow {
   id: string;
   /** The item's code ("WAR-Q01"), if any: an existing item with this code is updated. */
   code: string | null;
+  /** Data-entry file: in the entry but not carried into the item (content would be lost). */
+  lost: string[];
+  /** Data-entry file: not in the entry, filled in by the panel. */
+  filled: string[];
+  /** Data-entry file: the picture's file name, matched with the chosen images. */
+  image: string | null;
   title: string;
   pillar: string;
   kind: string;
@@ -132,10 +139,16 @@ export interface ImportRow {
   item: ContentImportItem | null;
 }
 
-export type ImportParse = { ok: false; error: string } | { ok: true; rows: ImportRow[] };
+export type ImportParse =
+  { ok: false; error: string } | { ok: true; rows: ImportRow[]; dataEntry?: { fileNotes: string[] } };
 
-/** Accepts `[...]` or `{ items: [...] }` (the API body), at most 200 items, ids unique. */
-export function parseImport(value: unknown): ImportParse {
+/**
+ * Accepts `[...]` or `{ items: [...] }` (the API body), at most 200 items, ids unique; or the
+ * content team's data-entry file (`{ version, items: [{ id, template, content, … }] }`), converted
+ * entry by entry first (lib/data-entry.ts).
+ */
+export function parseImport(value: unknown, ctx: DataEntryContext = {}): ImportParse {
+  if (isDataEntryFile(value)) return parseDataEntry(value, ctx);
   const list = Array.isArray(value)
     ? value
     : value && typeof value === 'object' && Array.isArray((value as { items?: unknown }).items)
@@ -161,6 +174,9 @@ export function parseImport(value: unknown): ImportParse {
       index,
       id: id || `#${index + 1}`,
       code: typeof o.code === 'string' ? o.code : null,
+      lost: [],
+      filled: [],
+      image: null,
       title: typeof catalog.title === 'string' ? catalog.title : '',
       pillar: String(o.pillar ?? ''),
       kind: String(o.kind ?? ''),
@@ -169,4 +185,34 @@ export function parseImport(value: unknown): ImportParse {
     };
   });
   return { ok: true, rows };
+}
+
+function parseDataEntry(file: { items: unknown[] } & Record<string, unknown>, ctx: DataEntryContext): ImportParse {
+  if (file.items.length > 200)
+    return { ok: false, error: `At most 200 items in one import (this file has ${file.items.length}).` };
+  const { rows, fileNotes } = convertDataEntry(file, ctx);
+  return {
+    ok: true,
+    dataEntry: { fileNotes },
+    rows: rows.map((r, index): ImportRow => {
+      const checked = r.item ? importItemSchema.safeParse(r.item) : null;
+      const problems = [
+        ...r.problems,
+        ...(checked && !checked.success ? checked.error.issues.map((i) => i.message) : []),
+      ];
+      return {
+        index,
+        id: r.item?.id ?? (r.sourceId.toLowerCase() || `#${index + 1}`),
+        code: r.sourceId || null,
+        title: r.title,
+        pillar: r.item?.pillar ?? '',
+        kind: r.item?.kind ?? '',
+        problems,
+        item: problems.length === 0 ? r.item : null,
+        lost: r.lost,
+        filled: r.filled,
+        image: r.image,
+      };
+    }),
+  };
 }

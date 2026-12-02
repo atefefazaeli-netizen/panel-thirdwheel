@@ -389,7 +389,22 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
       - `interests` → `catalog.interests`
       - `time` → `catalog.duration` and `minutes`
       - `how_it_works` → `catalog.howItWorks`
-    - **Still open:** the rest of the Batch 1 file's shape (skin, worlds, per-template fields) needs the file itself.
+    - **The data-entry file (done 2 Dec, from Batch 1):** Panel › Import reads `Thirdwheel_DataEntry_BatchN.json` as it is (`src/features/content/lib/data-entry.ts`):
+      - **Template:** template and variant names become the board.
+      - **Skin:** `normal` becomes light; `spicy` sets the Spicy markers.
+      - **Placement:** world and category labels become the category keys.
+        - Warm-up and Connect again are worlds of their own.
+        - A game sits in Do › Nights in and Play › its world. In the Spicy world it is the light game with `only: spicy`.
+      - **Audience:** `show_to` becomes the audience and "shows only when". Stages and living-together wait for the server; an entry that limits them is listed as losing them.
+      - **Content:** each template's `content` becomes the body.
+      - **Not imported:** `works_apart` comes from the template.
+      - **Pictures:** chosen with the file and matched by file name; they are uploaded only for the items that are imported.
+      - **Preview:** each row says what it can't carry ("Not carried") and what the panel filled in ("Filled in").
+      - **File-level `how_it_works`** (steps per template and play mode) is not imported, because How it works is per item. An entry can carry its own `how_it_works` (up to 3 lines).
+    - **Overwrite safeguard:** importing needs the server check first.
+      - An entry that holds nothing new for its item is skipped.
+      - An item with a draft keeps it unless "Replace its draft" is ticked.
+      - Live content never changes until a clinician approves.
 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.

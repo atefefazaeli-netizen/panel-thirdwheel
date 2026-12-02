@@ -1,5 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2Icon, FileUpIcon, SearchCheckIcon, ShieldAlertIcon, UploadIcon, XCircleIcon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  FileUpIcon,
+  ImageIcon,
+  InfoIcon,
+  SearchCheckIcon,
+  ShieldAlertIcon,
+  UploadIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -7,13 +16,24 @@ import { z } from 'zod';
 import { FormFieldTextarea, JsonEditor, PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form } from '@/components/ui/form';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { errorMessage } from '@/lib/api';
 import { parseJson } from '@/lib/json';
-import { useCodeMatches, useImportCheck, useImportContent } from '../api/queries';
-import type { ContentImportItemResult, ContentImportResult } from '../api/types';
+import { contentApi } from '../api/content-api';
+import {
+  useCodeMatches,
+  useContentInterests,
+  useContentLimits,
+  useImportCheck,
+  useImportContent,
+  useUploadContentImage,
+} from '../api/queries';
+import type { ContentImportItem, ContentImportItemResult, ContentImportResult } from '../api/types';
+import { CONTENT_IMAGE, photoPath } from '../lib/content-image';
+import { decide, DECISION_LABEL, isUnchanged, type ImportDecision } from '../lib/import-plan';
 import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
 import { isDroppedAdviceLine } from '../lib/limits';
 import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
@@ -57,32 +77,80 @@ function ImportScreen() {
   const [text, setText] = React.useState('');
   const [result, setResult] = React.useState<ContentImportResult | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const imageRef = React.useRef<HTMLInputElement>(null);
   const run = useImportContent();
   const check = useImportCheck();
-  /** The server's dry run for the current text (validation, existing ids, held list); nothing written. */
-  const [checked, setChecked] = React.useState<{ text: string; byIndex: ContentImportItemResult[] } | null>(null);
+  const upload = useUploadContentImage();
+  const limits = useContentLimits();
+  const interests = useContentInterests();
+  /** Pictures chosen with the file, by lowercase file name ("war-q08.png"). */
+  const [images, setImages] = React.useState<Map<string, File>>(new Map());
+  /** Rows whose existing draft the person chose to replace. */
+  const [overwrite, setOverwrite] = React.useState<Set<number>>(new Set());
+  const [busy, setBusy] = React.useState(false);
+  /**
+   * The server's dry run for the current text (validation, existing ids, held list), plus which
+   * existing items the entry wouldn't change. Nothing written.
+   */
+  const [checked, setChecked] = React.useState<{
+    text: string;
+    byIndex: ContentImportItemResult[];
+    unchanged: Set<number>;
+  } | null>(null);
   const form = useForm<z.infer<typeof noteSchema>>({ resolver: zodResolver(noteSchema), defaultValues: { note: '' } });
 
   const parsed = React.useMemo(() => {
     if (!text.trim()) return null;
     const json = parseJson(text);
-    return json.ok ? parseImport(json.value) : null;
-  }, [text]);
+    return json.ok ? parseImport(json.value, { spec: limits.data, interests: interests.data }) : null;
+  }, [text, limits.data, interests.data]);
   const rows: ImportRow[] = parsed?.ok ? parsed.rows : [];
   const valid = rows.filter((r) => r.item);
   // Owner, 2 Dec: an item whose code already exists updates that item (its id), never a duplicate.
   const matches = useCodeMatches(valid.map((r) => r.code).filter((c): c is string => !!c));
   const existingId = (r: ImportRow) => (r.code ? matches.data?.[r.code] : undefined);
-  const toSend = () => valid.map((v) => ({ ...v.item!, id: existingId(v) ?? v.item!.id }));
+  const outgoing = (r: ImportRow): ContentImportItem => ({ ...r.item!, id: existingId(r) ?? r.item!.id });
+  const imageFor = (r: ImportRow) => (r.image ? images.get(r.image.toLowerCase()) : undefined);
   const server = checked && checked.text === text ? checked.byIndex : null;
+  const decisionOf = (r: ImportRow): ImportDecision => {
+    const at = valid.indexOf(r);
+    return decide(server?.[at], { unchanged: !!checked?.unchanged.has(at), overwrite: overwrite.has(r.index) });
+  };
+  const going = server ? valid.filter((r) => decisionOf(r).send) : [];
 
   const runCheck = async () => {
     try {
-      const r = await check.mutateAsync(toSend());
-      setChecked({ text, byIndex: r.results });
+      const items = valid.map(outgoing);
+      const r = await check.mutateAsync(items);
+      // An existing item the entry wouldn't change is skipped (the same file twice changes nothing).
+      const unchanged = new Set<number>();
+      await Promise.all(
+        r.results.map(async (res, i) => {
+          if (res.status !== 'updated') return;
+          try {
+            if (isUnchanged(items[i]!, await contentApi.get(res.id), !!imageFor(valid[i]!))) unchanged.add(i);
+          } catch {
+            // Can't read it: treat it as changed, so nothing is skipped silently.
+          }
+        }),
+      );
+      setChecked({ text, byIndex: r.results, unchanged });
+      setOverwrite(new Set());
     } catch (e) {
       toast.error(errorMessage(e));
     }
+  };
+
+  const onImages = (files: FileList | null) => {
+    const next = new Map(images);
+    const refused: string[] = [];
+    for (const f of Array.from(files ?? [])) {
+      if (!(CONTENT_IMAGE.types as readonly string[]).includes(f.type) || f.size > CONTENT_IMAGE.maxBytes)
+        refused.push(f.name);
+      else next.set(f.name.toLowerCase(), f);
+    }
+    if (refused.length) toast.error(`Not added (PNG, JPEG or WebP up to 5 MB): ${refused.join(', ')}`);
+    setImages(next);
   };
 
   const onFile = async (file: File | undefined) => {
@@ -93,19 +161,45 @@ function ImportScreen() {
     }
     setText(await file.text());
     setResult(null);
+    setChecked(null);
   };
 
   const submit = form.handleSubmit(async ({ note }) => {
-    const r = await run.mutateAsync({ items: toSend(), note: note || undefined });
-    setResult(r);
-    toast.success(`Imported: ${r.created.length} new, ${r.updated.length} updated, ${r.rejected.length} rejected`);
+    setBusy(true);
+    try {
+      // Pictures go up only now, for the items that are imported.
+      const noImage: string[] = [];
+      const items = await Promise.all(
+        going.map(async (r) => {
+          const item = outgoing(r);
+          const file = imageFor(r);
+          if (!file) return item;
+          try {
+            const photo = photoPath(await upload.mutateAsync(file));
+            return photo ? { ...item, catalog: { ...item.catalog, photo } } : item;
+          } catch {
+            noImage.push(r.code ?? r.id);
+            return item;
+          }
+        }),
+      );
+      const r = await run.mutateAsync({ items, note: note || undefined });
+      setResult(r);
+      setChecked(null);
+      toast.success(`Imported: ${r.created.length} new, ${r.updated.length} updated, ${r.rejected.length} rejected`);
+      if (noImage.length) toast.error(`Imported without its picture (upload failed): ${noImage.join(', ')}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   });
 
   return (
     <>
       <PageHeader
         title="Import content"
-        description="Paste or upload a JSON list of items (the same shape n8n sends). Every item lands as a draft in review, never live. The Release 1 workbook is an .xlsx: convert it with scripts/release1-workbook.py first; the panel does not read spreadsheets."
+        description="Upload the content team’s data-entry file (with its pictures) or a JSON list of items. Check it against the server, then import: every item lands as a draft in review, never live. The panel does not read spreadsheets."
       />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card>
@@ -138,14 +232,45 @@ function ImportScreen() {
               >
                 Load the sample test items ({SAMPLE_TEST_ITEMS.length})
               </Button>
+              <input
+                ref={imageRef}
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                aria-label="Choose the pictures"
+                onChange={(e) => (onImages(e.target.files), (e.target.value = ''))}
+              />
+              <Button type="button" variant="outline" size="sm" onClick={() => imageRef.current?.click()}>
+                <ImageIcon />
+                Choose pictures{images.size ? ` (${images.size})` : ''}
+              </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              A data-entry file (“Thirdwheel_DataEntry_Batch1.json” and later batches) reads as it is. Choose its
+              pictures too: each entry’s “image” is matched by file name (images/WAR-Q08.png → WAR-Q08.png) and uploaded
+              with its item.
+            </p>
+            {parsed?.ok && parsed.dataEntry && parsed.dataEntry.fileNotes.length > 0 && (
+              <Alert>
+                <InfoIcon />
+                <AlertTitle>Not imported from this file</AlertTitle>
+                <AlertDescription>
+                  <ul className="list-disc pl-4" aria-label="File notes">
+                    {parsed.dataEntry.fileNotes.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
             <JsonEditor
               label="Items"
               value={text}
               onChange={(t) => (setText(t), setResult(null))}
               rows={18}
               validate={(v) => {
-                const p = parseImport(v);
+                const p = parseImport(v, { spec: limits.data, interests: interests.data });
                 return p.ok ? [] : [p.error];
               }}
             />
@@ -171,6 +296,7 @@ function ImportScreen() {
                       <TableHead>Kind</TableHead>
                       <TableHead>Check</TableHead>
                       <TableHead>Server</TableHead>
+                      <TableHead>Import</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -187,8 +313,14 @@ function ImportScreen() {
                         <TableCell>{KIND_LABEL[r.kind] ?? r.kind}</TableCell>
                         <TableCell className="whitespace-normal">
                           {r.problems.length === 0 ? (
-                            <span className="flex items-center gap-1 text-sm text-success">
-                              <CheckCircle2Icon className="size-4" aria-hidden /> Ready
+                            <span className="flex flex-col gap-0.5">
+                              <span
+                                className={`flex items-center gap-1 text-sm ${r.lost.length ? 'text-warning' : 'text-success'}`}
+                              >
+                                <CheckCircle2Icon className="size-4" aria-hidden />
+                                {r.lost.length ? 'Ready, but loses something' : 'Ready'}
+                              </span>
+                              <RowNotes row={r} picture={!!imageFor(r)} />
                             </span>
                           ) : (
                             <ul className="flex flex-col gap-0.5 text-xs text-destructive">
@@ -203,6 +335,22 @@ function ImportScreen() {
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <ServerCell result={r.item && server ? server[valid.indexOf(r)] : undefined} />
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          {r.item && (
+                            <PlanCell
+                              decision={decisionOf(r)}
+                              result={server?.[valid.indexOf(r)]}
+                              label={r.code ?? r.id}
+                              on={overwrite.has(r.index)}
+                              onChange={(on) => {
+                                const next = new Set(overwrite);
+                                if (on) next.add(r.index);
+                                else next.delete(r.index);
+                                setOverwrite(next);
+                              }}
+                            />
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -229,15 +377,17 @@ function ImportScreen() {
                     <SearchCheckIcon />
                     {check.isPending ? 'Checking…' : 'Check against the server'}
                   </Button>
-                  <Button type="submit" disabled={valid.length === 0 || run.isPending || matches.isFetching}>
+                  <Button type="submit" disabled={!server || going.length === 0 || busy || matches.isFetching}>
                     <UploadIcon />
-                    {run.isPending ? 'Importing…' : `Import ${valid.length || ''} as drafts in review`}
+                    {busy ? 'Importing…' : `Import ${going.length || ''} as drafts in review`}
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   The check runs the import on the server without writing anything: it finds ids that already exist
                   (their draft would be replaced), items the server rejects, and matches with held content. An item
-                  whose code already exists (“WAR-Q01”) updates that item instead of making a new one.
+                  whose code already exists (“WAR-Q01”) updates that item instead of making a new one. Import sends only
+                  what the check cleared: an entry that holds nothing new is skipped, and an item with a draft keeps it
+                  unless you tick “Replace its draft”.
                 </p>
               </form>
             </Form>
@@ -266,6 +416,61 @@ function ImportScreen() {
         </Card>
       </div>
     </>
+  );
+}
+
+/** What the panel filled in, what an entry loses, and its picture. */
+function RowNotes({ row, picture }: { row: ImportRow; picture: boolean }) {
+  return (
+    <>
+      {row.lost.map((l) => (
+        <span key={l} className="text-xs text-warning">
+          Not carried: {l}
+        </span>
+      ))}
+      {row.filled.map((f) => (
+        <span key={f} className="text-xs text-muted-foreground">
+          Filled in: {f}
+        </span>
+      ))}
+      {row.image && (
+        <span className={`text-xs ${picture ? 'text-success' : 'text-muted-foreground'}`}>
+          Picture {row.image}: {picture ? 'chosen' : 'not chosen (add it with Choose pictures, or later on the item)'}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Whether the row goes in, and the tick that lets it replace an existing draft. */
+function PlanCell({
+  decision,
+  result,
+  label,
+  on,
+  onChange,
+}: {
+  decision: ImportDecision;
+  result: ContentImportItemResult | undefined;
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const replaces = result?.status === 'updated' && !!result.replacedDraft && decision.why !== 'unchanged';
+  return (
+    <span className="flex flex-col gap-1 text-xs">
+      <span className={decision.send ? 'text-success' : 'text-muted-foreground'}>{DECISION_LABEL[decision.why]}</span>
+      {replaces && (
+        <label className="flex items-center gap-1.5">
+          <Checkbox
+            checked={on}
+            onCheckedChange={(v) => onChange(v === true)}
+            aria-label={`Replace the draft of ${label}`}
+          />
+          Replace its draft
+        </label>
+      )}
+    </span>
   );
 }
 

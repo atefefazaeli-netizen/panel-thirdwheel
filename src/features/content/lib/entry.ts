@@ -526,7 +526,8 @@ const singularOf = (plural: string) => plural.replace(/ies$/, 'y').replace(/s$/,
 /** "10 questions · 15–20 min"; without a count, the time alone. */
 export function metaLine(count: { n: number; label: string } | null, time: string): string {
   const t = time.trim();
-  if (!count || count.n <= 0) return t;
+  // Slots' reels aren't what the card counts (three every time): the time alone.
+  if (!count || count.n <= 0 || count.label === 'reels') return t;
   const [one, many] = META_NOUN[count.label] ?? [singularOf(count.label), count.label];
   const what = `${count.n} ${count.n === 1 ? one : many}`;
   return t ? `${what} · ${t}` : what;
