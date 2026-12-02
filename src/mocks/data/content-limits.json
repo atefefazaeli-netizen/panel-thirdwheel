@@ -274,6 +274,7 @@
      "field": "body.deck.ask",
      "label": "Question line",
      "rule": "one-line",
+     "default": "Who’s more likely to…",
      "optional": true,
      "figma": "one line",
      "severity": "error"
@@ -356,6 +357,7 @@
      "field": "body.deck.ask",
      "label": "Question line",
      "rule": "one-line",
+     "default": "Who’s more likely to…",
      "optional": true,
      "figma": "one line",
      "severity": "error"
@@ -1063,6 +1065,9 @@
     },
     {
      "field": "body.deck.challenges[].text",
+     "alt": [
+      "body.deck.challenges[]"
+     ],
      "label": "Challenge",
      "rule": "required",
      "figma": "per challenge: what to name (e.g. Name countries in Africa)",
@@ -1148,6 +1153,9 @@
     },
     {
      "field": "body.deck.words[].word",
+     "alt": [
+      "body.deck.words[]"
+     ],
      "label": "Word",
      "rule": "required",
      "figma": "per word: the word to draw",
