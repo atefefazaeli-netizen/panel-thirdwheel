@@ -40,15 +40,17 @@ export function templateFields(spec: ContentLimitsSpec, t: TemplateLimits, pilla
   // Owner, 30 Nov: each Never have I ever statement can name its own two answers ("I’d keep it" /
   // "I’d find the owner"); left empty, the app's Never / I have. Optional, both or neither; the app
   // shows them once it reads them (docs/CONTENT_ENTRY_SERVER_NEEDS.md › 11).
-  if (t.template === 'never-have-i-ever' && !own.some((f) => f.field.startsWith(`${NH_STATEMENTS}[].left`))) {
+  // Owner, 2 Dec: and a small top line. A server whose limits list doesn't name them yet still stores them.
+  if (t.template === 'never-have-i-ever') {
+    const missing = NH_ANSWER_FIELDS.filter((x) => !own.some((f) => f.field === x.field));
     const at = own.findIndex((f) => f.field === `${NH_STATEMENTS}[].q`);
-    own.splice(at < 0 ? own.length : at + 1, 0, ...NH_ANSWER_FIELDS);
+    if (missing.length) own.splice(at < 0 ? own.length : at + 1, 0, ...missing);
   }
   return [...detail, ...own];
 }
 
 const NH_STATEMENTS = 'body.deck.statements';
-/** The two per-statement answers: the panel's own fields, not (yet) in the server's limits list. */
+/** The per-statement answers and top line: the panel's own fields until the server's limits list names them. */
 export const NH_ANSWER_FIELDS: FieldLimit[] = [
   {
     field: `${NH_STATEMENTS}[].left`,
@@ -65,6 +67,14 @@ export const NH_ANSWER_FIELDS: FieldLimit[] = [
     severity: 'advice',
     optional: true,
     figma: 'Owner, 30 Nov: this statement’s right answer',
+  },
+  {
+    field: `${NH_STATEMENTS}[].overline`,
+    label: 'Top line',
+    rule: 'one-line',
+    severity: 'advice',
+    optional: true,
+    figma: 'Owner, 2 Dec: a small line above the statement',
   },
 ];
 

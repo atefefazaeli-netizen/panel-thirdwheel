@@ -18,6 +18,7 @@ import {
   storedHome,
   templatesFor,
   variantFor,
+  variantsFor,
   type PlacementChoice,
 } from './entry';
 import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
@@ -105,10 +106,15 @@ describe('content entry flow: templates by skin and tab', () => {
     expect(checked).toEqual(expect.arrayContaining(['rock-paper-scissors', 'outdoor', 'cook-together', 'date-slots']));
   });
 
-  it('Shelf, Partner picks and Act It Out are never created from here', () => {
+  it('Shelf is never created from here; Partner picks and Act It Out are ways to play (owner, 2 Dec)', () => {
     expect(variantFor(byN(14), 'light')).toBeNull();
-    expect(byN(6).variants.map((v) => v.template)).not.toContain('partner-picks');
-    expect(byN(7).variants.map((v) => v.template)).toEqual(['pick-a-card']);
+    expect(variantsFor(byN(6), 'light').map((v) => [v.template, v.variant])).toEqual([
+      ['open-answer', 'Side by side'],
+      ['partner-picks', 'Partner picks'],
+    ]);
+    expect(variantsFor(byN(6), 'spicy').map((v) => v.template)).toEqual(['open-answer', 'partner-picks']);
+    expect(variantsFor(byN(7), 'light').map((v) => v.template)).toEqual(['pick-a-card', 'act-it-out']);
+    expect(variantsFor(byN(7), 'spicy')).toEqual([]);
   });
 });
 

@@ -264,6 +264,15 @@ function PreviewNode({ node, root, indexes }: { node: FormNode; root: Record<str
     ) : null;
   if (node.kind === 'fixed')
     return <p className="text-[11px] text-[#626B7F]">{node.values.map((v) => fillTokens(v)).join(' · ')}</p>;
+  if (node.kind === 'choice') {
+    const v = typeof value === 'string' && value ? value : node.default;
+    const i = v === undefined ? -1 : node.values.indexOf(v);
+    return (
+      <p className="text-[11px] text-[#626B7F]">
+        {node.label}: {i >= 0 ? node.labels[i] : 'Not chosen'}
+      </p>
+    );
+  }
   const list = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : [];
   return (
     <section className="flex flex-col gap-1 border-b border-[#EAEFF6] pb-2 last:border-0">

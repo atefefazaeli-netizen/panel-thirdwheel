@@ -295,3 +295,81 @@ Production (owner, 2 Dec): server `9ffb9647`, panel v0.8.0 from `b27d39c`. This 
 3. **`catalog.interests`:** optional, at most 12 of those values, no repeats; else 400 `INVALID_CONTENT` "catalog.interests: up to 12 of the app's interests or interest groups". Travels with the snapshot; published to the app.
 4. **Ranking (rule 4), once the owner confirms it there:** listing the interest 2, its group 1, best of that and the category match; visibility, filters and preferences first. Otherwise store and publish only.
 5. **Advice:** dropping the 8 to 15 advice from `CONTENT_LIMITS` too (limits report, import) is the app chat's call with the owner.
+
+## 18. Template fields from Batch 1: 13 changes (owner, 2 Dec)
+
+Panel: `feature/content-fields-batch1`. The panel builds each template's form from `GET admin/content/limits`, so every field below is a limits-spec change on the server (the panel's mock spec carries the same rules). The server validates and publishes them; the app renders them.
+
+### A. Five generic additions to `FieldLimit` (panel and server checker)
+
+| Addition | Meaning |
+|---|---|
+| `rule: 'length'`, `max` | Text at most `max` characters (trimmed). |
+| `rule: 'choice'`, `values`, `labels` | The value is one of `values`; the panel shows `labels`. `optional`: absent means `default`. (Partner picks' ending.) |
+| `default` | Setting or choice: the value used when absent, and what a new item starts with. Text: what a new item starts with. Count: how many empty entries a new item starts with. |
+| `when: { field, is: string[] }` | The rule applies only when the value at `field` (an absolute path; a choice that is absent reads as its `default`) is one of `is`. The panel hides fields whose `when` is false. |
+| `maxFrom` | Count: the maximum comes from the number at that path (the mirror of `minFrom`). |
+
+### B. The 13 changes
+
+1. **Never have I ever: each card's own answers and a top line** (`never-have-i-ever`). Builds on section 11 (owner, 30 Nov); no Standard / Custom switch.
+   - `body.deck.statements[].left` and `.right`: optional, both or neither, length ≤ 20, one line. Empty: the app's Never / I have. Swipe left = `left`, swipe right = `right`; results compare by side, not by the word (WAR-Q08: "Hand back" / "Keep it").
+   - `body.deck.statements[].overline`: optional top line above the statement, length ≤ 40, one line.
+   - Until the server's limits list names them, the panel adds these three fields itself (the server already stores extra statement keys).
+2. **You or Me: question line** (`swipe-to-choose`, `spin-the-bottle`)
+   - `body.deck.ask`: optional, length ≤ 60, one line; a new item starts with "Who’s more likely to…".
+   - Absent (older items): the app shows its own line. Empty: no line, for cards that already include it.
+3. **Open answer: helper line** (`open-answer`)
+   - `body.deck.questions[].helper`: optional, length ≤ 80, one line. Shown under the question; empty shows nothing.
+4. **Partner picks: new items** (`partner-picks`)
+   - New items: deck type `partner-picks`, pillar `quiz`, kind `type-quiz`, catalog `screen` and `type` `partner-picks`. `boardOf` routes deck type `partner-picks` to this board (server and app `variants.ts`).
+   - When `body.deck.type` is `partner-picks`:
+     - `body.deck.prompts[].q`: required.
+     - `body.deck.prompts[].helper`: optional, ≤ 80.
+     - `body.deck.ending`: choice `favourite` / `lie` / `rule` ("Pick a favourite" / "Pick the lie" / "Pick one rule (saved to Our deal breakers)"), default `favourite`.
+   - At least 5 prompts (the existing rule).
+   - The three older items keep their own shapes and behaviour.
+5. **Act It Out: new items** (`act-it-out`)
+   - New items: deck type `act-it-out`, pillar `do`, kind `do-home` (like the other card games); `boardOf` routes deck type `act-it-out` (and G-1-07 by code, as today).
+   - Fields:
+     - `body.deck.prompts[].answer` (the words to act): at least 6, the existing rule.
+     - `body.deck.seconds` (seconds per turn): setting 15 to 120, default 45.
+6. **Pick a Card: rounds** (`pick-a-card`)
+   - `body.deck.rounds[]` replaces the flat `body.deck.cards` and the fixed 9 deals: 3 to 8 rounds, a new item starts with 5.
+   - `body.deck.rounds[].cards[]` with `tag` (required, ≤ 24) and `text` (required).
+   - `body.deck.perRound` (cards per round): setting 2 to 4, default 3. Every round needs exactly `perRound` cards (`minFrom` and `maxFrom`).
+   - **Migration needed:** older decks' flat `cards` go into rounds of 3, in order, with leftovers dropped into the last round; `rounds` was a number (9 deals) and becomes the list.
+7. **Timer challenge: per challenge** (`beat-the-clock`)
+   - `body.deck.challenges[]` becomes `{ text, rule?, target, seconds? }`:
+     - `text`: required.
+     - `rule`: optional, ≤ 60, one line ("Take turns. No repeats.").
+     - `target`: setting 1 to 99, required.
+     - `seconds`: setting 10 to 300, optional; it overrides the item's default.
+   - `body.deck.seconds`: the item default, setting 10 to 300, default 60.
+   - Rounds = the number of challenges (at least 1); the `minFrom: body.deck.rounds` rule and the fixed 60 go. Score = answers tapped vs `target`.
+   - **Migration needed:** a string challenge becomes `{ text, target: deck.target ?? 10 }`.
+8. **Draw & guess: wrong answers** (`draw-it`)
+   - `body.deck.words[]` becomes `{ word, decoys }`:
+     - `word`: required.
+     - `decoys`: exactly 3 wrong answers, each required (optional on older words).
+   - At least 6 words.
+   - **Guess behaviour:** the guesser taps one of 4 shuffled options (the word and its 3 decoys) and never types; the app's guess screen already works this way.
+   - **Migration needed:** a string word becomes `{ word }`.
+9. **Slots: 4 to 8 words per reel** (`date-slots`)
+   - `body.deck.reels[].words`: 4 to 8, replacing exactly 6. Reels can differ (6, 5, 5).
+10. **Spicy world: light games**
+    - `catalog.skin: 'light'` (new, optional) marks an item that plays its light board.
+    - A game with `skin: 'light'` can sit in the Spicy world (`category` or an `alsoPillars` entry `spicy`, with `only: 'spicy'`, so only adults with Spicy on see it). "has no spicy version" is not raised for it.
+    - The panel offers the Spicy world on Play for games with no Spicy version. No new templates.
+11. **Meta line: entered time**
+    - The entry asks for the item's time (`catalog.duration`, e.g. "15–20 min").
+    - The panel saves `catalog.meta` as "<count> <what> · <time>" ("10 questions · 15–20 min"; Pick a Card: "5 rounds"), and `catalog.minutes` as the upper number (20).
+    - The Catalog tab recomputes the meta line from the time and the item's count.
+12. **How it works: per item**
+    - `catalog.howItWorks`: optional, up to 3 lines, each 1 to 60 characters, one line, no repeats.
+    - Else 400 `INVALID_CONTENT` "catalog.howItWorks: up to 3 lines of 60 characters".
+    - The app shows them as the 3 How it works lines on the detail page; absent: the app's template steps.
+13. **Import: update by id**
+    - Data-entry ids ("WAR-Q01") import as `code: "WAR-Q01"` and `id: "war-q01"`. The same id or code again updates that item's draft instead of creating a new one.
+    - **Server:** an import item whose `code` matches an existing item updates that item, whatever its id. Items typed in the panel and imported later don't duplicate.
+    - The import page converts the data-entry JSON (mapping in the panel's import help).

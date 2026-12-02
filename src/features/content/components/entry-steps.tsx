@@ -21,7 +21,9 @@ import {
   TABS,
   templatesFor,
   TIME_WORDS,
+  entryTemplateOf,
   variantFor,
+  variantsFor,
   WHERE_WORDS,
   whereOptions,
   WHO_LABEL,
@@ -212,7 +214,7 @@ export function TemplateStep({
                   : null;
             const name =
               et.n === 4 && v ? `You or Me · ${skin === 'spicy' ? 'Spin the bottle' : 'Swipe to choose'}` : et.name;
-            const on = !!v && picked === v.template;
+            const on = !!v && variantsFor(et, skin).some((x) => x.template === picked);
             return (
               <button
                 key={et.n}
@@ -239,8 +241,53 @@ export function TemplateStep({
           })}
         </div>
       )}
+      {picked && <VariantPicker spec={spec} skin={skin} picked={picked} onPick={onPick} />}
       {picked && <TemplateFacts spec={spec} template={picked} />}
     </Step>
+  );
+}
+
+/** A template with more than one way to play (Open answer, Card deck): pick the way. */
+function VariantPicker({
+  spec,
+  skin,
+  picked,
+  onPick,
+}: {
+  spec: ContentLimitsSpec;
+  skin: Skin;
+  picked: string;
+  onPick: (apiTemplate: string) => void;
+}) {
+  const et = entryTemplateOf(picked);
+  const ways = et ? variantsFor(et, skin).filter((v) => v.variant) : [];
+  if (ways.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-medium" id="entry-variant-label">
+        Way to play
+      </p>
+      <div role="radiogroup" aria-labelledby="entry-variant-label" className="flex flex-wrap gap-2">
+        {ways.map((v) => {
+          const t = templateOf(spec, v.template);
+          const ok = !!t && 'recipe' in createRecipe(t);
+          return (
+            <Button
+              key={v.template}
+              type="button"
+              size="sm"
+              role="radio"
+              aria-checked={picked === v.template}
+              variant={picked === v.template ? 'default' : 'outline'}
+              disabled={!ok}
+              onClick={() => onPick(v.template)}
+            >
+              {v.variant}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

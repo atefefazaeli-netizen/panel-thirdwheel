@@ -11,6 +11,8 @@ export interface GuideVariant {
   /** The API template key (`TemplateLimits.template`). */
   template: string;
   skin?: 'light' | 'spicy';
+  /** A template with more than one way to play (owner, 2 Dec): the name of this one. */
+  variant?: string;
 }
 
 export interface GuideTemplate {
@@ -71,17 +73,22 @@ export const GUIDE_TEMPLATES: readonly GuideTemplate[] = [
     n: 6,
     name: 'Open answer',
     group: 'quiz',
-    what: 'A question answered in your own words, typed or by voice. Side by side.',
-    variants: skins('open-answer'),
-    note: 'Partner picks: edit Posting us online, Two Truths & a Lie or Pick-up Duel (each has its own behaviour).',
+    what: 'A question answered in your own words, typed or by voice. Side by side, or Partner picks: each writes their answers and the partner picks one.',
+    variants: [
+      ...skins('open-answer').map((v) => ({ ...v, variant: 'Side by side' })),
+      { label: 'Light', template: 'partner-picks', skin: 'light', variant: 'Partner picks' },
+      { label: 'Spicy', template: 'partner-picks', skin: 'spicy', variant: 'Partner picks' },
+    ],
   },
   {
     n: 7,
     name: 'Card deck',
     group: 'game',
-    what: 'Pick one of three face-down cards and both answer it out loud.',
-    variants: [{ label: 'Pick a Card', template: 'pick-a-card' }],
-    note: 'Act It Out: edit Charades: Our Memories.',
+    what: 'Pick a Card: rounds of face-down cards, pick one and both answer it out loud. Act It Out: act the word, your partner guesses.',
+    variants: [
+      { label: 'Pick a Card', template: 'pick-a-card', variant: 'Pick a Card' },
+      { label: 'Act It Out', template: 'act-it-out', variant: 'Act It Out' },
+    ],
   },
   {
     n: 8,
@@ -108,14 +115,14 @@ export const GUIDE_TEMPLATES: readonly GuideTemplate[] = [
     n: 11,
     name: 'Timer challenge',
     group: 'game',
-    what: 'Beat the Clock: one challenge, 60 seconds, name as many as you can.',
+    what: 'Beat the Clock: one challenge a round, each with its own rule, target and seconds.',
     variants: [{ label: 'Use this template', template: 'beat-the-clock' }],
   },
   {
     n: 12,
     name: 'Draw & guess',
     group: 'game',
-    what: 'One draws a word in 60 seconds, the other guesses.',
+    what: 'One draws a word in 60 seconds, the other picks it from four options.',
     variants: [{ label: 'Use this template', template: 'draw-it' }],
   },
   {

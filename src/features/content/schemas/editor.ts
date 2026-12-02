@@ -220,6 +220,10 @@ export function deckIssues(deckText: string, required: boolean, cards: readonly 
  * Never have I ever (owner, 30 Nov): a statement's own answers come as a pair, both or neither
  * (neither: the app's Never / I have). Checked live while typing, and again on save.
  */
+/** Deck lists whose entries can carry optional one-line extras (owner, 30 Nov and 2 Dec). */
+const OPTIONAL_LINE_LISTS = ['statements', 'questions', 'prompts', 'challenges'] as const;
+const OPTIONAL_LINE_KEYS = ['left', 'right', 'overline', 'helper', 'rule'] as const;
+
 export function answerPairIssues(raw: Json): { path: (string | number)[]; message: string }[] {
   const out: { path: (string | number)[]; message: string }[] = [];
   const statements = isObj(raw.deck) && Array.isArray(raw.deck.statements) ? raw.deck.statements : null;
@@ -504,25 +508,25 @@ export function formToSnapshot(
     if (recipe) Object.assign(catalog, recipeCatalog(recipe, isSpicy(catalog)));
     let raw: Json = v.raw;
     if (recipe?.deckType) raw = { ...raw, deck: { ...(isObj(raw.deck) ? raw.deck : {}), type: recipe.deckType } };
-    // Never have I ever: blank answers are left out (the app uses Never / I have).
-    if (isObj(raw.deck) && Array.isArray(raw.deck.statements))
-      raw = {
-        ...raw,
-        deck: {
-          ...raw.deck,
-          statements: raw.deck.statements.map((st) => {
+    // Optional lines on a deck's entries are left out when blank: Never have I ever's own answers
+    // (the app uses Never / I have) and top line, a question's helper line, a challenge's rule line.
+    if (isObj(raw.deck)) {
+      const deck: Json = { ...raw.deck };
+      for (const list of OPTIONAL_LINE_LISTS)
+        if (Array.isArray(deck[list]))
+          deck[list] = (deck[list] as unknown[]).map((st) => {
             if (!isObj(st)) return st;
             const out: Json = { ...st };
-            for (const k of ['left', 'right'])
+            for (const k of OPTIONAL_LINE_KEYS)
               if (typeof out[k] === 'string') {
                 const v = (out[k] as string).trim();
                 if (v) out[k] = v;
                 else delete out[k];
               }
             return out;
-          }),
-        },
-      };
+          });
+      raw = { ...raw, deck };
+    }
     if (Array.isArray(raw.cards))
       raw = {
         ...raw,

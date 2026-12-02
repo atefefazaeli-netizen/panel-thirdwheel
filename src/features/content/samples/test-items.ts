@@ -231,8 +231,8 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       deck: {
         type: 'V-NH',
         statements: [
-          q('slept in an airport'),
-          q('missed a flight'),
+          { q: 'slept in an airport', overline: 'Travel stories' },
+          { q: 'found a wallet on a train', left: 'Hand back', right: 'Keep it' },
           q('got lost in a city without a map'),
           q('eaten something I couldn’t name'),
           q('travelled alone'),
@@ -280,8 +280,8 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       deck: {
         type: 'V-TX',
         questions: [
-          q('What made you smile this week?'),
-          q('What is a small thing I do that you love?'),
+          { q: 'What made you smile this week?', helper: 'Something small counts.' },
+          { q: 'What is a small thing I do that you love?', helper: 'Finish the sentence in your own words.' },
           q('What song takes you straight back to being a teenager?'),
           q('What would your perfect lazy day look like?'),
           q('What is something you’d like to learn this year?'),
@@ -314,6 +314,35 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       },
     },
   ),
+  // 6 · Open answer › Partner picks (owner, 2 Dec: new items from the template)
+  quiz(
+    'partner-picks',
+    'Partner picks: Our rules',
+    'type-quiz',
+    {
+      category: 'us',
+      sub: 'Rules of Us',
+      screen: 'partner-picks',
+      type: 'partner-picks',
+      meta: '5 questions · 10–15 min',
+      minutes: 15,
+      duration: '10–15 min',
+    },
+    {
+      intro: 'Write three short answers to each question; your partner picks one rule to keep.',
+      deck: {
+        type: 'partner-picks',
+        ending: 'rule',
+        prompts: [
+          { q: 'What should we never do when we argue?', helper: 'Three short lines.' },
+          { q: 'How do we share the chores?' },
+          { q: 'What is our rule for phones at dinner?' },
+          { q: 'How do we spend money we didn’t plan for?' },
+          { q: 'What do we do when one of us needs space?', helper: 'Keep it kind.' },
+        ],
+      },
+    },
+  ),
   // 7 · Card deck (Pick a Card)
   game(
     'card-deck',
@@ -323,19 +352,64 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       intro: 'Three cards face down. Pick one and you both answer it out loud.',
       deck: {
         type: 'pick-a-card',
-        cards: [
-          { tag: 'Ten years out', text: 'Describe a perfectly ordinary Tuesday, ten years from now.' },
-          { tag: 'Make your case', text: 'Pick a city to live in for one year and sell it.' },
-          { tag: 'Start this year', text: 'Name one tradition you want us to start this year.' },
-          { tag: 'Bucket list', text: 'One thing we have to do before we are fifty.' },
-          { tag: 'Home', text: 'Describe the kitchen of our dream home.' },
-          { tag: 'Tiny promise', text: 'Promise one small thing you will do for us next month.' },
-          { tag: 'Big dream', text: 'If money were no object, what would we do next year?' },
-          { tag: 'Adventure', text: 'Where should our next real adventure be?' },
-          { tag: 'Skills', text: 'What should we learn to do together?' },
-          { tag: 'Weekends', text: 'Describe our perfect weekend in the future.' },
-          { tag: 'Pets', text: 'Which animal would we adopt and what would we name it?' },
-          { tag: 'Old age', text: 'What will we still be laughing about when we are old?' },
+        perRound: 3,
+        rounds: [
+          {
+            cards: [
+              { tag: 'Ten years out', text: 'Describe a perfectly ordinary Tuesday, ten years from now.' },
+              { tag: 'Make your case', text: 'Pick a city to live in for one year and sell it.' },
+              { tag: 'Start this year', text: 'Name one tradition you want us to start this year.' },
+            ],
+          },
+          {
+            cards: [
+              { tag: 'Bucket list', text: 'One thing we have to do before we are fifty.' },
+              { tag: 'Home', text: 'Describe the kitchen of our dream home.' },
+              { tag: 'Tiny promise', text: 'Promise one small thing you will do for us next month.' },
+            ],
+          },
+          {
+            cards: [
+              { tag: 'Big dream', text: 'If money were no object, what would we do next year?' },
+              { tag: 'Adventure', text: 'Where should our next real adventure be?' },
+              { tag: 'Skills', text: 'What should we learn to do together?' },
+            ],
+          },
+          {
+            cards: [
+              { tag: 'Weekends', text: 'Describe our perfect weekend in the future.' },
+              { tag: 'Pets', text: 'Which animal would we adopt and what would we name it?' },
+              { tag: 'Old age', text: 'What will we still be laughing about when we are old?' },
+            ],
+          },
+          {
+            cards: [
+              { tag: 'Rituals', text: 'Which small ritual should we never give up?' },
+              { tag: 'Next chapter', text: 'What is the next chapter for us, in one sentence?' },
+              { tag: 'Letter', text: 'What would you write to us in a letter opened in ten years?' },
+            ],
+          },
+        ],
+      },
+    },
+  ),
+  // 7 · Card deck (Act It Out, owner 2 Dec: new decks from the template)
+  game(
+    'act-it-out',
+    'Act It Out: Our year',
+    { screen: 'act-it-out' },
+    {
+      intro: 'Act out the word without speaking; your partner guesses before the time runs out.',
+      deck: {
+        type: 'act-it-out',
+        seconds: 45,
+        prompts: [
+          { answer: 'Meeting the parents' },
+          { answer: 'Our first trip' },
+          { answer: 'Moving in' },
+          { answer: 'Burning dinner' },
+          { answer: 'Missing the train' },
+          { answer: 'The rainy picnic' },
         ],
       },
     },
@@ -415,7 +489,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       },
     },
   ),
-  // 11 · Timer challenge (the app plays 6 rounds unless the deck says otherwise: one challenge each)
+  // 11 · Timer challenge (owner, 2 Dec: one round per challenge, each with its own rule, target and seconds)
   game(
     'timer',
     'Timer challenge: Us',
@@ -424,13 +498,14 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       intro: 'One challenge, sixty seconds: name as many as you can together.',
       deck: {
         type: 'beat-the-clock',
+        seconds: 60,
         challenges: [
-          'Name things you love about each other. Take turns. No repeats.',
-          'Name places we have been together.',
-          'Name films we have watched together.',
-          'Name foods we both love.',
-          'Name songs that remind you of us.',
-          'Name things we want to do this year.',
+          { text: 'Name things you love about each other.', rule: 'Take turns. No repeats.', target: 10 },
+          { text: 'Name places we have been together.', target: 8 },
+          { text: 'Name films we have watched together.', rule: 'Titles only.', target: 6, seconds: 45 },
+          { text: 'Name foods we both love.', target: 10 },
+          { text: 'Name songs that remind you of us.', target: 5, seconds: 90 },
+          { text: 'Name things we want to do this year.', target: 8 },
         ],
       },
     },
@@ -445,14 +520,12 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
       deck: {
         type: 'draw-it',
         words: [
-          'Our first date',
-          'Moving day',
-          'The dog we want',
-          'Our wedding cake',
-          'A lazy Sunday',
-          'Your snoring',
-          'Our dream house',
-          'A picnic in the rain',
+          { word: 'Our first date', decoys: ['Moving day', 'A road trip', 'A birthday party'] },
+          { word: 'Moving day', decoys: ['A house party', 'Spring cleaning', 'A yard sale'] },
+          { word: 'The dog we want', decoys: ['A cat nap', 'The zoo', 'A pony ride'] },
+          { word: 'Our wedding cake', decoys: ['A birthday cake', 'A pizza', 'A tower'] },
+          { word: 'A lazy Sunday', decoys: ['A snow day', 'A picnic', 'Movie night'] },
+          { word: 'Your snoring', decoys: ['A thunderstorm', 'A lion', 'A train'] },
         ],
       },
     },

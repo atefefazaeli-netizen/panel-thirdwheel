@@ -226,20 +226,28 @@ export const extraTabs = (t: EntryTemplate): Tab[] => {
   return TABS.filter((k) => k !== home && (k === t.home || t.also.includes(k)));
 };
 
-/** The API template key a guide template opens for a skin, or null when it has no such skin. */
-export function variantFor(t: GuideTemplate, skin: Skin): { template: string; label: string } | null {
-  if (!t.variants.length) return null;
-  const own = t.variants.find((v) => v.skin === skin);
-  if (own) return { template: own.template, label: own.label };
+/** Every way a guide template plays on this skin (Open answer: Side by side, Partner picks), first is the default. */
+export function variantsFor(t: GuideTemplate, skin: Skin): { template: string; label: string; variant?: string }[] {
+  if (!t.variants.length) return [];
+  const pick = (v: GuideTemplate['variants'][number]) => ({
+    template: v.template,
+    label: v.label,
+    ...(v.variant ? { variant: v.variant } : {}),
+  });
+  const own = t.variants.filter((v) => v.skin === skin);
+  if (own.length) return own.map(pick);
   // You or Me: one template per skin, named in the label.
   if (t.n === 4) {
     const v = t.variants[skin === 'light' ? 0 : 1];
-    return v ? { template: v.template, label: v.label } : null;
+    return v ? [pick(v)] : [];
   }
   // Templates without a skin choice are Light only.
-  return skin === 'light' && !t.variants.some((v) => v.skin)
-    ? { template: t.variants[0]!.template, label: t.variants[0]!.label }
-    : null;
+  return skin === 'light' && !t.variants.some((v) => v.skin) ? t.variants.map(pick) : [];
+}
+
+/** The API template key a guide template opens for a skin, or null when it has no such skin. */
+export function variantFor(t: GuideTemplate, skin: Skin): { template: string; label: string } | null {
+  return variantsFor(t, skin)[0] ?? null;
 }
 
 /** Templates listed under a tab for a skin: the ones whose guide home or extra tabs include it. */

@@ -234,7 +234,10 @@ function deckSize(body: unknown): number | null {
     case 'scratch-and-do':
       return len(d.dares);
     case 'pick-a-card':
-      return len(d.cards);
+      // Owner, 2 Dec: rounds of cards; older flat decks still count their cards.
+      return Array.isArray(d.rounds)
+        ? d.rounds.reduce<number>((n, r) => n + len(isObj(r) ? r.cards : undefined), 0)
+        : len(d.cards);
     case 'beat-the-clock':
       return len(d.challenges);
     default:

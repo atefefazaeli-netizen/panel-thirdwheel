@@ -125,7 +125,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     const box = screen.getByLabelText(/^One statement per line/);
     expect(box).toHaveAttribute(
       'placeholder',
-      'Statement | Swipe left answer (empty: Never) | Swipe right answer (empty: I have)',
+      'Statement | Swipe left answer (empty: Never) | Swipe right answer (empty: I have) | Top line',
     );
     await user.click(box);
     await user.paste(
@@ -478,14 +478,33 @@ describe('content entry flow (owner, 27 Nov)', () => {
     const send = screen.getByRole('button', { name: 'Create and send for review' });
     expect(send).toBeDisabled();
     await user.click(screen.getByText('Paste several at once'));
-    await user.click(screen.getByLabelText(/^One word per line/));
-    await user.paste('Our first flat\nThe airport\nMoving day\nThe beach\nMeeting the parents\nThe proposal');
+    // Owner, 2 Dec: each word with its 3 wrong answers; the guesser picks from the four.
+    const box = screen.getByLabelText(/^One word per line/);
+    expect(box).toHaveAttribute('placeholder', 'Word | Wrong answer 1 | Wrong answer 2 | …');
+    await user.click(box);
+    await user.paste(
+      [
+        'Our first flat | A hotel | A tent | A castle',
+        'The airport | A train station | A bus stop | A port',
+        'Moving day | A yard sale | A party | Spring cleaning',
+        'The beach | A pool | A lake | A desert',
+        'Meeting the parents | A job interview | A dinner party | A wedding',
+        'The proposal',
+      ].join('\n'),
+    );
     await user.click(screen.getByRole('button', { name: /^Add 6/ }));
+    // The last word has no wrong answers yet: it blocks.
+    expect((await screen.findAllByText('Wrong answer: required.')).length).toBeGreaterThan(0);
+    expect(send).toBeDisabled();
+    for (const [i, wrong] of ['A birthday', 'A promotion', 'A graduation'].entries())
+      await user.type(screen.getAllByLabelText(`Wrong answer ${i + 1}`)[5]!, wrong);
     await waitFor(() => expect(send).toBeEnabled());
     // Our league and relationship stage wait for the server (docs/CONTENT_ENTRY_SERVER_NEEDS.md).
     expect(screen.queryByText(/Our league|Most relevant for couples/)).toBeNull();
     await user.click(send);
     await waitFor(() => expect(db().content.items.get('test-our-places')?.draft?.state).toBe('in_review'));
+    const words = (db().content.items.get('test-our-places')!.draft!.snapshot.body.deck as { words: unknown[] }).words;
+    expect(words[0]).toEqual({ word: 'Our first flat', decoys: ['A hotel', 'A tent', 'A castle'] });
   });
 
   it('a template with no Spicy skin is not offered on Spicy, and Shelf has nothing to enter', async () => {
