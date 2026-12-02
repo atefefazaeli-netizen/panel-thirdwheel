@@ -15,6 +15,7 @@ import { parseJson } from '@/lib/json';
 import { useImportCheck, useImportContent } from '../api/queries';
 import type { ContentImportItemResult, ContentImportResult } from '../api/types';
 import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
+import { isDroppedAdviceLine } from '../lib/limits';
 import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
 import { parseImport, type ImportRow } from '../schemas/import';
 
@@ -285,14 +286,15 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
             ? `replaces its draft (${STATE_LABEL[result.replacedDraft]})`
             : 'becomes its draft in review'
         }`;
+  const limitLines = (result.limits ?? []).filter((l) => !isDroppedAdviceLine(l));
   return (
     <span className="flex flex-col gap-0.5">
       <span className={result.status === 'updated' ? 'text-xs text-warning' : 'text-xs text-success'}>{what}</span>
       {held}
-      {result.limits?.length ? (
+      {limitLines.length ? (
         <span className="flex flex-col text-xs text-destructive" aria-label="Content limits">
           <span>Breaks its template: approval refuses it until fixed</span>
-          {result.limits.map((l) => (
+          {limitLines.map((l) => (
             <span key={l} className="font-mono">
               {l}
             </span>

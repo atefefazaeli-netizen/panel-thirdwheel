@@ -278,3 +278,20 @@ Panel: `fix/cook-together-minutes` (`0e85765`) and `feature/recipe-order`. Serve
 **Server (app/server chat, 1 Dec): done on `claude/compassionate-mayer-as4h2y` @ `9ffb9647`**
 1. **Region from the countries (`9ffb9647`):** a valid stored region wins; else the first place in `mealBank.from` that `regionOf` maps; else no region, the recipe is kept with no region points.
 2. **List rows (`3d6ca763`):** `order` and `sub` on every summary (same snapshot as the title), optional exact `sub` query. Migration `20261201-10-content-sub-order` fills older rows (runs with `npm run migrate`); until it runs, older recipes don't show in Recipe order.
+
+## 17. Interests on every item, no question-count advice, Connect again (owner, 2 Dec)
+
+Production (owner, 2 Dec): server `9ffb9647`, panel v0.8.0 from `b27d39c`. This is the next release.
+
+**Built in the panel** (`feature/interests-and-advice`)
+- **Interests it suits:** `catalog.interests`, optional, on every new entry (Ranking step) and every item's Catalog › Tags. Multi-select chips of the app's onboarding interests, plus "Any <group>" for a whole group (REA-G16 → `Creative`). At most 12, no repeats; empty = key left out, so items without interests are unchanged. Cook together recipes pick them in the meal box, which saves `body.mealBank.tags` (dish suggestions) and `catalog.interests`.
+- **One list, no copy (owner, 2 Dec):** the panel reads the interests from the server (`GET admin/content/interests`); it keeps no list of its own (the mock API's fixture is for dev and tests only). On a server without the route the field says "Interests need the server update", keeps saved values, and sends nothing new.
+- **No advice on question counts:** the advice-only 8 to 15 rules are hidden in the entry flow, the item editor, the server check panel and import results; 6 or 7 questions show nothing. Every rule a template needs to work (5 to 20 and the rest) stays.
+- **Connect again:** selectable on Quiz in the entry flow and item editor (slug `clear-air`). Items on clinical hold keep the held-content warning; approving needs the reviewer's acknowledgement. Nothing removes a hold or publishes held content automatically.
+
+**Contract asked of the app/server chat (2 Dec)**
+1. **One source:** a single backend copy of the app's `INTEREST_GROUPS` (today it also lives in `couple-rank.ts`) with a test that fails when it differs from `src/features/onboarding/data/interests.ts`.
+2. **`GET admin/content/interests`** (`content.read`) → `{ groups: [{ name, items: string[] }] }`, the app's order and exact spelling. Values: the interest label, or the group name for a whole group.
+3. **`catalog.interests`:** optional, at most 12 of those values, no repeats; else 400 `INVALID_CONTENT` "catalog.interests: up to 12 of the app's interests or interest groups". Travels with the snapshot; published to the app.
+4. **Ranking (rule 4), once the owner confirms it there:** listing the interest 2, its group 1, best of that and the category match; visibility, filters and preferences first. Otherwise store and publish only.
+5. **Advice:** dropping the 8 to 15 advice from `CONTENT_LIMITS` too (limits report, import) is the app chat's call with the owner.

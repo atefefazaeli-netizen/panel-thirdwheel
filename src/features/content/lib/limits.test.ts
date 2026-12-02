@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import specJson from '@/mocks/data/content-limits.json';
 import {
+  isDroppedAdvice,
+  isDroppedAdviceLine,
+  withoutDroppedAdvice,
   boardOf,
   checkLimits,
   concrete,
@@ -266,5 +269,19 @@ describe('the template form comes from the spec’s field paths', () => {
     expect(next).toEqual({ a: 1, deck: { type: 'x', z: true, words: ['a', 'b'] } });
     expect(Object.keys(next.deck)).toEqual(['type', 'z', 'words']);
     expect(body.deck.words).toEqual(['a']);
+  });
+});
+
+describe('dropped advice (owner, 2 Dec)', () => {
+  it('drops the 8 to 15 question advice and keeps the hard limits', () => {
+    const spec = withoutDroppedAdvice(specJson as unknown as ContentLimitsSpec);
+    const fields = spec.templates.flatMap((t) => t.fields);
+    expect(fields.some((f) => f.severity === 'advice' && f.min === 8 && f.max === 15)).toBe(false);
+    expect(fields.some((f) => f.severity === 'error' && f.rule === 'count' && f.min === 5 && f.max === 20)).toBe(true);
+    expect(isDroppedAdviceLine('body.cards: 8 to 15 questions, has 6.')).toBe(true);
+    expect(isDroppedAdviceLine('body.cards: 5 to 20 questions, has 3.')).toBe(false);
+    // A 6-question quiz: the server's advice issue is dropped, a real limit is kept.
+    expect(isDroppedAdvice({ severity: 'advice', rule: 'count', min: 8, max: 15 })).toBe(true);
+    expect(isDroppedAdvice({ severity: 'error', rule: 'count', min: 5, max: 20 })).toBe(false);
   });
 });
