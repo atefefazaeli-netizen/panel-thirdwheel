@@ -85,13 +85,14 @@ describe('review queue: Figma drafts and content limits', () => {
 
   it('409 DECK_TOO_SHORT comes first for a board under 5 cards', async () => {
     const user = userEvent.setup();
-    renderRoute('/review?id=beat-the-clock', { roles: ['content_reviewer'] });
+    // Family Duty has 4 statements. (Beat the Clock has no deck minimum since 2 Dec: one round per challenge.)
+    renderRoute('/review?id=you-or-me-family-duty', { roles: ['content_reviewer'] });
     await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Approve and publish' });
     await user.click(within(dialog).getByRole('button', { name: 'Approve and publish' }));
     expect(await screen.findByText('Not approved: the deck is too short')).toBeInTheDocument();
-    expect(screen.getByText('This deck has 1 card. Add at least 5 before it goes live.')).toBeInTheDocument();
-    expect(db().content.items.get('beat-the-clock')!.draft?.state).toBe('in_review');
+    expect(screen.getByText('This deck has 4 cards. Add at least 5 before it goes live.')).toBeInTheDocument();
+    expect(db().content.items.get('you-or-me-family-duty')!.draft?.state).toBe('in_review');
   });
 
   it('a clinician can send a draft back with a note', async () => {

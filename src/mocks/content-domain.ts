@@ -228,9 +228,8 @@ function deckSize(body: unknown): number | null {
     case 'roll-and-play':
       return Math.min(len(d.actions), len(d.topics));
     case 'date-slots':
-      return Array.isArray(d.reels) && d.reels.length
-        ? Math.min(...d.reels.map((r) => len(isObj(r) ? r.words : undefined)))
-        : 0;
+      // Owner, 2 Dec: reels hold 4 to 8 words each (the limits check that), so the deck counts them all.
+      return Array.isArray(d.reels) ? d.reels.reduce<number>((n, r) => n + len(isObj(r) ? r.words : undefined), 0) : 0;
     case 'scratch-and-do':
       return len(d.dares);
     case 'pick-a-card':
@@ -239,7 +238,8 @@ function deckSize(body: unknown): number | null {
         ? d.rounds.reduce<number>((n, r) => n + len(isObj(r) ? r.cards : undefined), 0)
         : len(d.cards);
     case 'beat-the-clock':
-      return len(d.challenges);
+      // Owner, 2 Dec: one round per challenge; the limits ask for at least 1, so no deck minimum here.
+      return null;
     default:
       return null;
   }

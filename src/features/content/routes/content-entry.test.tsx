@@ -39,6 +39,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
 
     // Content.
     await user.type(screen.getByLabelText(/^Title/), 'Weekend us');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     expect(screen.getByText('test-weekend-us')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Description/), '5 quick picks about our weekends');
     // Order (owner, 1 Dec): on every item, its place in its Explore tab.
@@ -103,7 +104,10 @@ describe('content entry flow (owner, 27 Nov)', () => {
       time: 'weekend',
       play: 'one-phone',
       screen: 'Quiz 4',
-      minutes: 5,
+      // Owner, 2 Dec: the time as typed, the meta line with the count, minutes the upper number.
+      duration: '10–15 min',
+      meta: '5 questions · 10–15 min',
+      minutes: 15,
     });
     expect(item.draft!.snapshot.catalog).not.toHaveProperty('only');
     const cards = item.draft!.snapshot.body.cards as { text: string; pick: string[] }[];
@@ -120,6 +124,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=never-have-i-ever&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Never Have I Ever' }));
     await user.type(screen.getByLabelText(/^Title/), 'Honest moments');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     await user.type(screen.getByLabelText(/^Description/), 'Five honest moments');
     await user.click(screen.getByText('Paste several at once'));
     const box = screen.getByLabelText(/^One statement per line/);
@@ -185,6 +190,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Who sees it' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Just Imagine' }));
     await user.type(screen.getByLabelText(/^Title/), 'Late ideas');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(db().content.items.has('test-late-ideas')).toBe(true));
     expect(db().content.items.get('test-late-ideas')!.draft!.snapshot.catalog).toMatchObject({
@@ -201,6 +207,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
     await user.type(screen.getByLabelText(/^Title/), 'Weekend wishes');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(db().content.items.has('test-weekend-wishes')).toBe(true));
     expect(db().content.items.get('test-weekend-wishes')!.draft!.snapshot.catalog).toMatchObject({
@@ -232,6 +239,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.getByRole('switch', { name: 'Also show on Play' })).toBeChecked();
     expect(screen.queryByRole('switch', { name: 'Also show on Do' })).toBeNull();
     await user.type(screen.getByLabelText(/^Title/), 'Ten years out');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     expect(within(checks()).getByText('Where it shows: pick a world on Play, or switch Play off.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
     await user.click(within(screen.getByRole('group', { name: 'Play world' })).getByRole('button', { name: 'Us two' }));
@@ -383,6 +391,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       await user.click(within(audience).getByRole('radio', { name: label }));
       await user.click(screen.getByRole('button', { name: 'Bucket List' }));
       await user.type(screen.getByLabelText(/^Title/), id.replace('test-', '').replace(/-/g, ' '));
+      await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
       await user.click(screen.getByRole('button', { name: 'Create draft' }));
       await waitFor(() => expect(db().content.items.has(id)).toBe(true));
       const catalog = db().content.items.get(id)!.draft!.snapshot.catalog;
@@ -405,6 +414,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     await user.click(warm);
     await user.click(warm);
     await user.type(screen.getByLabelText(/^Title/), 'Easy picks');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     await user.type(screen.getByLabelText(/^Description/), 'Easy picks to start');
     await user.click(screen.getByRole('button', { name: 'Add question' }));
     await user.type(screen.getByLabelText(/^Question/), 'Tea or coffee?');
@@ -433,6 +443,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
     await user.type(screen.getByLabelText(/^Title/), 'Trips we dream about');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     expect(screen.getByText('No image yet')).toBeInTheDocument();
     // Only PNG, JPEG or WebP.
     // (the file picker only offers those; a dropped or forced file is checked too)
@@ -462,6 +473,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=hold-the-heart&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Bucket List' }));
     await user.type(screen.getByLabelText(/^Title/), 'No picture');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5])], 'x.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText('Choose an image'), png);
     expect(await screen.findByRole('alert')).toHaveTextContent('Image upload isn’t on this server yet');
@@ -475,6 +487,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=draw-it&skin=light', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('button', { name: 'Laughs' }));
     await user.type(screen.getByLabelText(/^Title/), 'Our places');
+    await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     const send = screen.getByRole('button', { name: 'Create and send for review' });
     expect(send).toBeDisabled();
     await user.click(screen.getByText('Paste several at once'));

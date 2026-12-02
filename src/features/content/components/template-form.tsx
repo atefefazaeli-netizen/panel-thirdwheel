@@ -26,6 +26,7 @@ import {
   isSpicy,
   issuesByPath,
   lengthHint,
+  playsLight,
   MODE_LABEL,
   pathKeys,
   setAt,
@@ -579,8 +580,12 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t.spicy === 'only' ? 'Spicy only' : 'Light only (no spicy version)'}
-          {spicy !== (t.spicy === 'only') && !readOnly && (
+          {t.spicy === 'only'
+            ? 'Spicy only'
+            : playsLight(catalog) && spicy
+              ? 'Light, in the Spicy world (adults with Spicy on)'
+              : 'Light only (no spicy version)'}
+          {spicy !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
             <Button type="button" variant="link" size="sm" onClick={() => setSpicy(t.spicy === 'only')}>
               {t.spicy === 'only' ? 'Make it Spicy' : 'Make it light'}
             </Button>

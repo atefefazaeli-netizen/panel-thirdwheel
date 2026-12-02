@@ -34,6 +34,8 @@ import { TemplateForm } from '../components/template-form';
 import { DishFields } from '../components/dish-fields';
 import { InterestsField } from '../components/interests-field';
 import { OrderField } from '../components/order-field';
+import { HowItWorksField } from '../components/how-it-works-field';
+import { MetaTimeField } from '../components/meta-time-field';
 import { MealBankFields } from '../components/meal-bank-fields';
 import { dishProblems } from '../hooks/use-meal-bank';
 import { useTemplateIssues } from '../hooks/use-template-issues';
@@ -85,6 +87,9 @@ import {
 import { slugify } from '../schemas/new-item';
 
 const route = getRouteApi('/_app/content/new');
+
+/** Quizzes and games ask for their time (owner, 2 Dec); recipes ask for minutes, Outdoor for its band. */
+const asksTime = (et: EntryTemplate) => et.placement !== 'cook' && et.placement !== 'outdoor';
 
 /**
  * New content (owner, 27 Nov, "Content entry flow" v2): skin, template, where it shows, who sees it,
@@ -227,6 +232,7 @@ function EntryForm({
     form.setValue('catalog.audience', audienceValue(audience), opts);
     form.setValue('catalog.where', where, opts);
     form.setValue('catalog.only', onlyFor(skin, placement, et, who) as EditorValues['catalog']['only'], opts);
+    form.setValue('catalog.skin', cat.skin === 'light' ? 'light' : null, opts);
   }, [et, skin, placement, where, who, audience, form]);
 
   const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time'] });
@@ -274,8 +280,10 @@ function EntryForm({
             <ContentImageField />
             {et.placement === 'outdoor' && <OutdoorFields />}
             {et.placement === 'cook' && <CookTimeField />}
+            {asksTime(et) && <MetaTimeField template={t} required />}
             {et.placement === 'cook' && <DishFields />}
             <OrderField recipe={et.placement === 'cook'} />
+            <HowItWorksField />
             <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields origin={false} />}
           </Step>
@@ -440,6 +448,7 @@ function ReviewAndSave({
   const only = useWatch({ control, name: 'catalog.only' });
   const price = useWatch({ control, name: 'catalog.price' });
   const minutes = useWatch({ control, name: 'catalog.minutes' });
+  const duration = useWatch({ control, name: 'catalog.duration' });
   const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
   const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
 
@@ -452,6 +461,7 @@ function ReviewAndSave({
     ...pairs,
     ...(et.placement === 'outdoor' && price == null ? ['Budget for two: pick Free or enter an amount.'] : []),
     ...(et.placement === 'cook' && !minutes ? ['Cooking time: enter the minutes, start to finish.'] : []),
+    ...(asksTime(et) && !duration?.trim() ? ['Time it takes: enter it, like “15–20 min”.'] : []),
     ...(et.placement === 'cook' ? dishProblems(raw?.mealBank) : []),
     ...(otherErrors(formState.errors) && title.trim() && !placeErrors.length
       ? ['Some content can’t be saved yet: see the fields marked in red.']

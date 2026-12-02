@@ -317,7 +317,7 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
    - `body.deck.statements[].overline`: optional top line above the statement, length ≤ 40, one line.
    - Until the server's limits list names them, the panel adds these three fields itself (the server already stores extra statement keys).
 2. **You or Me: question line** (`swipe-to-choose`, `spin-the-bottle`)
-   - `body.deck.ask`: optional, length ≤ 60, one line; a new item starts with "Who’s more likely to…".
+   - `body.deck.ask` (the key the sample test items and the Figma drafts already carry): optional, length ≤ 60, one line; a new item starts with "Who’s more likely to…".
    - Absent (older items): the app shows its own line. Empty: no line, for cards that already include it.
 3. **Open answer: helper line** (`open-answer`)
    - `body.deck.questions[].helper`: optional, length ≤ 80, one line. Shown under the question; empty shows nothing.
@@ -357,14 +357,23 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
    - **Migration needed:** a string word becomes `{ word }`.
 9. **Slots: 4 to 8 words per reel** (`date-slots`)
    - `body.deck.reels[].words`: 4 to 8, replacing exactly 6. Reels can differ (6, 5, 5).
+
+   **The deck minimum (`DECK_TOO_SHORT`, 5 cards) has to follow these:**
+   - Slots: count all words across the reels, not the shortest reel, or a 4-word reel can't go live.
+   - Pick a Card: count the cards across the rounds.
+   - Timer: no deck minimum (one round per challenge, at least 1).
+   - The panel's mock does this.
 10. **Spicy world: light games**
     - `catalog.skin: 'light'` (new, optional) marks an item that plays its light board.
     - A game with `skin: 'light'` can sit in the Spicy world (`category` or an `alsoPillars` entry `spicy`, with `only: 'spicy'`, so only adults with Spicy on see it). "has no spicy version" is not raised for it.
     - The panel offers the Spicy world on Play for games with no Spicy version. No new templates.
+    - In the entry flow, picking it sets `only: 'spicy'`, `skin: 'light'` and an `alsoPillars` entry for Play › Spicy.
+    - The Content tab then reads "Light, in the Spicy world".
 11. **Meta line: entered time**
-    - The entry asks for the item's time (`catalog.duration`, e.g. "15–20 min").
+    - The entry asks for "Time it takes" on every quiz and game (`catalog.duration`, e.g. "15–20 min"; required to save a new one).
     - The panel saves `catalog.meta` as "<count> <what> · <time>" ("10 questions · 15–20 min"; Pick a Card: "5 rounds"), and `catalog.minutes` as the upper number (20).
-    - The Catalog tab recomputes the meta line from the time and the item's count.
+    - The Catalog tab recomputes the meta line when the time or the count changes. Opening an item changes nothing, so older hand-written meta lines stay until edited.
+    - Partner picks counts "questions", Act It Out "words".
 12. **How it works: per item**
     - `catalog.howItWorks`: optional, up to 3 lines, each 1 to 60 characters, one line, no repeats.
     - Else 400 `INVALID_CONTENT` "catalog.howItWorks: up to 3 lines of 60 characters".
@@ -372,4 +381,16 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
 13. **Import: update by id**
     - Data-entry ids ("WAR-Q01") import as `code: "WAR-Q01"` and `id: "war-q01"`. The same id or code again updates that item's draft instead of creating a new one.
     - **Server:** an import item whose `code` matches an existing item updates that item, whatever its id. Items typed in the panel and imported later don't duplicate.
-    - The import page converts the data-entry JSON (mapping in the panel's import help).
+    - **Panel:** before the check and the import, the panel looks up each code (list search, exact match) and sends the existing item's id, so it updates that item even on a server without code matching. The preview shows "Updates the item with this code".
+    - **Keys the import maps** (only where the item doesn't already say it):
+      - `title` → `catalog.title`
+      - `description` → `body.intro`
+      - `image` → `catalog.photo`
+      - `interests` → `catalog.interests`
+      - `time` → `catalog.duration` and `minutes`
+      - `how_it_works` → `catalog.howItWorks`
+    - **Still open:** the rest of the Batch 1 file's shape (skin, worlds, per-template fields) needs the file itself.
+
+**Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
+- Pick a Card: 6 cards become 2 rounds of 3.
+- Beat the Clock: its one challenge becomes `{ text, target: 10 }`, and `rounds` is dropped.

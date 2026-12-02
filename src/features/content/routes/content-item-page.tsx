@@ -306,6 +306,7 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
                   kind={item.kind}
                   pillar={item.pillar}
                   templateMode={!!template}
+                  template={template}
                   lockedSub={template?.template === 'cook-together' ? 'Cook together' : undefined}
                 />
               </fieldset>

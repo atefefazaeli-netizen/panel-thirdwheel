@@ -11,6 +11,7 @@ import {
   extraWorlds,
   forcedWho,
   homeWorlds,
+  lightInSpicy,
   lockedWhere,
   NIGHTS_IN_COOK,
   NIGHTS_IN_GAMES,
@@ -490,6 +491,7 @@ export function PlacementStep({
             >
               {allowed && on && (
                 <ExtraTab
+                  et={et}
                   tab={tab}
                   skin={skin}
                   value={e!}
@@ -526,11 +528,13 @@ export function PlacementStep({
 }
 
 function ExtraTab({
+  et,
   tab,
   skin,
   value,
   onChange,
 }: {
+  et: EntryTemplate;
   tab: Tab;
   skin: Skin;
   value: { world: string; cat?: string };
@@ -542,12 +546,15 @@ function ExtraTab({
         {NIGHTS_IN_GAMES.worldLabel} › {NIGHTS_IN_GAMES.cat.label}
       </Fixed>
     );
-  const worlds = extraWorlds(tab, skin);
+  const worlds = extraWorlds(tab, skin, et);
   const world = worlds.find((w) => w.id === value.world);
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-muted-foreground">
         An extra tab holds one world{tab === 'quiz' ? ' and one category' : ''}.
+        {lightInSpicy(et, skin) && tab === 'play'
+          ? ' Spicy: the light game shows in the Spicy world, to adults with Spicy on.'
+          : ''}
       </p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${TAB_LABEL[tab]} world`}>
         {worlds.map((w) => (

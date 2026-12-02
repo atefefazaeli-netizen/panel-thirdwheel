@@ -12,7 +12,7 @@ import { Form } from '@/components/ui/form';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { errorMessage } from '@/lib/api';
 import { parseJson } from '@/lib/json';
-import { useImportCheck, useImportContent } from '../api/queries';
+import { useCodeMatches, useImportCheck, useImportContent } from '../api/queries';
 import type { ContentImportItemResult, ContentImportResult } from '../api/types';
 import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
 import { isDroppedAdviceLine } from '../lib/limits';
@@ -70,11 +70,15 @@ function ImportScreen() {
   }, [text]);
   const rows: ImportRow[] = parsed?.ok ? parsed.rows : [];
   const valid = rows.filter((r) => r.item);
+  // Owner, 2 Dec: an item whose code already exists updates that item (its id), never a duplicate.
+  const matches = useCodeMatches(valid.map((r) => r.code).filter((c): c is string => !!c));
+  const existingId = (r: ImportRow) => (r.code ? matches.data?.[r.code] : undefined);
+  const toSend = () => valid.map((v) => ({ ...v.item!, id: existingId(v) ?? v.item!.id }));
   const server = checked && checked.text === text ? checked.byIndex : null;
 
   const runCheck = async () => {
     try {
-      const r = await check.mutateAsync(valid.map((v) => v.item!));
+      const r = await check.mutateAsync(toSend());
       setChecked({ text, byIndex: r.results });
     } catch (e) {
       toast.error(errorMessage(e));
@@ -92,7 +96,7 @@ function ImportScreen() {
   };
 
   const submit = form.handleSubmit(async ({ note }) => {
-    const r = await run.mutateAsync({ items: valid.map((v) => v.item!), note: note || undefined });
+    const r = await run.mutateAsync({ items: toSend(), note: note || undefined });
     setResult(r);
     toast.success(`Imported: ${r.created.length} new, ${r.updated.length} updated, ${r.rejected.length} rejected`);
   });
@@ -172,7 +176,13 @@ function ImportScreen() {
                   <TableBody>
                     {rows.map((r) => (
                       <TableRow key={r.index}>
-                        <TableCell className="font-mono text-xs">{r.id}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {r.code && <div>{r.code}</div>}
+                          <div className={r.code ? 'text-muted-foreground' : undefined}>{existingId(r) ?? r.id}</div>
+                          {existingId(r) && existingId(r) !== r.id && (
+                            <div className="font-sans text-muted-foreground">Updates the item with this code</div>
+                          )}
+                        </TableCell>
                         <TableCell className="max-w-48 truncate">{r.title}</TableCell>
                         <TableCell>{KIND_LABEL[r.kind] ?? r.kind}</TableCell>
                         <TableCell className="whitespace-normal">
@@ -213,20 +223,21 @@ function ImportScreen() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={valid.length === 0 || check.isPending}
+                    disabled={valid.length === 0 || check.isPending || matches.isFetching}
                     onClick={() => void runCheck()}
                   >
                     <SearchCheckIcon />
                     {check.isPending ? 'Checking…' : 'Check against the server'}
                   </Button>
-                  <Button type="submit" disabled={valid.length === 0 || run.isPending}>
+                  <Button type="submit" disabled={valid.length === 0 || run.isPending || matches.isFetching}>
                     <UploadIcon />
                     {run.isPending ? 'Importing…' : `Import ${valid.length || ''} as drafts in review`}
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   The check runs the import on the server without writing anything: it finds ids that already exist
-                  (their draft would be replaced), items the server rejects, and matches with held content.
+                  (their draft would be replaced), items the server rejects, and matches with held content. An item
+                  whose code already exists (“WAR-Q01”) updates that item instead of making a new one.
                 </p>
               </form>
             </Form>

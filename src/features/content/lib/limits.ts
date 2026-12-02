@@ -378,6 +378,18 @@ function resolveField(root: unknown, f: Pick<FieldLimit, 'field' | 'alt'>): Hit[
   return resolve(root, f.field);
 }
 
+/**
+ * The item's count for its meta line (owner, 2 Dec): the template's first list with a hard count
+ * rule, as stored on this snapshot ("10 questions", "5 rounds"). Null when the template has none.
+ */
+export function itemCount(t: TemplateLimits, root: unknown): { n: number; label: string } | null {
+  const rule = t.fields.find((f) => f.rule === 'count' && f.severity === 'error' && !f.field.includes('[]'));
+  if (!rule) return null;
+  const v = resolveField(root, rule)[0]?.value;
+  const n = Array.isArray(v) ? v.length : rule.oneText && typeof v === 'string' && v.trim() ? 1 : 0;
+  return { n, label: rule.label };
+}
+
 /** "body.cards[3].pick" → ["body", "cards", 3, "pick"]. */
 export function pathKeys(path: string): (string | number)[] {
   const out: (string | number)[] = [];
