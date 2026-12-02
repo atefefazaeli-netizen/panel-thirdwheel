@@ -489,37 +489,44 @@
    "deck": {
     "type": "pick-a-card",
     "subtitle": "Future us",
-    "rounds": 9,
-    "deal": 3,
+    "perRound": 3,
+    "rounds": [
+     {
+      "cards": [
+       {
+        "tag": "Ten years out",
+        "text": "Describe a perfectly ordinary Tuesday, ten years from now."
+       },
+       {
+        "tag": "Make your case",
+        "text": "Pick a city to live in for one year. You have 30 seconds to sell it."
+       },
+       {
+        "tag": "Start this year",
+        "text": "Name one tradition you want the two of you to start this year."
+       }
+      ]
+     },
+     {
+      "cards": [
+       {
+        "tag": "Bucket list",
+        "text": "One thing we have to do before we turn 50. Go."
+       },
+       {
+        "tag": "Home",
+        "text": "Describe the kitchen of our dream home in three details."
+       },
+       {
+        "tag": "Tiny promise",
+        "text": "Promise one small thing you will do for each other next month."
+       }
+      ]
+     }
+    ],
     "headline": "Pick one. No peeking.",
     "picked": "Your card.",
     "footer": "Pick a card. Both do it.",
-    "cards": [
-     {
-      "tag": "Ten years out",
-      "text": "Describe a perfectly ordinary Tuesday, ten years from now."
-     },
-     {
-      "tag": "Make your case",
-      "text": "Pick a city to live in for one year. You have 30 seconds to sell it."
-     },
-     {
-      "tag": "Start this year",
-      "text": "Name one tradition you want the two of you to start this year."
-     },
-     {
-      "tag": "Bucket list",
-      "text": "One thing we have to do before we turn 50. Go."
-     },
-     {
-      "tag": "Home",
-      "text": "Describe the kitchen of our dream home in three details."
-     },
-     {
-      "tag": "Tiny promise",
-      "text": "Promise one small thing you will do for each other next month."
-     }
-    ],
     "decks": [
      {
       "id": "act-it-out",
@@ -586,11 +593,13 @@
    "deck": {
     "type": "beat-the-clock",
     "subtitle": "Us",
-    "rounds": 6,
     "seconds": 60,
     "target": 10,
     "challenges": [
-     "Name 10 things you love about each other. Take turns. No repeats."
+     {
+      "text": "Name 10 things you love about each other. Take turns. No repeats.",
+      "target": 10
+     }
     ]
    }
   },
@@ -604,7 +613,7 @@
     }
    ],
    "notes": [
-    "Figma has 1 challenge for 6 rounds."
+    "Figma has 1 challenge; rounds follow the challenges (owner, 2 Dec)."
    ]
   }
  },

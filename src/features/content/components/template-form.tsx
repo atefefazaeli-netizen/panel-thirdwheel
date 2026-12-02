@@ -19,11 +19,14 @@ import type { ContentSnapshot } from '../api/types';
 import {
   concrete,
   countHint,
+  dropWhenOff,
   emptyEntry,
   getAt,
   hasSkinChoice,
   isSpicy,
   issuesByPath,
+  lengthHint,
+  playsLight,
   MODE_LABEL,
   pathKeys,
   setAt,
@@ -50,6 +53,8 @@ interface Ctx {
   errors: FieldErrors<EditorValues>;
   readOnly: boolean;
   set: (path: string, value: unknown) => void;
+  /** Sets a choice, then clears the fields its new value hides (`when`). */
+  choose: (path: string, value: string) => void;
 }
 
 /** The base-validation message react-hook-form holds for `raw.<path>`, if any. */
@@ -123,7 +128,8 @@ function TextNode({
   const path = concrete(node.path, indexes);
   const value = getAt(ctx.root, pathKeys(path));
   const id = `tf-${path}`;
-  const hint = ruleHints(node.rules);
+  const hint = [ruleHints(node.rules), lengthHint(node.rules)].filter(Boolean).join(' ');
+  const placeholder = node.rules.find((r) => typeof r.default === 'string')?.default as string | undefined;
   const invalid =
     (ctx.byPath.get(path) ?? []).some((i) => i.severity === 'error') ||
     !!rawError(ctx.errors, path) ||
@@ -133,6 +139,7 @@ function TextNode({
     value: typeof value === 'string' ? value : '',
     readOnly: ctx.readOnly,
     'aria-invalid': invalid,
+    placeholder,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => ctx.set(path, e.target.value),
   };
   return (
@@ -181,6 +188,46 @@ function NumberNode({
             Use the board’s default
           </Button>
         )}
+      </div>
+      <Issues ctx={ctx} path={path} />
+    </div>
+  );
+}
+
+/** One of a few values (Never have I ever's answers, Partner picks' ending), as buttons. */
+function ChoiceNode({
+  node,
+  indexes,
+  ctx,
+}: {
+  node: Extract<FormNode, { kind: 'choice' }>;
+  indexes: number[];
+  ctx: Ctx;
+}) {
+  const path = concrete(node.path, indexes);
+  const stored = getAt(ctx.root, pathKeys(path));
+  const value = typeof stored === 'string' && stored ? stored : node.default;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-medium" id={`tf-${path}-label`}>
+        {node.label}
+        {isRequired(node.rules) && node.default === undefined && <span className="text-destructive"> *</span>}
+      </p>
+      <div className="flex flex-wrap gap-1" role="radiogroup" aria-labelledby={`tf-${path}-label`}>
+        {node.values.map((v, i) => (
+          <Button
+            key={v}
+            type="button"
+            size="sm"
+            role="radio"
+            aria-checked={value === v}
+            variant={value === v ? 'default' : 'outline'}
+            disabled={ctx.readOnly}
+            onClick={() => ctx.choose(path, v)}
+          >
+            {node.labels[i]}
+          </Button>
+        ))}
       </div>
       <Issues ctx={ctx} path={path} />
     </div>
@@ -494,6 +541,8 @@ function NodeView({ node, indexes, ctx }: { node: FormNode; indexes: number[]; c
       return <NumberNode node={node} indexes={indexes} ctx={ctx} />;
     case 'fixed':
       return <FixedNode node={node} indexes={indexes} ctx={ctx} />;
+    case 'choice':
+      return <ChoiceNode node={node} indexes={indexes} ctx={ctx} />;
     case 'list':
       return <ListNode node={node} indexes={indexes} ctx={ctx} />;
   }
@@ -531,8 +580,12 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t.spicy === 'only' ? 'Spicy only' : 'Light only (no spicy version)'}
-          {spicy !== (t.spicy === 'only') && !readOnly && (
+          {t.spicy === 'only'
+            ? 'Spicy only'
+            : playsLight(catalog) && spicy
+              ? 'Light, in the Spicy world (adults with Spicy on)'
+              : 'Light only (no spicy version)'}
+          {spicy !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
             <Button type="button" variant="link" size="sm" onClick={() => setSpicy(t.spicy === 'only')}>
               {t.spicy === 'only' ? 'Make it Spicy' : 'Make it light'}
             </Button>
@@ -617,6 +670,12 @@ export function TemplateForm({
       const keys = pathKeys(path);
       if (keys[0] !== 'body') return;
       setValue('raw', setAt(getValues('raw'), keys.slice(1), value), { shouldDirty: true, shouldValidate: true });
+    },
+    choose: (path, value) => {
+      const keys = pathKeys(path);
+      if (keys[0] !== 'body') return;
+      const next = dropWhenOff({ body: setAt(getValues('raw'), keys.slice(1), value) }, fields);
+      setValue('raw', next.body, { shouldDirty: true, shouldValidate: true });
     },
   };
   const blocking = issues.filter((i) => i.blocksApprove).length;

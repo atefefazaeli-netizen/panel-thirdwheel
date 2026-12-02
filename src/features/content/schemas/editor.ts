@@ -95,6 +95,11 @@ export const CONTENT_ORDER_HELP =
 export const RECIPE_ORDER_HELP =
   'Optional. Lower numbers show first in the Explore tab and when two recipes suit a couple equally. Empty = after the numbered recipes. The couple’s diet, things to avoid and preferences still come first.';
 
+/** How it works (owner, 2 Dec): at most 3 lines of 60 characters, shown as the detail page's 3 lines. */
+export const HOW_IT_WORKS = { lines: 3, line: 60 } as const;
+export const HOW_IT_WORKS_HELP =
+  'Optional. Up to 3 short steps, one line each, shown as the 3 How it works lines on the detail page. Empty: the app shows the template’s own steps.';
+
 export const catalogFormSchema = z.object({
   title: z.string().trim().min(1, 'Title is required.').max(LIMITS.title, `At most ${LIMITS.title} characters.`),
   meta: text(200),
@@ -126,6 +131,25 @@ export const catalogFormSchema = z.object({
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
   /** The app's onboarding interests or whole groups (owner, 2 Dec): Explore ranks the item higher for couples who picked them. */
   interests: z.array(z.string().trim().min(1).max(40)).max(12, 'At most 12 interests.'),
+  /** How it works (owner, 2 Dec): up to 3 one-line steps the detail page shows; empty = the template's own. */
+  howItWorks: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(HOW_IT_WORKS.line, `At most ${HOW_IT_WORKS.line} characters.`)
+        .refine((x) => !/[\r\n]/.test(x), 'One line.'),
+    )
+    .max(HOW_IT_WORKS.lines, `At most ${HOW_IT_WORKS.lines} lines.`)
+    .refine(
+      (l) => {
+        const filled = l.map((x) => x.trim().toLowerCase()).filter(Boolean);
+        return new Set(filled).size === filled.length;
+      },
+      { message: 'Each line only once.' },
+    ),
+  /** `light`: a game with no Spicy version that sits in the Spicy world plays its light board (owner, 2 Dec). */
+  skin: z.enum(['light']).nullable(),
   time: z.enum(RANK_TAGS.time).nullable(),
   audience: z.enum(AUDIENCE_VALUES).nullable(),
   /** Other worlds on the item's own tab (`alsoIn`): Warm-up, and extra worlds the entry flow ticks. */
@@ -220,6 +244,10 @@ export function deckIssues(deckText: string, required: boolean, cards: readonly 
  * Never have I ever (owner, 30 Nov): a statement's own answers come as a pair, both or neither
  * (neither: the app's Never / I have). Checked live while typing, and again on save.
  */
+/** Deck lists whose entries can carry optional one-line extras (owner, 30 Nov and 2 Dec). */
+const OPTIONAL_LINE_LISTS = ['statements', 'questions', 'prompts', 'challenges'] as const;
+const OPTIONAL_LINE_KEYS = ['left', 'right', 'overline', 'helper', 'rule'] as const;
+
 export function answerPairIssues(raw: Json): { path: (string | number)[]; message: string }[] {
   const out: { path: (string | number)[]; message: string }[] = [];
   const statements = isObj(raw.deck) && Array.isArray(raw.deck.statements) ? raw.deck.statements : null;
@@ -308,6 +336,8 @@ const STEP_KEYS = ['title', 'body', 'minutes', 'swapAt', 'lead', 'swap'];
 const CATALOG_KEYS = [
   'occasion',
   'interests',
+  'howItWorks',
+  'skin',
   'time',
   'audience',
   'alsoPillars',
@@ -438,6 +468,8 @@ export function snapshotToForm(
       sensitive: c.sensitive === true,
       occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
       interests: strs(c.interests),
+      howItWorks: strs(c.howItWorks),
+      skin: c.skin === 'light' ? 'light' : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
       audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
       alsoIn: strs(c.alsoIn),
@@ -491,6 +523,9 @@ export function formToSnapshot(
   put(catalog, bc, 'sensitive', true, !c.sensitive);
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
   put(catalog, bc, 'interests', c.interests, c.interests.length === 0);
+  const how = (c.howItWorks ?? []).map((x) => x.trim()).filter(Boolean);
+  put(catalog, bc, 'howItWorks', how, how.length === 0);
+  put(catalog, bc, 'skin', c.skin, !c.skin);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);
   put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);
@@ -504,25 +539,25 @@ export function formToSnapshot(
     if (recipe) Object.assign(catalog, recipeCatalog(recipe, isSpicy(catalog)));
     let raw: Json = v.raw;
     if (recipe?.deckType) raw = { ...raw, deck: { ...(isObj(raw.deck) ? raw.deck : {}), type: recipe.deckType } };
-    // Never have I ever: blank answers are left out (the app uses Never / I have).
-    if (isObj(raw.deck) && Array.isArray(raw.deck.statements))
-      raw = {
-        ...raw,
-        deck: {
-          ...raw.deck,
-          statements: raw.deck.statements.map((st) => {
+    // Optional lines on a deck's entries are left out when blank: Never have I ever's own answers
+    // (the app uses Never / I have) and top line, a question's helper line, a challenge's rule line.
+    if (isObj(raw.deck)) {
+      const deck: Json = { ...raw.deck };
+      for (const list of OPTIONAL_LINE_LISTS)
+        if (Array.isArray(deck[list]))
+          deck[list] = (deck[list] as unknown[]).map((st) => {
             if (!isObj(st)) return st;
             const out: Json = { ...st };
-            for (const k of ['left', 'right'])
+            for (const k of OPTIONAL_LINE_KEYS)
               if (typeof out[k] === 'string') {
                 const v = (out[k] as string).trim();
                 if (v) out[k] = v;
                 else delete out[k];
               }
             return out;
-          }),
-        },
-      };
+          });
+      raw = { ...raw, deck };
+    }
     if (Array.isArray(raw.cards))
       raw = {
         ...raw,

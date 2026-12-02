@@ -1,5 +1,5 @@
 {
- "version": "2026-11-21.1",
+ "version": "2026-12-02.2",
  "source": "Figma 9LtIKRlz23eCyhh9HarWzd › 1775:7 › Content to enter 1959:11793, content matrix 1816:18349, template tags 2087:*",
  "templates": [
   {
@@ -99,15 +99,6 @@
      "severity": "error"
     },
     {
-     "field": "body.cards",
-     "label": "questions",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.cards[].text",
      "label": "Question",
      "rule": "required",
@@ -163,15 +154,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.cards[].text",
@@ -243,15 +225,6 @@
      "severity": "error"
     },
     {
-     "field": "body.deck.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.deck.cards[].text",
      "label": "Statement",
      "rule": "required",
@@ -288,6 +261,25 @@
    "ending": "Finished, then the Result page (3 states), then Explore",
    "fields": [
     {
+     "field": "body.deck.ask",
+     "label": "Question line",
+     "rule": "length",
+     "max": 60,
+     "default": "Who’s more likely to…",
+     "optional": true,
+     "figma": "the line above the statements; empty: no line (owner, 2 Dec)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.ask",
+     "label": "Question line",
+     "rule": "one-line",
+     "default": "Who’s more likely to…",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
      "field": "body.cards",
      "alt": [
       "body.deck.rounds"
@@ -298,18 +290,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.cards",
-     "alt": [
-      "body.deck.rounds"
-     ],
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.cards[].text",
@@ -364,6 +344,25 @@
    "ending": "Finished (06, spicy skin), then the reveal page (Quiz result, 3 states)",
    "fields": [
     {
+     "field": "body.deck.ask",
+     "label": "Question line",
+     "rule": "length",
+     "max": 60,
+     "default": "Who’s more likely to…",
+     "optional": true,
+     "figma": "the line above the statements; empty: no line (owner, 2 Dec)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.ask",
+     "label": "Question line",
+     "rule": "one-line",
+     "default": "Who’s more likely to…",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
      "field": "body.cards",
      "label": "statements",
      "rule": "count",
@@ -371,15 +370,6 @@
      "max": 20,
      "figma": "5–20 to go live",
      "severity": "error"
-    },
-    {
-     "field": "body.cards",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10)",
-     "severity": "advice"
     },
     {
      "field": "body.cards[].text",
@@ -441,24 +431,67 @@
      "severity": "error"
     },
     {
-     "field": "body.deck.statements",
-     "label": "statements",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 statements · {count} from the deck (dummy: 10); spicy: a separate deck of 8–15 spicy statements",
-     "severity": "advice"
-    },
-    {
      "field": "body.deck.statements[].q",
      "label": "Statement",
      "rule": "required",
      "figma": "per card: statement finishing “Never have I ever…”",
      "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].left",
+     "label": "Swipe left answer (empty: Never)",
+     "rule": "length",
+     "max": 20,
+     "optional": true,
+     "figma": "per card: its own left answer (owner, 30 Nov and 2 Dec); both or neither",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].left",
+     "label": "Swipe left answer (empty: Never)",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].right",
+     "label": "Swipe right answer (empty: I have)",
+     "rule": "length",
+     "max": 20,
+     "optional": true,
+     "figma": "per card: its own right answer; both or neither",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].right",
+     "label": "Swipe right answer (empty: I have)",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].overline",
+     "label": "Top line",
+     "rule": "length",
+     "max": 40,
+     "optional": true,
+     "figma": "per card: small line above the statement (optional)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.statements[].overline",
+     "label": "Top line",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
     }
    ],
    "fixed": [
-    "Answers: I have / Never (spicy: I have / I haven’t)",
+    "Answers when a card has none of its own: I have / Never (spicy: I have / I haven’t)",
+    "Results compare by side (left or right), not by the word",
     "Spicy: Hold to peek"
    ],
    "notInModel": [
@@ -495,19 +528,27 @@
      "severity": "error"
     },
     {
-     "field": "body.deck.questions",
-     "label": "questions",
-     "rule": "count",
-     "min": 8,
-     "max": 15,
-     "figma": "8–15 questions · {count} from the deck (dummy: 10)",
-     "severity": "advice"
-    },
-    {
      "field": "body.deck.questions[].q",
      "label": "Question",
      "rule": "required",
      "figma": "per question: card number · question",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.questions[].helper",
+     "label": "Helper line",
+     "rule": "length",
+     "max": 80,
+     "optional": true,
+     "figma": "per question: one short line under the question (optional)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.questions[].helper",
+     "label": "Helper line",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "one line",
      "severity": "error"
     }
    ],
@@ -518,7 +559,6 @@
     "Spicy: Pass on every answer screen"
    ],
    "notInModel": [
-    "Helper line (e.g. “Finish the sentence in your own words.”)",
     "Sticker text (e.g. “Both answer, then reveal”)"
    ]
   },
@@ -529,7 +569,7 @@
    "section": "1782:2224",
    "kind": "board",
    "type": "Quiz",
-   "appliesTo": "Two Truths & a Lie (G-2-02, deck V-2T: prompts), Pick-up Duel (G-4-04, deck L-WJ: scenarios), Posting us online (Q-5-15, screen V-RU: cards)",
+   "appliesTo": "New Partner picks items (deck type partner-picks), plus Two Truths & a Lie (G-2-02), Pick-up Duel (G-4-04) and Posting us online (Q-5-15), each with its own shape",
    "modes": [
     "together",
     "later"
@@ -554,6 +594,72 @@
      "strict": true,
      "oneText": true,
      "figma": "at least 5 prompts (“1 of 5”): three lines each from the one who started, one pick each from the other",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.prompts[].q",
+     "label": "Question",
+     "rule": "required",
+     "when": {
+      "field": "body.deck.type",
+      "is": [
+       "partner-picks"
+      ]
+     },
+     "figma": "per prompt: the question each player answers",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.prompts[].helper",
+     "label": "Helper line",
+     "rule": "length",
+     "max": 80,
+     "optional": true,
+     "when": {
+      "field": "body.deck.type",
+      "is": [
+       "partner-picks"
+      ]
+     },
+     "figma": "per prompt: one short line under the question (optional)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.prompts[].helper",
+     "label": "Helper line",
+     "rule": "one-line",
+     "optional": true,
+     "when": {
+      "field": "body.deck.type",
+      "is": [
+       "partner-picks"
+      ]
+     },
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.ending",
+     "label": "Ending",
+     "rule": "choice",
+     "values": [
+      "favourite",
+      "lie",
+      "rule"
+     ],
+     "labels": [
+      "Pick a favourite",
+      "Pick the lie",
+      "Pick one rule (saved to Our deal breakers)"
+     ],
+     "default": "favourite",
+     "when": {
+      "field": "body.deck.type",
+      "is": [
+       "partner-picks"
+      ]
+     },
+     "figma": "what the partner picks once per prompt",
      "severity": "error"
     }
    ],
@@ -612,53 +718,57 @@
    "ending": "Finished (“Deck done.”), then Explore",
    "fields": [
     {
-     "field": "body.deck.cards",
-     "label": "cards",
+     "field": "body.deck.rounds",
+     "label": "rounds",
      "rule": "count",
-     "min": 5,
-     "figma": "at least 5 cards (a deal shows 3)",
+     "min": 3,
+     "max": 8,
+     "default": 5,
+     "figma": "3 to 8 rounds; each round shows its cards face down, the player picks 1 (owner, 2 Dec)",
      "severity": "error"
     },
     {
-     "field": "body.deck.cards",
+     "field": "body.deck.rounds[].cards",
      "label": "cards",
      "rule": "count",
-     "min": 12,
-     "figma": "12 or more, so the first four deals never repeat a card (Figma draws 3 × 9 deals)",
-     "severity": "advice"
+     "min": 2,
+     "max": 4,
+     "minFrom": "body.deck.perRound",
+     "maxFrom": "body.deck.perRound",
+     "default": 3,
+     "figma": "exactly the cards-per-round number in every round",
+     "severity": "error"
     },
     {
-     "field": "body.deck.cards[].tag",
+     "field": "body.deck.rounds[].cards[].tag",
      "label": "Card tag",
      "rule": "required",
      "figma": "per card: tag (e.g. Ten years out, Bucket list)",
      "severity": "error"
     },
     {
-     "field": "body.deck.cards[].text",
+     "field": "body.deck.rounds[].cards[].tag",
+     "label": "Card tag",
+     "rule": "length",
+     "max": 24,
+     "figma": "at most 24 characters",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.rounds[].cards[].text",
      "label": "Card question",
      "rule": "required",
-     "figma": "per card: question text",
+     "figma": "per card: question both answer out loud",
      "severity": "error"
     },
     {
-     "field": "body.deck.deal",
-     "label": "Cards per deal",
+     "field": "body.deck.perRound",
+     "label": "Cards per round",
      "rule": "setting",
-     "min": 3,
-     "max": 3,
-     "optional": true,
-     "figma": "3 cards per deal",
-     "severity": "error"
-    },
-    {
-     "field": "body.deck.rounds",
-     "label": "Deals",
-     "rule": "setting",
-     "min": 9,
-     "max": 9,
-     "optional": true,
-     "figma": "× 9 deals",
+     "min": 2,
+     "max": 4,
+     "default": 3,
+     "figma": "2 to 4 cards per round, default 3",
      "severity": "error"
     },
     {
@@ -672,7 +782,8 @@
     }
    ],
    "fixed": [
-    "Headline, footers and deck names"
+    "Headline, footers and deck names",
+    "Both answer out loud, then Next round"
    ],
    "notInModel": [
     "Game hero (Cut-out zine)"
@@ -685,7 +796,7 @@
    "section": "2060:65198",
    "kind": "board",
    "type": "Game",
-   "appliesTo": "Charades: Our Memories (G-1-07, the Act It Out deck)",
+   "appliesTo": "New Act It Out decks (deck type act-it-out) and Charades: Our Memories (G-1-07)",
    "modes": [
     "together",
     "bothPhones"
@@ -698,10 +809,10 @@
    "fields": [
     {
      "field": "body.deck.prompts",
-     "label": "cards",
+     "label": "words to act",
      "rule": "count",
      "min": 6,
-     "figma": "Act It Out: 6 cards",
+     "figma": "Act It Out: at least 6 words",
      "severity": "error"
     },
     {
@@ -710,13 +821,23 @@
      "rule": "required",
      "figma": "tag “Act this out” + word or phrase (e.g. Meeting the parents)",
      "severity": "error"
+    },
+    {
+     "field": "body.deck.seconds",
+     "label": "Seconds per turn",
+     "rule": "setting",
+     "min": 15,
+     "max": 120,
+     "default": 45,
+     "figma": "seconds per turn, default 45",
+     "severity": "error"
     }
    ],
    "fixed": [
     "Tag “Act this out”",
     "Footer “No words. No pointing at things in the room.”",
     "Deck name",
-    "Got it / Pass, 45 s timer"
+    "Got it / Pass"
    ],
    "notInModel": []
   },
@@ -881,7 +1002,7 @@
      "rule": "count",
      "min": 3,
      "max": 3,
-     "figma": "3 reels × 6 words: MOVE, WHERE, FOR",
+     "figma": "3 reels: MOVE, WHERE, FOR",
      "severity": "error"
     },
     {
@@ -895,9 +1016,9 @@
      "field": "body.deck.reels[].words",
      "label": "words",
      "rule": "count",
-     "min": 6,
-     "max": 6,
-     "figma": "3 reels × 6 words (18 words)",
+     "min": 4,
+     "max": 8,
+     "figma": "4 to 8 words per reel; reels can differ (owner, 2 Dec)",
      "severity": "error"
     },
     {
@@ -939,35 +1060,70 @@
      "label": "challenges",
      "rule": "count",
      "min": 1,
-     "minFrom": "body.deck.rounds",
-     "figma": "1 challenge per round; deck of challenges",
+     "figma": "one challenge per round: rounds follow the number of challenges (owner, 2 Dec)",
      "severity": "error"
     },
     {
-     "field": "body.deck.challenges[]",
+     "field": "body.deck.challenges[].text",
+     "alt": [
+      "body.deck.challenges[]"
+     ],
      "label": "Challenge",
      "rule": "required",
-     "figma": "per challenge: challenge text + rule line (e.g. “Take turns. No repeats.”) + target count (10 answers)",
+     "figma": "per challenge: what to name (e.g. Name countries in Africa)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.challenges[].rule",
+     "label": "Rule line",
+     "rule": "length",
+     "max": 60,
+     "optional": true,
+     "figma": "per challenge: rule line (e.g. “Take turns. No repeats.”)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.challenges[].rule",
+     "label": "Rule line",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "one line",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.challenges[].target",
+     "label": "Target",
+     "rule": "setting",
+     "min": 1,
+     "max": 99,
+     "figma": "per challenge: the number to reach; score = answers tapped vs target",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.challenges[].seconds",
+     "label": "Seconds (this challenge)",
+     "rule": "setting",
+     "min": 10,
+     "max": 300,
+     "optional": true,
+     "figma": "per challenge: overrides the default seconds",
      "severity": "error"
     },
     {
      "field": "body.deck.seconds",
-     "label": "Seconds",
+     "label": "Default seconds",
      "rule": "setting",
-     "min": 60,
-     "max": 60,
-     "optional": true,
-     "figma": "60 seconds fixed",
+     "min": 10,
+     "max": 300,
+     "default": 60,
+     "figma": "seconds per challenge, default 60",
      "severity": "error"
     }
    ],
    "fixed": [
-    "Ring and button copy",
-    "60 seconds"
+    "Ring and button copy"
    ],
-   "notInModel": [
-    "Rule line and target count per challenge (today one line per challenge and one deck `target`)"
-   ]
+   "notInModel": []
   },
   {
    "template": "draw-it",
@@ -992,19 +1148,40 @@
      "label": "words",
      "rule": "count",
      "min": 6,
-     "figma": "6 words per game (3 each); per word: the word + 3 decoys from the same deck",
+     "figma": "at least 6 words (3 each)",
      "severity": "error"
     },
     {
-     "field": "body.deck.words[]",
+     "field": "body.deck.words[].word",
+     "alt": [
+      "body.deck.words[]"
+     ],
      "label": "Word",
      "rule": "required",
-     "figma": "per word: the word",
+     "figma": "per word: the word to draw",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.words[].decoys",
+     "label": "wrong answers",
+     "rule": "count",
+     "min": 3,
+     "max": 3,
+     "optional": true,
+     "figma": "per word: 3 wrong answers (stored; the guess is typed today)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.words[].decoys[]",
+     "label": "Wrong answer",
+     "rule": "required",
+     "figma": "per wrong answer",
      "severity": "error"
     }
    ],
    "fixed": [
-    "60 seconds a word"
+    "60 seconds a word",
+    "The guess is typed (owner, 18 Nov); the wrong answers are stored for an options mode the owner hasn’t decided"
    ],
    "notInModel": []
   },

@@ -13,7 +13,22 @@ export type SpicyRule = 'never' | 'only' | 'allowed';
 export type Skin = 'light' | 'spicy';
 export type LimitSeverity = 'error' | 'advice';
 export type LimitRule =
-  'count' | 'setting' | 'required' | 'fixed' | 'blank' | 'one-line' | 'number-matches-count' | 'spicy';
+  | 'count'
+  | 'setting'
+  | 'required'
+  | 'fixed'
+  | 'blank'
+  | 'one-line'
+  | 'number-matches-count'
+  | 'spicy'
+  | 'length'
+  | 'choice';
+
+/** The rule applies only when the value at `field` (absolute path) is one of `is` (owner, 2 Dec). */
+export interface LimitWhen {
+  field: string;
+  is: readonly string[];
+}
 
 export interface FieldLimit {
   field: string;
@@ -23,7 +38,14 @@ export interface FieldLimit {
   min?: number;
   max?: number;
   minFrom?: string;
+  /** count: the maximum comes from the number at this path (the mirror of `minFrom`). */
+  maxFrom?: string;
   values?: readonly string[];
+  /** choice: what the panel shows for each of `values`. */
+  labels?: readonly string[];
+  /** setting / choice: the value when absent. Text: what a new item starts with. Count: entries a new item starts with. */
+  default?: number | string;
+  when?: LimitWhen;
   ordered?: boolean;
   optional?: boolean;
   skipWhen?: string;
@@ -144,6 +166,9 @@ export const boardTemplates = (spec: ContentLimitsSpec | undefined) =>
 /** Spicy = `catalog.only: 'spicy'` or the Spicy category. */
 export const isSpicy = (catalog: unknown) => obj(catalog).only === 'spicy' || obj(catalog).category === 'spicy';
 
+/** `catalog.skin: 'light'`: the item plays its light board, even in the Spicy world (owner, 2 Dec). */
+export const playsLight = (catalog: unknown) => obj(catalog).skin === 'light';
+
 /** The template offers a light / Spicy choice (spicy allowed and both skins drawn). */
 export const hasSkinChoice = (t: TemplateLimits) =>
   t.spicy === 'allowed' && t.skins.includes('light') && t.skins.includes('spicy');
@@ -158,6 +183,7 @@ const DECK_BOARDS = [
   'date-slots',
   'scratch-and-do',
   'pick-a-card',
+  'act-it-out',
   'beat-the-clock',
   'draw-it',
   'rock-paper-scissors',
@@ -186,6 +212,7 @@ export function boardOf(
   if (
     (item.code && PARTNER_PICKS_CODES.includes(item.code)) ||
     c.screen === 'V-RU' ||
+    deckType === 'partner-picks' ||
     deckType === 'V-2T' ||
     deckType === 'L-WJ'
   )
@@ -211,9 +238,9 @@ export function boardOf(
 
 /**
  * How a new item lands on a board: the pillar, kind and markers `boardOf` reads (deck type, screen,
- * sub). This is the inverse of `boardOf`, not a field list: the fields come from the spec. Boards
- * only some existing items play (Act It Out: G-1-07 by code; Partner picks: two games by code and
- * one screen with its own behaviour) can't be created; a board the panel doesn't know yet neither.
+ * sub). This is the inverse of `boardOf`, not a field list: the fields come from the spec. Partner
+ * picks and Act It Out start from their own deck types (owner, 2 Dec); the older items that play them
+ * by code or screen keep their own shapes. A board the panel doesn't know yet can't be created.
  */
 export interface CreateRecipe {
   pillar: 'quiz' | 'play' | 'do';
@@ -268,7 +295,14 @@ const RECIPES: Record<string, CreateRecipe> = {
     catalog: { screen: 'V-NH', type: 'V-NH' },
   },
   'open-answer': { pillar: 'quiz', kind: 'type-quiz', deckType: 'V-TX', catalog: { screen: 'V-TX', type: 'V-TX' } },
+  'partner-picks': {
+    pillar: 'quiz',
+    kind: 'type-quiz',
+    deckType: 'partner-picks',
+    catalog: { screen: 'partner-picks', type: 'partner-picks' },
+  },
   'pick-a-card': deckBoard('pick-a-card'),
+  'act-it-out': deckBoard('act-it-out'),
   'scratch-and-do': deckBoard('scratch-and-do'),
   'spin-and-play': deckBoard('spin-and-play'),
   'date-slots': deckBoard('date-slots'),
@@ -291,12 +325,12 @@ const RECIPES: Record<string, CreateRecipe> = {
   },
 };
 const NOT_CREATABLE: Record<string, string> = {
-  'act-it-out': 'Only Charades: Our Memories (G-1-07) plays this deck. Edit that item instead.',
-  'partner-picks':
-    'Only Two Truths & a Lie, Pick-up Duel and Posting us online play this board, each with its own behaviour. Edit those items instead.',
   shelf:
     'Couples add their own Shelf games; the defaults (Backgammon, Chess) are built into the app, not panel content.',
 };
+
+/** How a new item of this template lands on its board, without the spec (the data-entry import). */
+export const recipeOf = (template: string): CreateRecipe | null => RECIPES[template] ?? null;
 
 export function createRecipe(t: TemplateLimits): { recipe: CreateRecipe } | { reason: string } {
   if (t.kind !== 'board') return { reason: 'A shared screen, not a board.' };
@@ -345,6 +379,18 @@ function resolveField(root: unknown, f: Pick<FieldLimit, 'field' | 'alt'>): Hit[
     if (hits.some((h) => h.value !== undefined)) return hits;
   }
   return resolve(root, f.field);
+}
+
+/**
+ * The item's count for its meta line (owner, 2 Dec): the template's first list with a hard count
+ * rule, as stored on this snapshot ("10 questions", "5 rounds"). Null when the template has none.
+ */
+export function itemCount(t: TemplateLimits, root: unknown): { n: number; label: string } | null {
+  const rule = t.fields.find((f) => f.rule === 'count' && f.severity === 'error' && !f.field.includes('[]'));
+  if (!rule) return null;
+  const v = resolveField(root, rule)[0]?.value;
+  const n = Array.isArray(v) ? v.length : rule.oneText && typeof v === 'string' && v.trim() ? 1 : 0;
+  return { n, label: rule.label };
 }
 
 /** "body.cards[3].pick" → ["body", "cards", 3, "pick"]. */
@@ -414,7 +460,27 @@ function sameLabels(v: unknown, values: readonly string[], ordered: boolean): bo
   return [...(v as string[])].sort().every((x, i) => x === want[i]);
 }
 
-function checkField(root: unknown, f: FieldLimit, out: LimitIssue[]): void {
+/** The value a `when` reads: the stored value, else the choice's default from the same spec. */
+function whenValue(root: unknown, when: LimitWhen, fields: readonly FieldLimit[]): unknown {
+  const v = resolve(root, when.field)[0]?.value;
+  if (v !== undefined && v !== null && v !== '') return v;
+  return fields.find((f) => f.field === when.field && f.default !== undefined)?.default;
+}
+
+/** The rule's `when` holds on this snapshot (no `when`: always). */
+export function whenHolds(root: unknown, f: Pick<FieldLimit, 'when'>, fields: readonly FieldLimit[]): boolean {
+  if (!f.when) return true;
+  const v = whenValue(root, f.when, fields);
+  return typeof v === 'string' && f.when.is.includes(v);
+}
+
+const numAt = (root: unknown, path: string | undefined) => {
+  const v = path ? resolve(root, path)[0]?.value : undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+};
+
+function checkField(root: unknown, f: FieldLimit, out: LimitIssue[], fields: readonly FieldLimit[] = []): void {
+  if (!whenHolds(root, f, fields)) return;
   const base = { rule: f.rule, severity: f.severity, ...(f.strict ? { strict: true } : {}) };
   for (const h of resolveField(root, f)) {
     if (f.skipWhen && h.parent && h.parent[f.skipWhen] !== undefined && h.parent[f.skipWhen] !== null) continue;
@@ -423,22 +489,35 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[]): void {
     switch (f.rule) {
       case 'count': {
         const n = Array.isArray(v) ? v.length : f.oneText && typeof v === 'string' && v.trim() ? 1 : 0;
-        const fromMin = f.minFrom ? resolve(root, f.minFrom)[0]?.value : undefined;
-        const min = typeof fromMin === 'number' && Number.isFinite(fromMin) ? Math.max(f.min ?? 0, fromMin) : f.min;
-        if ((min !== undefined && n < min) || (f.max !== undefined && n > f.max)) {
-          const why = f.minFrom && min !== f.min ? ` (one per round: ${min} rounds)` : '';
+        // A number outside the rule's own range doesn't move the bounds (server, 2 Dec): its own
+        // setting reports it once (perRound 5: "Cards per round: 2 to 4"), not every round.
+        const inRange = (n: number | undefined) =>
+          n !== undefined && (f.min === undefined || n >= f.min) && (f.max === undefined || n <= f.max) ? n : undefined;
+        const fromMin = inRange(numAt(root, f.minFrom));
+        const fromMax = inRange(numAt(root, f.maxFrom));
+        const min = fromMin !== undefined ? Math.max(f.min ?? 0, fromMin) : f.min;
+        const max = fromMax !== undefined ? Math.min(f.max ?? fromMax, fromMax) : f.max;
+        if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
+          const why =
+            f.minFrom && f.maxFrom && min === max && fromMin !== undefined
+              ? ''
+              : f.minFrom && min !== f.min
+                ? ` (one per round: ${min} rounds)`
+                : '';
           out.push({
             ...base,
             field: h.path,
-            message: `${range(min, f.max)} ${f.label}${why}, has ${n}.`,
+            message: `${range(min, max)} ${f.label}${why}, has ${n}.`,
             ...(min !== undefined ? { min } : {}),
-            ...(f.max !== undefined ? { max: f.max } : {}),
+            ...(max !== undefined ? { max } : {}),
             actual: n,
           });
         }
         break;
       }
       case 'setting':
+        // Absent with a default: it reads as the default (server, 2 Dec).
+        if (v === undefined && f.default !== undefined) break;
         if (typeof v !== 'number' || (f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max))
           out.push({
             ...base,
@@ -494,6 +573,33 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[]): void {
           });
         break;
       }
+      case 'length':
+        if (typeof v === 'string' && f.max !== undefined && v.trim().length > f.max)
+          out.push({
+            ...base,
+            field: h.path,
+            message: `${f.label}: at most ${f.max} characters, has ${v.trim().length}.`,
+            max: f.max,
+            actual: v.trim().length,
+          });
+        break;
+      case 'choice':
+        if (v === undefined || v === null || v === '') {
+          if (f.default === undefined)
+            out.push({
+              ...base,
+              field: h.path,
+              message: `${f.label}: choose one.`,
+              values: f.labels ?? f.values ?? [],
+            });
+        } else if (typeof v !== 'string' || !(f.values ?? []).includes(v))
+          out.push({
+            ...base,
+            field: h.path,
+            message: `${f.label}: one of ${(f.labels ?? f.values ?? []).join(' · ')}.`,
+            values: f.labels ?? f.values ?? [],
+          });
+        break;
       case 'spicy':
         break;
     }
@@ -523,7 +629,8 @@ export function checkLimits(
   if (quiz && desc) checkField(snapshot, desc, out);
   if (!board) return { template: key, issues: out };
   const spicy = isSpicy(snapshot.catalog);
-  if (board.spicy === 'never' && spicy)
+  // Owner, 2 Dec: a game with no Spicy version may sit in the Spicy world, marked `skin: 'light'`.
+  if (board.spicy === 'never' && spicy && !playsLight(snapshot.catalog))
     out.push({
       field: 'catalog.only',
       rule: 'spicy',
@@ -537,7 +644,7 @@ export function checkLimits(
       severity: 'error',
       message: `${board.name} is spicy only: set only to spicy.`,
     });
-  for (const f of board.fields) checkField(snapshot, f, out);
+  for (const f of board.fields) checkField(snapshot, f, out, board.fields);
   if (board.row === 'quiz' || board.row === 'games') {
     const count = board.fields.find((f) => f.rule === 'count' && f.severity === 'error');
     for (const f of templateOf(spec, 'detail-page')?.fields ?? []) {
@@ -585,6 +692,15 @@ export const limitLines = (issues: readonly LimitIssue[]) => issues.map((i) => `
 export type FormNode =
   | { kind: 'text'; path: string; label: string; multiline: boolean; rules: FieldLimit[] }
   | { kind: 'number'; path: string; label: string; rules: FieldLimit[] }
+  | {
+      kind: 'choice';
+      path: string;
+      label: string;
+      values: readonly string[];
+      labels: readonly string[];
+      default?: string;
+      rules: FieldLimit[];
+    }
   | {
       kind: 'fixed';
       path: string;
@@ -646,7 +762,7 @@ function activePaths(fields: readonly FieldLimit[], root: unknown): Map<FieldLim
  */
 export function templateForm(fields: readonly FieldLimit[], root: unknown): FormNode[] {
   const active = activePaths(
-    fields.filter((f) => !f.field.startsWith('catalog.')),
+    fields.filter((f) => !f.field.startsWith('catalog.') && whenHolds(root, f, fields)),
     root,
   );
   const entries = [...active.entries()].map(([f, path]) => ({ f, path }));
@@ -687,6 +803,20 @@ export function templateForm(fields: readonly FieldLimit[], root: unknown): Form
             (r) => r.skipWhen,
           )?.skipWhen,
           rules: [...rules, ...eachRules],
+        });
+        continue;
+      }
+      const choice = rules.find((r) => r.rule === 'choice');
+      if (choice) {
+        const values = choice.values ?? [];
+        nodes.push({
+          kind: 'choice',
+          path: nodePath,
+          label: choice.label,
+          values,
+          labels: values.map((v, i) => choice.labels?.[i] ?? v),
+          ...(typeof choice.default === 'string' ? { default: choice.default } : {}),
+          rules,
         });
         continue;
       }
@@ -741,36 +871,73 @@ export function countHint(rules: readonly FieldLimit[]): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
-/** A setting's rules in words: "exactly 8 (if set)". */
+/** A setting's rules in words: "exactly 8 (if set)", "15 to 120, default 45". */
 export function settingHint(rules: readonly FieldLimit[]): string | null {
   const r = rules.find((x) => x.rule === 'setting');
-  return r ? `${range(r.min, r.max)}${r.optional ? ' (if set)' : ''}` : null;
+  if (!r) return null;
+  return `${range(r.min, r.max)}${typeof r.default === 'number' ? `, default ${r.default}` : r.optional ? ' (if set)' : ''}`;
+}
+
+/** A text's length rule in words: "At most 20 characters." */
+export function lengthHint(rules: readonly FieldLimit[]): string | null {
+  const r = rules.find((x) => x.rule === 'length' && x.max !== undefined);
+  return r ? `At most ${r.max} characters.` : null;
+}
+
+/** The default a node starts with (setting, choice or text `default`), if any. */
+const nodeDefault = (node: FormNode): unknown => node.rules.find((r) => r.default !== undefined)?.default;
+
+/** How many entries a new list starts with: an exact count, else the count rule's `default`. */
+function startCount(node: Extract<FormNode, { kind: 'list' }>): number {
+  const counts = node.rules.filter((r) => r.rule === 'count' && r.severity === 'error');
+  const exact = counts.find((r) => r.min !== undefined && r.min === r.max);
+  if (exact) return exact.min!;
+  const d = counts.find((r) => typeof r.default === 'number')?.default;
+  return typeof d === 'number' ? d : 0;
 }
 
 /** The value a new entry of a list starts with. */
 export function emptyEntry(node: Extract<FormNode, { kind: 'list' }>): unknown {
   if (node.item === 'text') return '';
   const o: Json = {};
-  for (const child of node.item) {
-    const key = lastKey(child.path);
-    // A list that needs exactly N entries (Pick one: 3 options) starts with N empty ones.
-    const exact =
-      child.kind === 'list'
-        ? child.rules.find(
-            (r) => r.rule === 'count' && r.severity === 'error' && r.min !== undefined && r.min === r.max,
-          )
-        : undefined;
-    o[key] =
-      child.kind === 'list'
-        ? Array.from({ length: exact?.min ?? 0 }, () => (child.item === 'text' ? '' : {}))
-        : child.kind === 'number'
-          ? undefined
-          : child.kind === 'fixed'
-            ? [...child.values]
-            : '';
-  }
+  for (const child of node.item) o[lastKey(child.path)] = startValue(child);
   for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
   return o;
+}
+
+/**
+ * What a field starts with in a new entry or item: a list starts with its exact count (Pick one: 3
+ * options) or its `default` count of empty entries (Pick a Card: 5 rounds of 3 cards); a setting,
+ * choice or text with a `default` starts with it; a fixed set is filled in.
+ */
+function startValue(node: FormNode): unknown {
+  const d = nodeDefault(node);
+  switch (node.kind) {
+    case 'list':
+      return Array.from({ length: startCount(node) }, () => emptyEntry(node));
+    case 'number':
+      return typeof d === 'number' ? d : undefined;
+    case 'choice':
+      return typeof d === 'string' ? d : undefined;
+    case 'fixed':
+      return [...node.values];
+    case 'text':
+      return typeof d === 'string' ? d : '';
+  }
+}
+
+/**
+ * Removes the values of fields whose `when` no longer holds (Never have I ever back to Standard:
+ * every card's left and right answers go).
+ */
+export function dropWhenOff<T>(root: T, fields: readonly FieldLimit[]): T {
+  let out = root;
+  for (const f of fields) {
+    if (!f.when || whenHolds(out, f, fields)) continue;
+    for (const h of resolve(out, f.field).reverse())
+      if (h.value !== undefined && h.parent) out = setAt(out, pathKeys(h.path), undefined);
+  }
+  return out;
 }
 
 /**
@@ -779,13 +946,17 @@ export function emptyEntry(node: Extract<FormNode, { kind: 'list' }>): unknown {
  */
 export function starterBody(t: TemplateLimits, recipe: CreateRecipe): Json {
   let body: Json = recipe.deckType ? { deck: { type: recipe.deckType } } : {};
-  for (const node of templateForm(t.fields, { body })) {
-    const keys = pathKeys(node.path);
-    if (keys[0] !== 'body') continue;
-    if (node.kind === 'list' && !node.fixedLength) body = setAt(body, keys.slice(1), []);
-    if (node.kind === 'fixed')
-      body = setAt(body, keys.slice(1), node.values.length === 1 ? node.values[0] : [...node.values]);
-  }
+  // Choices first: what they start as decides which other fields show (`when`).
+  for (const pass of ['choice', 'rest'] as const)
+    for (const node of templateForm(t.fields, { body })) {
+      const keys = pathKeys(node.path);
+      if (keys[0] !== 'body' || (pass === 'choice') !== (node.kind === 'choice')) continue;
+      if (node.kind === 'list' && !node.fixedLength) body = setAt(body, keys.slice(1), startValue(node));
+      else if (node.kind === 'fixed')
+        body = setAt(body, keys.slice(1), node.values.length === 1 ? node.values[0] : [...node.values]);
+      else if (node.kind !== 'list' && nodeDefault(node) !== undefined)
+        body = setAt(body, keys.slice(1), startValue(node));
+    }
   return body;
 }
 

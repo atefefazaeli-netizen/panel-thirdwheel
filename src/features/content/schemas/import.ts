@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import type { ContentImportItem } from '../api/types';
 import { KINDS_BY_PILLAR } from '../api/types';
+import { convertDataEntry, isDataEntryFile, type DataEntryContext } from '../lib/data-entry';
+import { minutesOf } from '../lib/entry';
 
 const ALL_KINDS = Object.values(KINDS_BY_PILLAR).flat();
 
@@ -27,6 +29,10 @@ export const importItemSchema = z
         .min(1)
         .optional(),
       minutes: z.number().int().min(1).max(10080).optional(),
+      howItWorks: z
+        .array(z.string().trim().min(1).max(60, 'catalog.howItWorks: up to 3 lines of 60 characters'))
+        .max(3, 'catalog.howItWorks: up to 3 lines of 60 characters')
+        .optional(),
     }),
     body: z.record(z.string(), z.unknown()).optional(),
   })
@@ -59,9 +65,73 @@ export const importItemSchema = z
     }
   });
 
+type Json = Record<string, unknown>;
+const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A data-entry id ("WAR-Q01", "REA-G16"): kept as the code; the id is its lowercase form. */
+export const SOURCE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
+
+/**
+ * The data-entry sheet's item keys, mapped to the snapshot (owner, 2 Dec). Applied before the
+ * check, only where the item doesn't already carry the target:
+ * - `id` like "WAR-Q01" → `code: "WAR-Q01"`, `id: "war-q01"` (re-importing it updates that item)
+ * - `title` → `catalog.title`
+ * - `description` → `body.intro` (the line under the title)
+ * - `image` → `catalog.photo`
+ * - `interests` → `catalog.interests`
+ * - `time` → `catalog.duration`, and `catalog.minutes` from its upper number
+ * - `how_it_works` / `howItWorks` (up to 3 lines) → `catalog.howItWorks`
+ */
+export function normaliseImportItem(raw: unknown): unknown {
+  if (!isObj(raw)) return raw;
+  const o: Json = { ...raw };
+  const catalog: Json = isObj(o.catalog) ? { ...o.catalog } : {};
+  const body: Json = isObj(o.body) ? { ...o.body } : {};
+  const take = (key: string) => {
+    const v = o[key];
+    delete o[key];
+    return v;
+  };
+  if (typeof o.id === 'string' && SOURCE_ID.test(o.id) && (o.code === undefined || o.code === null)) {
+    o.code = o.id;
+    o.id = o.id.toLowerCase();
+  }
+  const title = take('title');
+  if (typeof title === 'string' && catalog.title === undefined) catalog.title = title;
+  const description = take('description');
+  if (typeof description === 'string' && body.intro === undefined) body.intro = description;
+  const image = take('image');
+  if (typeof image === 'string' && catalog.photo === undefined) catalog.photo = image;
+  const interests = take('interests');
+  if (Array.isArray(interests) && catalog.interests === undefined) catalog.interests = interests;
+  const time = take('time');
+  if (typeof time === 'string' && catalog.duration === undefined) {
+    catalog.duration = time;
+    const m = minutesOf(time);
+    if (m && catalog.minutes === undefined) catalog.minutes = m;
+  }
+  const how = take('how_it_works') ?? take('howItWorks');
+  if (Array.isArray(how) && catalog.howItWorks === undefined)
+    catalog.howItWorks = how
+      .filter((x): x is string => typeof x === 'string')
+      .map((x) => x.trim())
+      .filter(Boolean);
+  if (Object.keys(catalog).length) o.catalog = catalog;
+  if (Object.keys(body).length) o.body = body;
+  return o;
+}
+
 export interface ImportRow {
   index: number;
   id: string;
+  /** The item's code ("WAR-Q01"), if any: an existing item with this code is updated. */
+  code: string | null;
+  /** Data-entry file: in the entry but not carried into the item (content would be lost). */
+  lost: string[];
+  /** Data-entry file: not in the entry, filled in by the panel. */
+  filled: string[];
+  /** Data-entry file: the picture's file name, matched with the chosen images. */
+  image: string | null;
   title: string;
   pillar: string;
   kind: string;
@@ -69,10 +139,16 @@ export interface ImportRow {
   item: ContentImportItem | null;
 }
 
-export type ImportParse = { ok: false; error: string } | { ok: true; rows: ImportRow[] };
+export type ImportParse =
+  { ok: false; error: string } | { ok: true; rows: ImportRow[]; dataEntry?: { fileNotes: string[] } };
 
-/** Accepts `[...]` or `{ items: [...] }` (the API body), at most 200 items, ids unique. */
-export function parseImport(value: unknown): ImportParse {
+/**
+ * Accepts `[...]` or `{ items: [...] }` (the API body), at most 200 items, ids unique; or the
+ * content team's data-entry file (`{ version, items: [{ id, template, content, … }] }`), converted
+ * entry by entry first (lib/data-entry.ts).
+ */
+export function parseImport(value: unknown, ctx: DataEntryContext = {}): ImportParse {
+  if (isDataEntryFile(value)) return parseDataEntry(value, ctx);
   const list = Array.isArray(value)
     ? value
     : value && typeof value === 'object' && Array.isArray((value as { items?: unknown }).items)
@@ -82,17 +158,25 @@ export function parseImport(value: unknown): ImportParse {
   if (list.length === 0) return { ok: false, error: 'The list is empty.' };
   if (list.length > 200) return { ok: false, error: `At most 200 items in one import (this has ${list.length}).` };
   const seen = new Set<string>();
-  const rows = list.map((raw, index): ImportRow => {
+  const rows = list.map((input, index): ImportRow => {
+    const raw = normaliseImportItem(input);
     const r = importItemSchema.safeParse(raw);
     const o = (raw ?? {}) as Record<string, unknown>;
     const id = typeof o.id === 'string' ? o.id : '';
     const problems = r.success ? [] : r.error.issues.map((i) => i.message);
     if (id && seen.has(id)) problems.push('Listed twice in this import');
     seen.add(id);
+    const code = typeof o.code === 'string' ? o.code : '';
+    if (code && seen.has(`code:${code}`)) problems.push(`Code ${code} is listed twice in this import`);
+    if (code) seen.add(`code:${code}`);
     const catalog = (o.catalog ?? {}) as Record<string, unknown>;
     return {
       index,
       id: id || `#${index + 1}`,
+      code: typeof o.code === 'string' ? o.code : null,
+      lost: [],
+      filled: [],
+      image: null,
       title: typeof catalog.title === 'string' ? catalog.title : '',
       pillar: String(o.pillar ?? ''),
       kind: String(o.kind ?? ''),
@@ -101,4 +185,34 @@ export function parseImport(value: unknown): ImportParse {
     };
   });
   return { ok: true, rows };
+}
+
+function parseDataEntry(file: { items: unknown[] } & Record<string, unknown>, ctx: DataEntryContext): ImportParse {
+  if (file.items.length > 200)
+    return { ok: false, error: `At most 200 items in one import (this file has ${file.items.length}).` };
+  const { rows, fileNotes } = convertDataEntry(file, ctx);
+  return {
+    ok: true,
+    dataEntry: { fileNotes },
+    rows: rows.map((r, index): ImportRow => {
+      const checked = r.item ? importItemSchema.safeParse(r.item) : null;
+      const problems = [
+        ...r.problems,
+        ...(checked && !checked.success ? checked.error.issues.map((i) => i.message) : []),
+      ];
+      return {
+        index,
+        id: r.item?.id ?? (r.sourceId.toLowerCase() || `#${index + 1}`),
+        code: r.sourceId || null,
+        title: r.title,
+        pillar: r.item?.pillar ?? '',
+        kind: r.item?.kind ?? '',
+        problems,
+        item: problems.length === 0 ? r.item : null,
+        lost: r.lost,
+        filled: r.filled,
+        image: r.image,
+      };
+    }),
+  };
 }

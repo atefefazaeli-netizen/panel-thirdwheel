@@ -1,0 +1,328 @@
+import { describe, expect, it } from 'vitest';
+import interests from '@/mocks/data/content-interests.json';
+import specJson from '@/mocks/data/content-limits.json';
+import type { InterestCatalog } from '../api/types';
+import { convertDataEntry, convertEntry, isDataEntryFile } from './data-entry';
+import { boardOf, checkLimits, withoutDroppedAdvice, type ContentLimitsSpec } from './limits';
+
+// A made-up entry in the data-entry file's shape (v1, owner 2 Dec). Not real content.
+const spec = withoutDroppedAdvice(specJson as unknown as ContentLimitsSpec);
+const ctx = { spec, interests: interests as InterestCatalog };
+const everyone = {
+  couple_types: ['woman_man', 'two_women', 'two_men'],
+  stages: ['new', 'building', 'long_term'],
+  long_distance_only: false,
+  living_together_only: false,
+  parents_only: false,
+};
+const entry = (x: Record<string, unknown>) => ({
+  type: 'quiz',
+  category: '',
+  variant: '',
+  skin: 'normal',
+  description: 'A line under the title.',
+  image: `images/${String(x.id)}.png`,
+  show_to: everyone,
+  interests: [],
+  works_apart: true,
+  ...x,
+});
+const fits = (row: ReturnType<typeof convertEntry>) => {
+  const i = row.item!;
+  const board = boardOf({ code: i.code ?? null, pillar: i.pillar, kind: i.kind }, i);
+  return checkLimits(spec, i.pillar, board, i).issues.map((x) => `${x.field}: ${x.message}`);
+};
+const five = (f: (n: number) => unknown) => Array.from({ length: 5 }, (_, i) => f(i + 1));
+
+describe('the data-entry file (owner, 2 Dec)', () => {
+  it('is told apart from an import list', () => {
+    expect(isDataEntryFile({ version: 'v1', items: [entry({ id: 'A-Q01', template: 'Pick one', content: {} })] })).toBe(
+      true,
+    );
+    expect(isDataEntryFile({ items: [{ id: 'x', pillar: 'quiz', kind: 'type-quiz', catalog: {} }] })).toBe(false);
+  });
+
+  it('Never have I ever with its own answers and top lines, in Warm-up', () => {
+    const row = convertEntry(
+      entry({
+        id: 'WAR-T08',
+        world: 'Warm-up',
+        template: 'Never have I ever',
+        variant: 'Custom answers',
+        title: 'Small temptations',
+        content: {
+          cards: five((n) => ({
+            overline: n === 1 ? 'BE HONEST…' : '',
+            text: `Card ${n}`,
+            left_answer: n === 1 ? 'Hand back' : 'Never',
+            right_answer: n === 1 ? 'Keep it' : 'I have',
+          })),
+        },
+      }),
+      ctx,
+    );
+    expect(row.problems).toEqual([]);
+    expect(row.lost).toEqual([]);
+    expect(row.image).toBe('WAR-T08.png');
+    expect(row.item).toMatchObject({
+      id: 'war-t08',
+      code: 'WAR-T08',
+      pillar: 'quiz',
+      kind: 'type-quiz',
+      catalog: {
+        title: 'Small temptations',
+        category: 'warm-up',
+        screen: 'V-NH',
+        meta: '5 statements',
+        play: 'one-phone',
+      },
+      body: { intro: 'A line under the title.' },
+    });
+    const st = (row.item!.body!.deck as { statements: object[] }).statements;
+    expect(st[0]).toEqual({ q: 'Card 1', overline: 'BE HONEST…', left: 'Hand back', right: 'Keep it' });
+    // The app's own Never / I have aren't saved.
+    expect(st[1]).toEqual({ q: 'Card 2' });
+    expect(fits(row)).toEqual([]);
+  });
+
+  it('Partner picks: helper lines kept; no ending in the entry means Pick a favourite, said so', () => {
+    const row = convertEntry(
+      entry({
+        id: 'US-T10',
+        world: 'Us two',
+        category: 'What I love about you',
+        template: 'Open answer',
+        variant: 'Partner picks',
+        title: 'Three thank-yous',
+        content: { prompts: five((n) => ({ question: `Question ${n}`, helper: n === 1 ? 'Write three.' : '' })) },
+      }),
+      ctx,
+    );
+    expect(row.problems).toEqual([]);
+    expect(row.template).toBe('partner-picks');
+    expect(row.item!.catalog).toMatchObject({ category: 'us', sub: 'Appreciation', screen: 'partner-picks' });
+    expect(row.item!.body!.deck).toMatchObject({
+      type: 'partner-picks',
+      ending: 'favourite',
+      prompts: [{ q: 'Question 1', helper: 'Write three.' }, { q: 'Question 2' }, {}, {}, {}],
+    });
+    expect(row.filled).toContain('Ending: Pick a favourite (the entry doesn’t say)');
+    expect(fits(row)).toEqual([]);
+  });
+
+  it('Pick a Card in the Spicy world: the light game, adults with Spicy on; rounds kept as they are', () => {
+    const row = convertEntry(
+      entry({
+        id: 'SPI-T01',
+        type: 'game',
+        world: 'Spicy',
+        template: 'Card deck',
+        variant: 'Pick a Card',
+        title: 'Slowly',
+        interests: ['Creative'],
+        content: { rounds: five(() => [1, 2, 3].map((k) => ({ tag: `Tag ${k}`, question: `Q${k}` }))) },
+      }),
+      ctx,
+    );
+    expect(row.problems).toEqual([]);
+    expect(row.item).toMatchObject({
+      pillar: 'do',
+      kind: 'do-home',
+      catalog: {
+        category: 'nights-in',
+        alsoPillars: [{ pillar: 'play', category: 'spicy' }],
+        only: 'spicy',
+        skin: 'light',
+        interests: ['Creative'],
+        meta: '5 rounds',
+      },
+      body: { deck: { type: 'pick-a-card', perRound: 3 } },
+    });
+    expect((row.item!.body!.deck as { rounds: { cards: unknown[] }[] }).rounds[0]!.cards[0]).toEqual({
+      tag: 'Tag 1',
+      text: 'Q1',
+    });
+    expect(fits(row)).toEqual([]);
+  });
+
+  it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {
+    const slots = convertEntry(
+      entry({
+        id: 'SPI-T11',
+        type: 'game',
+        world: 'Spicy',
+        template: 'Slots',
+        title: 'Reels',
+        content: {
+          reels: {
+            move: ['a', 'b', 'c', 'd', 'e', 'f'],
+            where: ['1', '2', '3', '4', '5'],
+            for: ['x', 'y', 'z', 'w', 'v'],
+          },
+        },
+      }),
+      ctx,
+    );
+    expect(slots.problems).toEqual([]);
+    expect(
+      (slots.item!.body!.deck as { reels: { label: string; words: string[] }[] }).reels.map((r) => [
+        r.label,
+        r.words.length,
+      ]),
+    ).toEqual([
+      ['MOVE', 6],
+      ['WHERE', 5],
+      ['FOR', 5],
+    ]);
+    expect(slots.item!.catalog.meta).toBe('');
+    expect(fits(slots)).toEqual([]);
+
+    const timer = convertEntry(
+      entry({
+        id: 'FUT-T13',
+        type: 'game',
+        world: 'Future',
+        template: 'Timer challenge',
+        title: 'Fast',
+        content: { seconds: 60, challenges: [{ text: 'Name 8 places.', rule: 'Take turns.', target: 8 }] },
+      }),
+      ctx,
+    );
+    expect(timer.item!.body!.deck).toEqual({
+      type: 'beat-the-clock',
+      seconds: 60,
+      challenges: [{ text: 'Name 8 places.', rule: 'Take turns.', target: 8 }],
+    });
+    expect(fits(timer)).toEqual([]);
+
+    const draw = convertEntry(
+      entry({
+        id: 'REA-T16',
+        type: 'game',
+        world: 'Real Life',
+        template: 'Draw & guess',
+        title: 'Home',
+        content: { words: Array.from({ length: 6 }, (_, i) => ({ word: `W${i}`, decoys: ['a', 'b', 'c'] })) },
+      }),
+      ctx,
+    );
+    expect(fits(draw)).toEqual([]);
+
+    const act = convertEntry(
+      entry({
+        id: 'REA-T03',
+        type: 'game',
+        world: 'Real Life',
+        template: 'Card deck',
+        variant: 'Act It Out',
+        title: 'Chores',
+        content: { words_to_act: ['a', 'b', 'c', 'd', 'e', 'f'] },
+      }),
+      ctx,
+    );
+    expect(act.item!.body!.deck).toEqual({
+      type: 'act-it-out',
+      prompts: ['a', 'b', 'c', 'd', 'e', 'f'].map((answer) => ({ answer })),
+      seconds: 45,
+    });
+    expect(act.filled).toContain('Seconds per turn: 45 (the entry doesn’t say)');
+    expect(fits(act)).toEqual([]);
+  });
+
+  it('You or Me cards that already say “Who’s more likely to…” get no question line', () => {
+    const row = convertEntry(
+      entry({
+        id: 'LAU-T25',
+        world: 'Laughs',
+        category: 'Hot Takes',
+        template: 'You or Me',
+        title: 'Disasters',
+        content: { questions: five((n) => `Who's more likely to trip ${n}?`) },
+      }),
+      ctx,
+    );
+    expect(row.item!.body).toMatchObject({ deck: { type: 'swipe-to-choose', ask: '' } });
+    expect(fits(row)).toEqual([]);
+  });
+
+  it('says what an entry would lose, and what can’t be imported at all', () => {
+    const lossy = convertEntry(
+      entry({
+        id: 'KNO-T01',
+        world: 'Know Me',
+        category: 'A little about me',
+        template: 'Pick one',
+        title: 'Lossy',
+        show_to: { ...everyone, stages: ['new'], living_together_only: true },
+        mood: 'cosy',
+        content: {
+          questions: five((n) => ({ overline: n === 1 ? 'FIRST' : '', question: `Q${n}`, options: ['a', 'b', 'c'] })),
+          extra: 'x',
+        },
+      }),
+      ctx,
+    );
+    expect(lossy.problems).toEqual([]);
+    expect(lossy.lost).toEqual([
+      'show_to.stages: “new” (relationship stage waits for the server; it would show to every stage)',
+      'show_to.living_together_only (no such setting yet; it would show to every couple)',
+      'questions[0].overline: “FIRST” (this template has no place for it)',
+      'content.extra (this template has no place for it)',
+      'mood (not a data-entry field the panel knows)',
+    ]);
+
+    const bad = convertDataEntry(
+      {
+        version: 'v2',
+        how_it_works: [{ template: 'Pick one', mode: 'Just me', steps: ['a'] }],
+        items: [
+          entry({
+            id: 'bad id',
+            world: 'Laughs',
+            category: 'Hot Takes',
+            template: 'Pick one',
+            title: 'x',
+            content: {},
+          }),
+          entry({ id: 'LAU-T02', world: 'Nowhere', template: 'Pick one', title: 'x', content: {} }),
+          entry({
+            id: 'LAU-T03',
+            world: 'Laughs',
+            category: 'Hot Takes',
+            template: 'Charades',
+            title: 'x',
+            content: {},
+          }),
+          entry({
+            id: 'LAU-T04',
+            world: 'Laughs',
+            category: 'Hot Takes',
+            template: 'Pick one',
+            title: 'x',
+            interests: ['Knitting?'],
+            content: {},
+          }),
+          entry({
+            id: 'LAU-T04',
+            world: 'Laughs',
+            category: 'Hot Takes',
+            template: 'Pick one',
+            title: 'x',
+            content: {},
+          }),
+        ],
+      },
+      ctx,
+    );
+    expect(bad.fileNotes[0]).toMatch(/^File version “v2”/);
+    expect(bad.fileNotes[1]).toMatch(/^how_it_works: 1 steps per template and play mode are not imported/);
+    expect(bad.rows.map((r) => r.problems[0])).toEqual([
+      'id: “bad id” isn’t like WAR-Q01.',
+      'world: “Nowhere” isn’t one of the app’s worlds.',
+      'Template “Charades” isn’t one of the content guide’s templates.',
+      'interests: “Knitting?” aren’t the app’s interests or groups.',
+      'LAU-T04 is listed twice in this file.',
+    ]);
+    expect(bad.rows.every((r) => r.item === null)).toBe(true);
+  });
+});
