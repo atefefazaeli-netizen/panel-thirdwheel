@@ -226,6 +226,22 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     );
   });
 
+  it('Interests on every item: the app’s interests or a whole group, saved as catalog.interests', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });
+    await screen.findByText('Interests it suits');
+    await user.click(screen.getByText(/^Creative \(/));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Interests: Creative' })).getByRole('button', { name: 'Any Creative' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(db().content.items.get('my-perfect-day')!.draft!.snapshot.catalog).toMatchObject({
+        interests: ['Creative'],
+      }),
+    );
+  });
+
   it('Order is on every item: its place in its Explore tab, saved as catalog.order', async () => {
     const user = userEvent.setup();
     renderRoute('/content/my-perfect-day', { roles: ['content_editor'] });

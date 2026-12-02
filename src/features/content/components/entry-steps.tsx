@@ -693,7 +693,9 @@ export function RankingStep({
   occasion,
   time,
   onChange,
+  children,
 }: {
+  children?: React.ReactNode;
   occasion: One<keyof typeof OCCASION_WORDS>;
   time: One<keyof typeof TIME_WORDS>;
   onChange: (v: { occasion?: One<keyof typeof OCCASION_WORDS>; time?: One<keyof typeof TIME_WORDS> }) => void;
@@ -717,6 +719,7 @@ export function RankingStep({
         value={time}
         onChange={(v) => onChange({ time: v })}
       />
+      {children}
     </Step>
   );
 }

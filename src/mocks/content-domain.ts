@@ -1,6 +1,7 @@
 // The content workflow for the mock API. A port of the backend's pure domain
 // (backend/apps/api/src/modules/content/domain/content.ts) so the mock enforces the same rules,
 // errors and change log as the real API. Dates are ISO strings here.
+import { INTEREST_VALUES } from '@/features/content/lib/meal-options';
 import type {
   ChangeAction,
   ContentChange,
@@ -289,6 +290,15 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
     (typeof c.minutes !== 'number' || !Number.isInteger(c.minutes) || c.minutes < 1 || c.minutes > LIMITS.minutes)
   ) {
     out.push(`catalog.minutes: a whole number from 1 to ${LIMITS.minutes}`);
+  }
+  // Owner, 2 Dec (requested of the server): the app's interests or whole groups, at most 12.
+  if (
+    c.interests !== undefined &&
+    (!Array.isArray(c.interests) ||
+      c.interests.length > 12 ||
+      !c.interests.every((x) => typeof x === 'string' && INTEREST_VALUES.includes(x)))
+  ) {
+    out.push("catalog.interests: up to 12 of the app's interests or interest groups");
   }
   // Owner, 1 Dec (ADMIN_API.md › Content order): the content team's recipe order.
   if (

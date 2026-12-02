@@ -32,6 +32,7 @@ import {
 } from '../components/entry-steps';
 import { TemplateForm } from '../components/template-form';
 import { DishFields } from '../components/dish-fields';
+import { InterestsField } from '../components/interests-field';
 import { OrderField } from '../components/order-field';
 import { MealBankFields } from '../components/meal-bank-fields';
 import { dishProblems } from '../hooks/use-meal-bank';
@@ -252,7 +253,9 @@ function EntryForm({
             audience={audience}
             onAudience={setAudience}
           />
-          <RankingStep occasion={rank[0]} time={rank[1]} onChange={setRank} />
+          <RankingStep occasion={rank[0]} time={rank[1]} onChange={setRank}>
+            {et.placement !== 'cook' && <InterestsField />}
+          </RankingStep>
           <Step
             n={6}
             title="Content"

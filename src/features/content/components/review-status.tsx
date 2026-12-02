@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/format';
 import type { ContentItem, HeldMatch } from '../api/types';
-import type { ItemLimits } from '../lib/limits';
+import { isDroppedAdvice, type ItemLimits } from '../lib/limits';
 import { partLabel, SEEDED_LABEL, type ApproveRefusal } from '../lib/review';
 
 /** "Needs clinical review": live has parts no clinician has reviewed in this system. */
@@ -207,8 +207,9 @@ export function ApproveRefusedAlert({
  */
 export function ItemLimitsPanel({ limits, templateName }: { limits: ItemLimits; templateName: string | null }) {
   if (!limits.template) return null;
-  const blocking = limits.issues.filter((i) => i.blocksApprove);
-  const rest = limits.issues.filter((i) => !i.blocksApprove);
+  const issues = limits.issues.filter((i) => !isDroppedAdvice(i));
+  const blocking = issues.filter((i) => i.blocksApprove);
+  const rest = issues.filter((i) => !i.blocksApprove);
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-3" aria-label="Content limits">
       <p className="text-sm">
@@ -222,7 +223,7 @@ export function ItemLimitsPanel({ limits, templateName }: { limits: ItemLimits; 
           <span className="text-success">Fits the template</span>
         )}
       </p>
-      {limits.issues.length > 0 && (
+      {issues.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs">
           {[...blocking, ...rest].map((i, k) => (
             <li key={k} className={i.blocksApprove ? 'text-destructive' : 'text-muted-foreground'}>

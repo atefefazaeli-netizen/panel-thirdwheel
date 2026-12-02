@@ -1,5 +1,7 @@
 import { mealList } from '../hooks/use-meal-bank';
-import { AVOID_OPTIONS, extras, INTEREST_GROUPS, tagOf, toggle } from '../lib/meal-options';
+import { useFormContext } from 'react-hook-form';
+import { AVOID_OPTIONS, extras, INTEREST_GROUPS, interestLabels, tagOf, toggle } from '../lib/meal-options';
+import type { EditorValues } from '../schemas/editor';
 import { Chip } from './entry-steps';
 
 type Change = (key: string, value: unknown) => void;
@@ -49,10 +51,16 @@ export function AvoidChips({ value, onChange }: { value: unknown; onChange: Chan
 
 /** Interests the dish suits: the app's interest chips, so it reaches couples who picked them. */
 export function InterestChips({ value, onChange }: { value: unknown; onChange: Change }) {
+  const { setValue } = useFormContext<EditorValues>();
   const saved = mealList(value);
   const offered = INTEREST_GROUPS.flatMap((g) => g.items.map(tagOf));
   const other = extras(saved, offered);
-  const set = (tag: string) => onChange('tags', toggle(saved, tag));
+  const set = (tag: string) => {
+    const tags = toggle(saved, tag);
+    onChange('tags', tags);
+    // Explore reads catalog.interests on every item (owner, 2 Dec): the same picks, as the app spells them.
+    setValue('catalog.interests', interestLabels(tags), { shouldDirty: true });
+  };
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">Interests it suits</legend>

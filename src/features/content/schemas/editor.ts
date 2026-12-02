@@ -124,6 +124,8 @@ export const catalogFormSchema = z.object({
   sensitive: z.boolean(),
   /** Explore ranking tags (owner, 24 Nov; ADMIN_API.md › Content › Validation): one value each, or none. */
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
+  /** The app's onboarding interests or whole groups (owner, 2 Dec): Explore ranks the item higher for couples who picked them. */
+  interests: z.array(z.string().trim().min(1).max(40)).max(12, 'At most 12 interests.'),
   time: z.enum(RANK_TAGS.time).nullable(),
   audience: z.enum(AUDIENCE_VALUES).nullable(),
   /** Other worlds on the item's own tab (`alsoIn`): Warm-up, and extra worlds the entry flow ticks. */
@@ -305,6 +307,7 @@ const CARD_KEYS = [
 const STEP_KEYS = ['title', 'body', 'minutes', 'swapAt', 'lead', 'swap'];
 const CATALOG_KEYS = [
   'occasion',
+  'interests',
   'time',
   'audience',
   'alsoPillars',
@@ -434,6 +437,7 @@ export function snapshotToForm(
       order: num(c.order),
       sensitive: c.sensitive === true,
       occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
+      interests: strs(c.interests),
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
       audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
       alsoIn: strs(c.alsoIn),
@@ -486,6 +490,7 @@ export function formToSnapshot(
   put(catalog, bc, 'order', c.order, c.order == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
+  put(catalog, bc, 'interests', c.interests, c.interests.length === 0);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);
   put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);

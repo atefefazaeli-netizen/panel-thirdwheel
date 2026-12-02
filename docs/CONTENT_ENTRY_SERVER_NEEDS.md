@@ -278,3 +278,15 @@ Panel: `fix/cook-together-minutes` (`0e85765`) and `feature/recipe-order`. Serve
 **Server (app/server chat, 1 Dec): done on `claude/compassionate-mayer-as4h2y` @ `9ffb9647`**
 1. **Region from the countries (`9ffb9647`):** a valid stored region wins; else the first place in `mealBank.from` that `regionOf` maps; else no region, the recipe is kept with no region points.
 2. **List rows (`3d6ca763`):** `order` and `sub` on every summary (same snapshot as the title), optional exact `sub` query. Migration `20261201-10-content-sub-order` fills older rows (runs with `npm run migrate`); until it runs, older recipes don't show in Recipe order.
+
+## 17. Interests on every item, no question-count advice, Connect again (owner, 2 Dec)
+
+**Built in the panel** (`feature/interests-and-advice`)
+- **Interests it suits:** `catalog.interests`, on every new entry (Ranking step) and every item's Catalog › Tags. Multi-select chips with the app's onboarding interests (About you › Interests, the 8 groups), plus "Any <group>" to tag a whole group (for example REA-G16 → `Creative`). Saved as the app spells them (`Pottery`, `Creative`), at most 12; empty = key left out. Cook together recipes pick them in the meal box, which saves both `body.mealBank.tags` (dish suggestions) and `catalog.interests`.
+- **No advice on question counts:** the 8 to 15 questions / statements advice is gone from the entry flow, the item editor, the server check panel and import results. The hard limits (5 to 20) stay.
+- **Connect again:** selectable on Quiz in the entry flow and the item editor (slug `clear-air`). Its items still show the held-content warning ("Clear the air", waiting for the doctor's final pass) and approval needs the reviewer's acknowledgement; lifting the hold is the clinician's call, not a panel setting.
+
+**Needs the server and app** (asked of the app/server chat, 2 Dec)
+1. **Accept and publish `catalog.interests`:** an array of the app's interest labels or group names, at most 12; anything else 400 `INVALID_CONTENT` "catalog.interests: up to 12 of the app's interests or interest groups". Travels with the snapshot; in the published catalog the app reads.
+2. **Rank with it (rule 4, About you › Interests):** an item listing a partner's interest scores 2; listing that interest's group scores 1; the best of this and today's category match counts. Visibility, filters and preferences keep their priority. The app's `aboutYou.ts` mirrors it.
+3. **Drop the 8 to 15 advice** from `CONTENT_LIMITS` so the limits report and import results stop listing it. The panel already hides it.

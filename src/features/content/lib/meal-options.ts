@@ -140,3 +140,12 @@ export const toggle = (list: readonly string[], value: string) =>
 /** Saved values the chips don't offer (older entries): shown so nothing is lost. */
 export const extras = (saved: readonly string[], offered: readonly string[]) =>
   saved.filter((x) => !offered.includes(x));
+
+/** Interest groups by name ("Creative"), for a whole-group tag. */
+export const INTEREST_GROUP_NAMES = INTEREST_GROUPS.map((g) => g.name);
+/** Every value catalog.interests accepts: an app interest or a whole group, as the app spells it. */
+export const INTEREST_VALUES = [...INTEREST_GROUP_NAMES, ...INTEREST_GROUPS.flatMap((g) => g.items)];
+
+/** Recipe tags (lowercase) as the app spells its interests, for catalog.interests. */
+export const interestLabels = (tags: readonly string[]) =>
+  INTEREST_GROUPS.flatMap((g) => g.items).filter((x) => tags.includes(tagOf(x)));

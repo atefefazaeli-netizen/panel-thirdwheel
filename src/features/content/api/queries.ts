@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, useQueries } f
 import { toDataUrl } from '@/features/support/api/queries';
 import { contentApi } from './content-api';
 import { ApiError } from '@/lib/api/errors';
+import { withoutDroppedAdvice } from '../lib/limits';
 import { RECIPE_QUERY } from '../lib/recipe-order';
 import type {
   ContentImportItem,
@@ -51,7 +52,13 @@ export const useContentFacets = () =>
 
 /** GET admin/content/limits: static per release, so read once a session. */
 export const useContentLimits = () =>
-  useQuery({ queryKey: contentKeys.limits(), queryFn: contentApi.limits, staleTime: Infinity, gcTime: Infinity });
+  useQuery({
+    queryKey: contentKeys.limits(),
+    queryFn: contentApi.limits,
+    select: withoutDroppedAdvice,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
 
 /** GET admin/content/limits/report: live content that breaks its template. */
 export const useLimitReport = () => useQuery({ queryKey: contentKeys.limitReport(), queryFn: contentApi.limitReport });
