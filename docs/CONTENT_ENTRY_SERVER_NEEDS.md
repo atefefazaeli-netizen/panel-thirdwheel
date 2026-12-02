@@ -322,7 +322,7 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
    - `body.deck.statements[].overline`: optional top line above the statement, length ≤ 40, one line.
    - Until the server's limits list names them, the panel adds these three fields itself (the server already stores extra statement keys).
    - **Server:** both or neither is enforced. One answer alone is an error on the missing side ("Swipe answers: both or neither."), and empty text counts as absent.
-   - **App:** a card with its own answers hides the "NEVER HAVE I EVER…" header and shows only the top line, if any. The owner still has to confirm this.
+   - **App:** a card with its own answers hides the "NEVER HAVE I EVER…" header and shows only the top line, if any (owner confirmed, 2 Dec).
 2. **You or Me: question line** (`swipe-to-choose`, `spin-the-bottle`)
    - `body.deck.ask` (the key the sample test items and the Figma drafts already carry): optional, length ≤ 60, one line; a new item starts with "Who’s more likely to…".
    - Absent (older items): the app shows its own line. Empty: no line, for cards that already include it.
@@ -360,7 +360,7 @@ Panel: `feature/content-fields-batch1`. The panel builds each template's form fr
      - `word`: required.
      - `decoys`: exactly 3 wrong answers, each required (optional on older words).
    - At least 6 words.
-   - **Guess behaviour (server chat, 2 Dec):** the guess is typed (owner, 18 Nov; the server checks it, one guess per word). The wrong answers are validated and stored, but they don't change play until the owner decides on an options mode.
+   - **Guess behaviour (server chat, 2 Dec):** the guess is typed (owner, 18 Nov; the server checks it, one guess per word). The wrong answers are validated and stored, but they don't change play. Owner, 2 Dec: keep the typed answer.
    - **Migration needed:** a string word becomes `{ word }`.
 9. **Slots: 4 to 8 words per reel** (`date-slots`)
    - `body.deck.reels[].words`: 4 to 8, replacing exactly 6. Reels can differ (6, 5, 5).
@@ -422,7 +422,16 @@ Live content is never rewritten, because installed phone builds read the older s
 
 **Import results:** the server adds `matchedCode` and `askedId` when it finds an item by its code. The same code twice in one import rejects the second ("Listed twice in this import (code X)").
 
-**Deploy order:** server, then the new iOS and Android builds, then the panel. Approving content in the Batch 1 shapes needs the new phone builds out, because older builds don't read the new Pick a Card, Timer and Draw & guess shapes.
+**Server and app:** `atefefazaeli-netizen/app` `claude/compassionate-mayer-as4h2y` @ `cebf7460`, pushed and not deployed.
+
+**Release order (owner, 2 Dec):**
+1. Server `cebf7460` (Vahid; backup first; migration `20261202-10-batch1-shapes`, drafts only).
+2. Compatible iOS (build 15+) and Android (18+) builds, out to testers and users.
+3. Then the panel, `feature/content-fields-batch1`. It's held until the app/server chat confirms step 2.
+
+Content in the new Batch 1 shapes must not be approved or published before step 2. Importing and editing drafts before then is fine.
+
+**Warm-up (owner, 2 Dec):** WAR-Q01 and WAR-Q08 stay in Warm-up only, which shows to couples together under 6 months. A second world waits for the product owner's decision on longer couples.
 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.
