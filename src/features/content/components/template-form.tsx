@@ -587,7 +587,7 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
                 disabled={readOnly || (s === 'spicy' && gameOutside)}
                 onClick={() => setSpicy(s === 'spicy')}
               >
-                {s === 'light' ? 'Light' : 'Spicy'}
+                {s === 'light' ? 'Normal' : 'Spicy'}
               </Button>
             ))}
           </div>
@@ -595,7 +595,7 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
             <p className="text-sm text-muted-foreground">
               {spicy
                 ? 'Spicy look, in the Spicy world (adults with Spicy on)'
-                : 'Light, in the Spicy world (adults with Spicy on)'}
+                : 'Normal look, in the Spicy world (adults with Spicy on)'}
             </p>
           )}
           {gameOutside && (
@@ -609,11 +609,11 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
           {t.spicy === 'only'
             ? 'Spicy only'
             : playsLight(catalog) && isSpicy(catalog)
-              ? 'Light, in the Spicy world (adults with Spicy on)'
-              : 'Light only (no spicy version)'}
+              ? 'Normal look, in the Spicy world (adults with Spicy on)'
+              : 'Normal only (no spicy version)'}
           {isSpicy(catalog) !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
             <Button type="button" variant="link" size="sm" onClick={() => setSpicy(t.spicy === 'only')}>
-              {t.spicy === 'only' ? 'Make it Spicy' : 'Make it light'}
+              {t.spicy === 'only' ? 'Make it Spicy' : 'Make it Normal'}
             </Button>
           )}
         </p>

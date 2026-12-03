@@ -130,8 +130,8 @@ export function SkinStep({ skin, onChange }: { skin: Skin; onChange: (s: Skin) =
       tag="One choice"
       hint={
         skin === 'spicy'
-          ? 'Spicy has five templates. It places the item in the Spicy world, uses Pass instead of Skip, and keeps it away from Out, Family mode and notifications.'
-          : 'Light covers every template.'
+          ? 'Spicy lists the templates with a Spicy look. It places the item in the Spicy world, uses Pass instead of Skip, and keeps it away from Out, Family mode and notifications.'
+          : 'Normal covers every template. A template with a Spicy look can switch to it after you pick it.'
       }
     >
       <div role="radiogroup" aria-label="Skin" className="flex gap-2">
@@ -144,7 +144,7 @@ export function SkinStep({ skin, onChange }: { skin: Skin; onChange: (s: Skin) =
             variant={skin === s ? 'default' : 'outline'}
             onClick={() => onChange(s)}
           >
-            {s === 'light' ? 'Light' : 'Spicy'}
+            {s === 'light' ? 'Normal' : 'Spicy'}
           </Button>
         ))}
       </div>
@@ -161,6 +161,7 @@ export function TemplateStep({
   onTab,
   picked,
   onPick,
+  onSkin,
 }: {
   spec: ContentLimitsSpec;
   skin: Skin;
@@ -168,6 +169,8 @@ export function TemplateStep({
   onTab: (t: Tab) => void;
   picked: string | null;
   onPick: (apiTemplate: string) => void;
+  /** Owner, 3 Dec: Normal or Spicy, chosen on the template itself when it has both looks. */
+  onSkin?: (s: Skin) => void;
 }) {
   const list = templatesFor(tab, skin, spec);
   return (
@@ -242,9 +245,56 @@ export function TemplateStep({
           })}
         </div>
       )}
+      {picked && onSkin && <LookPicker spec={spec} skin={skin} picked={picked} onSkin={onSkin} />}
       {picked && <VariantPicker spec={spec} skin={skin} picked={picked} onPick={onPick} />}
       {picked && <TemplateFacts spec={spec} template={picked} />}
     </Step>
+  );
+}
+
+/**
+ * Normal or Spicy on the picked template (owner, 3 Dec): Date Slots, Pick a Card and the rest that
+ * have a Spicy look in the server's limits. Templates with one look show nothing here.
+ */
+function LookPicker({
+  spec,
+  skin,
+  picked,
+  onSkin,
+}: {
+  spec: ContentLimitsSpec;
+  skin: Skin;
+  picked: string;
+  onSkin: (s: Skin) => void;
+}) {
+  const et = entryTemplateOf(picked);
+  if (!et || !variantFor(et, 'light', spec) || !variantFor(et, 'spicy', spec)) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-medium" id="entry-look-label">
+        Look
+      </p>
+      <div role="radiogroup" aria-labelledby="entry-look-label" className="flex flex-wrap gap-2">
+        {(['light', 'spicy'] as const).map((s) => (
+          <Button
+            key={s}
+            type="button"
+            size="sm"
+            role="radio"
+            aria-checked={skin === s}
+            variant={skin === s ? 'default' : 'outline'}
+            onClick={() => skin !== s && onSkin(s)}
+          >
+            {s === 'light' ? 'Normal' : 'Spicy'}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {skin === 'spicy'
+          ? 'Spicy look: shows in the Spicy world, to adults with Spicy on. Same fields as Normal.'
+          : 'Normal look. Switch to Spicy for the Spicy world.'}
+      </p>
+    </div>
   );
 }
 

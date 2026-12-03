@@ -452,6 +452,7 @@ The app has a Spicy look for these three games (app commit f87def33). Only the l
 **Panel:**
 - The Spicy skin lists Card deck (both ways to play) and Slots. Play › Spicy starts switched on and is required.
 - The data-entry file takes `skin: "spicy"` on these three games, in the Spicy world only.
+- **Look on the template (owner, 3 Dec):** after picking a template that has both looks (Date Slots, Card deck with Pick a Card and Act It Out, and the quizzes with a Spicy version), the Template step shows **Look: Normal / Spicy**. Switching keeps the template and its way to play, and Spicy sets the Spicy world. The panel says Normal where it used to say Light (the stored value is unchanged: no `skin` key, or `skin: 'light'` for a normal game in the Spicy world).
 - On an existing game in the Spicy world, the Skin control switches the look: Light sets `skin: 'light'`, Spicy removes it.
 
 **Server, done (3 Dec):** the owner approved the change, and it was pushed as app commit `4340df8a` (limits 2026-12-03.1, no migration). The panel checked the server's limits at that commit: the rules match the panel mock exactly, version included.
