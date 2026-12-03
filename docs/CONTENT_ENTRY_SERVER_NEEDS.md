@@ -505,7 +505,7 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 **The five drafts:** the panel can't read production. They look like the owner's copies of the five world dishes in the app's `content/cook.ts` (Mujaddara for two, Dal tadka and rice, Egg fried rice, Arepas with black beans, Spanish tortilla), which is the original to compare against. Their ids are confirmed by a read-only listing (Vahid) or in Content › Recipe order; nobody edits them but the owner.
 
 **Release order (3 Dec):**
-1. Vahid deploys server `03fd9a40` (limits 2026-12-03.2). Backup first. No migration.
-2. The panel releases `feature/cook-together-fields` (Spicy games and Cook together fields together), after the owner says go.
+1. Done (3 Dec): Vahid deployed server `03fd9a40` (limits 2026-12-03.2). Both API readiness checks pass. No migration.
+2. The panel releases `feature/cook-together-fields` (Spicy games and Cook together fields together) as v0.10.0 (owner's go, 3 Dec).
 3. Recipes: the owner adds the fields to her drafts and they are approved as usual; the full version plays from iOS 17 and Android 20.
 4. Spicy games, SPI-G01 and SPI-G11 included, are published only once iOS 16 and Android 19 are live (not only with testers).
