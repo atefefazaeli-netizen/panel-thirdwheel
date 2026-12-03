@@ -145,6 +145,73 @@ describe('the data-entry file (owner, 2 Dec)', () => {
     expect(fits(row)).toEqual([]);
   });
 
+  it('skin “spicy” on Pick a Card, Act It Out or Slots: the Spicy look (owner, 3 Dec), in the Spicy world only', () => {
+    const rounds = five(() => [1, 2, 3].map((k) => ({ tag: `Tag ${k}`, question: `Q${k}` })));
+    const row = convertEntry(
+      entry({
+        id: 'SPI-T21',
+        type: 'game',
+        world: 'Spicy',
+        skin: 'spicy',
+        template: 'Card deck',
+        variant: 'Pick a Card',
+        title: 'After dark',
+        content: { rounds },
+      }),
+      ctx,
+    );
+    expect(row.problems).toEqual([]);
+    expect(row.item!.catalog).toMatchObject({
+      category: 'nights-in',
+      alsoPillars: [{ pillar: 'play', category: 'spicy' }],
+      only: 'spicy',
+    });
+    expect(row.item!.catalog.skin).toBeUndefined();
+    expect(fits(row)).toEqual([]);
+
+    const slots = convertEntry(
+      entry({
+        id: 'SPI-T22',
+        type: 'game',
+        world: 'Spicy',
+        skin: 'spicy',
+        template: 'Slots',
+        title: 'Reels',
+        content: { reels: { move: ['a', 'b', 'c', 'd'], where: ['1', '2', '3', '4'], for: ['w', 'x', 'y', 'z'] } },
+      }),
+      ctx,
+    );
+    expect(slots.problems).toEqual([]);
+    expect(fits(slots)).toEqual([]);
+
+    const elsewhere = convertEntry(
+      entry({
+        id: 'LAU-T23',
+        type: 'game',
+        world: 'Laughs',
+        skin: 'spicy',
+        template: 'Slots',
+        title: 'x',
+        content: {},
+      }),
+      ctx,
+    );
+    expect(elsewhere.problems).toContain('world: a Spicy game sits in the Spicy world, not Laughs.');
+    const noLook = convertEntry(
+      entry({
+        id: 'SPI-T24',
+        type: 'game',
+        world: 'Spicy',
+        skin: 'spicy',
+        template: 'Scratch',
+        title: 'x',
+        content: {},
+      }),
+      ctx,
+    );
+    expect(noLook.problems).toEqual(['Scratch has no Spicy version.']);
+  });
+
   it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {
     const slots = convertEntry(
       entry({

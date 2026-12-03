@@ -85,9 +85,10 @@ export const GUIDE_TEMPLATES: readonly GuideTemplate[] = [
     name: 'Card deck',
     group: 'game',
     what: 'Pick a Card: rounds of face-down cards, pick one and both answer it out loud. Act It Out: act the word, your partner guesses.',
+    // Owner, 3 Dec: both ways to play have a Spicy look (app f87def33); only the look changes.
     variants: [
-      { label: 'Pick a Card', template: 'pick-a-card', variant: 'Pick a Card' },
-      { label: 'Act It Out', template: 'act-it-out', variant: 'Act It Out' },
+      ...skins('pick-a-card').map((v) => ({ ...v, variant: 'Pick a Card' })),
+      ...skins('act-it-out').map((v) => ({ ...v, variant: 'Act It Out' })),
     ],
   },
   {
@@ -109,7 +110,8 @@ export const GUIDE_TEMPLATES: readonly GuideTemplate[] = [
     name: 'Slots',
     group: 'game',
     what: 'Three reels combine a move, a place and a duration.',
-    variants: [{ label: 'Use this template', template: 'date-slots' }],
+    // Owner, 3 Dec: a Spicy look (app f87def33); only the look changes.
+    variants: skins('date-slots'),
   },
   {
     n: 11,

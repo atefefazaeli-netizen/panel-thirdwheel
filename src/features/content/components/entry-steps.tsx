@@ -169,7 +169,7 @@ export function TemplateStep({
   picked: string | null;
   onPick: (apiTemplate: string) => void;
 }) {
-  const list = templatesFor(tab, skin);
+  const list = templatesFor(tab, skin, spec);
   return (
     <Step
       n={2}
@@ -202,7 +202,7 @@ export function TemplateStep({
           className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
         >
           {list.map((et) => {
-            const v = variantFor(et, skin);
+            const v = variantFor(et, skin, spec);
             const t = v ? templateOf(spec, v.template) : null;
             const made = t ? createRecipe(t) : null;
             const ok = !!made && 'recipe' in made;
@@ -215,7 +215,7 @@ export function TemplateStep({
                   : null;
             const name =
               et.n === 4 && v ? `You or Me · ${skin === 'spicy' ? 'Spin the bottle' : 'Swipe to choose'}` : et.name;
-            const on = !!v && variantsFor(et, skin).some((x) => x.template === picked);
+            const on = !!v && variantsFor(et, skin, spec).some((x) => x.template === picked);
             return (
               <button
                 key={et.n}
@@ -261,7 +261,7 @@ function VariantPicker({
   onPick: (apiTemplate: string) => void;
 }) {
   const et = entryTemplateOf(picked);
-  const ways = et ? variantsFor(et, skin).filter((v) => v.variant) : [];
+  const ways = et ? variantsFor(et, skin, spec).filter((v) => v.variant) : [];
   if (ways.length < 2) return null;
   return (
     <div className="flex flex-col gap-1">

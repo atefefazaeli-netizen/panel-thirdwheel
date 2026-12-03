@@ -53,6 +53,8 @@ import {
   placementLines,
   placementProblems,
   cookTiming,
+  SPICY_WORLD,
+  spicyGame,
   storedHome,
   timing,
   variantFor,
@@ -113,14 +115,14 @@ export function ContentNewPage() {
   const made = t ? createRecipe(t) : null;
   // A template that doesn't exist for this skin (Fill the blank on Spicy) isn't picked.
   const picked =
-    et && t && made && 'recipe' in made && variantsFor(et, skin).some((v) => v.template === t.template)
+    et && t && made && 'recipe' in made && variantsFor(et, skin, spec).some((v) => v.template === t.template)
       ? { et, t, recipe: made.recipe }
       : null;
 
   const setSkin = (s: Skin) => {
     // Keep the same way to play when the other skin has it (Partner picks on Light and Spicy).
-    const same = et && template ? variantsFor(et, s).find((v) => v.template === template) : undefined;
-    const next = same ?? (et ? variantFor(et, s) : null);
+    const same = et && template ? variantsFor(et, s, spec).find((v) => v.template === template) : undefined;
+    const next = same ?? (et ? variantFor(et, s, spec) : null);
     void navigate({ search: { skin: s, ...(next ? { template: next.template } : {}) } });
   };
 
@@ -163,10 +165,12 @@ export function ContentNewPage() {
 
 type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time'>;
 
-function initialPlacement(et: EntryTemplate): PlacementChoice {
+function initialPlacement(et: EntryTemplate, skin: Skin): PlacementChoice {
   const p = emptyPlacement();
   // Card deck, Draw & guess, Rock paper scissors: Play is the guide's home, so it starts switched on.
   if (et.savedHome && extraTabs(et).includes(et.home)) p.extra[et.home] = { world: '' };
+  // A Spicy game: Play › Spicy, its only world there (owner, 3 Dec).
+  if (spicyGame(et, skin) && extraTabs(et).includes('play')) p.extra.play = { world: SPICY_WORLD.id };
   return p;
 }
 
@@ -184,7 +188,7 @@ function EntryForm({
   skin: Skin;
 }) {
   const spicy = skin === 'spicy';
-  const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et));
+  const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et, skin));
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
   const [audience, setAudience] = React.useState<Audience>('all');

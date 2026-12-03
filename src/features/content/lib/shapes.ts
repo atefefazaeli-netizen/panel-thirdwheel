@@ -43,10 +43,43 @@ export function upgradeDeck(deck: Json): Json {
   }
 }
 
-/** The snapshot with its deck in the Batch 1 shape (the same snapshot when nothing changes). */
-export function upgradeShapes<T extends Pick<ContentSnapshot, 'body'>>(snapshot: T): T {
+/**
+ * "Spaghetti, 200 g" → { name, amount } (owner, 3 Dec: a separate amount for each ingredient). Split at
+ * the last ", " like the app's splitIngredient; no comma: the name only.
+ */
+export function splitIngredient(line: string): { name: string; amount?: string } {
+  const at = line.lastIndexOf(', ');
+  return at > 0 ? { name: line.slice(0, at).trim(), amount: line.slice(at + 2).trim() } : { name: line.trim() };
+}
+
+/**
+ * Cook together ingredients as { name, amount }. A text line is split; the older `need` list becomes
+ * `ingredients` when there is none. The same body when nothing changes. Nothing is saved until
+ * someone saves the item, so a draft is never rewritten by opening it.
+ */
+export function upgradeIngredients(body: Json): Json {
+  const list = Array.isArray(body.ingredients)
+    ? (body.ingredients as unknown[])
+    : !('ingredients' in body) && Array.isArray(body.need)
+      ? (body.need as unknown[])
+      : null;
+  if (!list || (list === body.ingredients && !list.some((x) => typeof x === 'string'))) return body;
+  const ingredients = list.map((x) => (typeof x === 'string' ? splitIngredient(x) : x));
+  if (list === body.ingredients) return { ...body, ingredients };
+  const { need: _need, ...rest } = body;
+  return { ...rest, ingredients };
+}
+
+/** The snapshot with its deck in the Batch 1 shape and Cook together ingredients as { name, amount } (the same snapshot when nothing changes). */
+export function upgradeShapes<T extends Pick<ContentSnapshot, 'body'> & { catalog?: unknown }>(snapshot: T): T {
   const body = isObj(snapshot.body) ? snapshot.body : null;
-  if (!body || !isObj(body.deck)) return snapshot;
-  const deck = upgradeDeck(body.deck);
-  return deck === body.deck ? snapshot : { ...snapshot, body: { ...body, deck } };
+  if (!body) return snapshot;
+  let next = body;
+  if (isObj(body.deck)) {
+    const deck = upgradeDeck(body.deck);
+    if (deck !== body.deck) next = { ...next, deck };
+  }
+  // Cook together only: other Do cards keep their own `need` list.
+  if (isObj(snapshot.catalog) && snapshot.catalog.sub === 'Cook together') next = upgradeIngredients(next);
+  return next === body ? snapshot : { ...snapshot, body: next };
 }
