@@ -77,11 +77,11 @@ export interface DataEntryContext {
 
 const SKIN: Record<string, Skin> = { normal: 'light', light: 'light', spicy: 'spicy' };
 
-function templateFor(e: Json, skin: Skin): { et: EntryTemplate; template: string } | string {
+function templateFor(e: Json, skin: Skin, spec?: ContentLimitsSpec): { et: EntryTemplate; template: string } | string {
   const name = str(e.template);
   const et = ENTRY_TEMPLATES.find((t) => same(t.name, name));
   if (!et) return `Template “${name}” isn’t one of the content guide’s templates.`;
-  const ways = variantsFor(et, skin);
+  const ways = variantsFor(et, skin, spec);
   if (!ways.length) return `${et.name} has no ${skin === 'spicy' ? 'Spicy' : 'light'} version.`;
   const variant = str(e.variant);
   // A named way to play (Partner picks, Act It Out); anything else (blank, "Custom answers") is the default.
@@ -359,7 +359,7 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   if (!title) problems.push('title: missing.');
   const skin = SKIN[str(e.skin).toLowerCase() || 'normal'];
   if (!skin) problems.push(`skin: “${str(e.skin)}” (normal or spicy).`);
-  const picked = templateFor(e, skin ?? 'light');
+  const picked = templateFor(e, skin ?? 'light', ctx.spec);
   if (typeof picked === 'string') {
     problems.push(picked);
     return row;

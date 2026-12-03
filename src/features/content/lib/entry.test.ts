@@ -78,6 +78,25 @@ describe('content entry flow: templates by skin and tab', () => {
     expect(variantFor(byN(2), 'spicy')).toBeNull();
   });
 
+  it('the Spicy games show only once the server’s limits allow them (2026-12-03.1, not 2026-12-02.2)', () => {
+    const before: ContentLimitsSpec = {
+      ...spec,
+      version: '2026-12-02.2',
+      templates: spec.templates.map((t) =>
+        ['pick-a-card', 'act-it-out', 'date-slots'].includes(t.template)
+          ? { ...t, spicy: 'never' as const, skins: ['light' as const] }
+          : t,
+      ),
+    };
+    expect(names(templatesFor('play', 'spicy', before))).toEqual(['You or Me']);
+    expect(names(templatesFor('do', 'spicy', before))).toEqual([]);
+    expect(variantsFor(byN(7), 'spicy', before)).toEqual([]);
+    expect(names(templatesFor('play', 'light', before))).toContain('Card deck');
+    // The Spicy quizzes don't change.
+    expect(names(templatesFor('quiz', 'spicy', before))).toEqual(names(templatesFor('quiz', 'spicy', spec)));
+    expect(names(templatesFor('play', 'spicy', spec))).toEqual(['You or Me', 'Card deck', 'Slots']);
+  });
+
   it('every template a person can create opens a content form whose lists can be added to, within its limits', () => {
     const checked: string[] = [];
     for (const et of ENTRY_TEMPLATES)

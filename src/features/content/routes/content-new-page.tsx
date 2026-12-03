@@ -115,14 +115,14 @@ export function ContentNewPage() {
   const made = t ? createRecipe(t) : null;
   // A template that doesn't exist for this skin (Fill the blank on Spicy) isn't picked.
   const picked =
-    et && t && made && 'recipe' in made && variantsFor(et, skin).some((v) => v.template === t.template)
+    et && t && made && 'recipe' in made && variantsFor(et, skin, spec).some((v) => v.template === t.template)
       ? { et, t, recipe: made.recipe }
       : null;
 
   const setSkin = (s: Skin) => {
     // Keep the same way to play when the other skin has it (Partner picks on Light and Spicy).
-    const same = et && template ? variantsFor(et, s).find((v) => v.template === template) : undefined;
-    const next = same ?? (et ? variantFor(et, s) : null);
+    const same = et && template ? variantsFor(et, s, spec).find((v) => v.template === template) : undefined;
+    const next = same ?? (et ? variantFor(et, s, spec) : null);
     void navigate({ search: { skin: s, ...(next ? { template: next.template } : {}) } });
   };
 

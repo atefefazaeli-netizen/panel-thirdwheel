@@ -5,6 +5,7 @@
 // labels from sections.ts `SECTION_LABEL`); the person sees the labels, the snapshot keeps the keys.
 
 import { GUIDE_TEMPLATES, type GuideTemplate } from './guide';
+import { templateOf, type ContentLimitsSpec } from './limits';
 
 export type Tab = 'quiz' | 'play' | 'do';
 export type Skin = 'light' | 'spicy';
@@ -226,8 +227,22 @@ export const extraTabs = (t: EntryTemplate): Tab[] => {
   return TABS.filter((k) => k !== home && (k === t.home || t.also.includes(k)));
 };
 
-/** Every way a guide template plays on this skin (Open answer: Side by side, Partner picks), first is the default. */
-export function variantsFor(t: GuideTemplate, skin: Skin): { template: string; label: string; variant?: string }[] {
+/**
+ * Every way a guide template plays on this skin (Open answer: Side by side, Partner picks), first is the
+ * default. With the spec, a Spicy way shows only when the server's template has the Spicy skin: the
+ * Spicy games (owner, 3 Dec) appear once the server's limits allow them (2026-12-03.1), not before.
+ */
+export function variantsFor(
+  t: GuideTemplate,
+  skin: Skin,
+  spec?: ContentLimitsSpec,
+): { template: string; label: string; variant?: string }[] {
+  const all = guideVariants(t, skin);
+  if (!spec || skin !== 'spicy') return all;
+  return all.filter((v) => templateOf(spec, v.template)?.skins.includes('spicy') ?? false);
+}
+
+function guideVariants(t: GuideTemplate, skin: Skin): { template: string; label: string; variant?: string }[] {
   if (!t.variants.length) return [];
   const pick = (v: GuideTemplate['variants'][number]) => ({
     template: v.template,
@@ -246,15 +261,20 @@ export function variantsFor(t: GuideTemplate, skin: Skin): { template: string; l
 }
 
 /** The API template key a guide template opens for a skin, or null when it has no such skin. */
-export function variantFor(t: GuideTemplate, skin: Skin): { template: string; label: string } | null {
-  return variantsFor(t, skin)[0] ?? null;
+export function variantFor(
+  t: GuideTemplate,
+  skin: Skin,
+  spec?: ContentLimitsSpec,
+): { template: string; label: string } | null {
+  return variantsFor(t, skin, spec)[0] ?? null;
 }
 
 /** Templates listed under a tab for a skin: the ones whose guide home or extra tabs include it. */
-export function templatesFor(tab: Tab, skin: Skin): EntryTemplate[] {
+export function templatesFor(tab: Tab, skin: Skin, spec?: ContentLimitsSpec): EntryTemplate[] {
   return ENTRY_TEMPLATES.filter(
     (t) =>
-      (t.home === tab || t.also.includes(tab)) && (variantFor(t, skin) || (!t.variants.length && skin === 'light')),
+      (t.home === tab || t.also.includes(tab)) &&
+      (variantFor(t, skin, spec) || (!t.variants.length && skin === 'light')),
   );
 }
 

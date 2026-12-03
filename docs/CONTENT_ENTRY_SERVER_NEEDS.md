@@ -454,9 +454,20 @@ The app has a Spicy look for these three games (app commit f87def33). Only the l
 - The data-entry file takes `skin: "spicy"` on these three games, in the Spicy world only.
 - On an existing game in the Spicy world, the Skin control switches the look: Light sets `skin: 'light'`, Spicy removes it.
 
-**Release order:** the f87def33 phone builds, then the server change, then the panel. No Spicy game goes live before users have those builds, because older builds show spicy content in the light look.
+**Server, done (3 Dec):** the owner approved the change, and it was pushed as app commit `4340df8a` (limits 2026-12-03.1, no migration). The panel checked the server's limits at that commit: the rules match the panel mock exactly, version included.
 
-**Open (asked the app chat):**
-- Which builds include f87def33.
-- Whether `skin: 'light'` keeps the light look there. Batch 1 has two such games: SPI-G01 and SPI-G11.
-- Whether the Spicy-on filter, the route guard and the Plus gate all key off `only: 'spicy'`.
+**Spicy option follows the server:** the panel lists a Spicy template only when the server's limits give it the Spicy skin. Until 2026-12-03.1 is live, Card deck and Slots show no Spicy option, even with the panel change deployed.
+
+**App (answers, 3 Dec):**
+- The spicy look needs `only: 'spicy'` (or category or world Spicy) and no `skin: 'light'`. Fix `29848fd1` makes `skin: 'light'` win.
+- The owner confirmed SPI-G01 and SPI-G11 stay light: keep `skin: 'light'` on both.
+- The Spicy-on filter and the route guard key off the spicy flag, including Do › Nights in.
+- The app has no separate Plus gate on Spicy.
+
+**Release order:**
+1. Vahid deploys the server at `29848fd1` (limits stay 2026-12-02.2).
+2. iOS 16 and Android 19, built with `f87def33` and `29848fd1`, go live.
+3. Vahid deploys the server at `4340df8a` (limits 2026-12-03.1).
+4. The panel merges `feature/spicy-games` and releases it. Only then is a Spicy game published.
+
+No Spicy game goes live before users have those builds, because older builds show spicy content in the light look.
