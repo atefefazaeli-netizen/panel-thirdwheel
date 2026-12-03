@@ -185,7 +185,7 @@ function NumberNode({
         />
         {optional && !ctx.readOnly && typeof value === 'number' && (
           <Button type="button" variant="ghost" size="sm" onClick={() => ctx.set(path, undefined)}>
-            Use the board’s default
+            {node.path.endsWith('steps[].minutes') ? 'No timer' : 'Use the board’s default'}
           </Button>
         )}
       </div>

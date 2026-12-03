@@ -479,3 +479,40 @@ describe('Batch 1 template fields (owner, 2 Dec)', () => {
     expect(dropWhenOff(on, fields)).toBe(on);
   });
 });
+
+describe('Cook together: roles, together line, step tips and timer notes, ingredient amounts (owner, 3 Dec)', () => {
+  const steps = [{ body: 'Boil the water.' }, { body: 'Cook the pasta.' }];
+  const check = (body: Record<string, unknown>) => lines('do', 'cook-together', { catalog: {}, body });
+
+  it('an existing recipe without the new fields passes as before, text ingredients included (textEntry)', () => {
+    expect(check({ ingredients: ['Spaghetti, 200 g'], steps })).toEqual([]);
+    expect(check({ ingredients: ['Spaghetti, 200 g', { name: '', amount: '1' }], steps })).toEqual([
+      'body.ingredients[1].name: Ingredient: required. [error]',
+    ]);
+  });
+
+  it('the new fields are checked when they are there', () => {
+    expect(
+      check({
+        ingredients: [{ name: 'Spaghetti', amount: 'two hundred grams of dried pasta' }],
+        roles: [{ title: 'Pasta dough', tasks: '' }],
+        together: 'Rest, combine,\nplate up',
+        steps: [
+          { body: 'Boil the water.', who: 'both', minutes: 0, timerNote: 'Water boils' },
+          { body: 'Cook the pasta.', who: 'me', tip: 'Salt it well.', minutes: 9, doneNote: 'Drain it.' },
+        ],
+      }),
+    ).toEqual([
+      'body.ingredients[0].amount: Amount: at most 24 characters, has 32. [error]',
+      'body.roles: exactly 2 roles, has 1. [error]',
+      'body.roles[0].tasks: Role tasks: required. [error]',
+      'body.together: Together line: one line, no line breaks. [error]',
+      'body.steps[0].who: Who does it: one of Role 1 · Role 2 · Together. [error]',
+      'body.steps[0].minutes: Timer (minutes): 1 to 180. [error]',
+    ]);
+  });
+
+  it('the server’s notInModel no longer lists the step role', () => {
+    expect(t('cook-together').notInModel.join(' ')).not.toMatch(/Step role/);
+  });
+});

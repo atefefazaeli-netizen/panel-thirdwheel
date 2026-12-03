@@ -1,5 +1,5 @@
 {
- "version": "2026-12-03.1",
+ "version": "2026-12-03.2",
  "source": "Figma 9LtIKRlz23eCyhh9HarWzd › 1775:7 › Content to enter 1959:11793, content matrix 1816:18349, template tags 2087:*",
  "templates": [
   {
@@ -1316,6 +1316,206 @@
      "rule": "required",
      "figma": "steps: text",
      "severity": "error"
+    },
+    {
+     "field": "body.ingredients[].name",
+     "label": "Ingredient",
+     "rule": "required",
+     "textEntry": true,
+     "figma": "02 · Got everything?: ingredient",
+     "severity": "error"
+    },
+    {
+     "field": "body.ingredients[].name",
+     "label": "Ingredient",
+     "rule": "length",
+     "max": 40,
+     "optional": true,
+     "figma": "02 · Got everything?: ingredient",
+     "textEntry": true,
+     "severity": "error"
+    },
+    {
+     "field": "body.ingredients[].name",
+     "label": "Ingredient",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "02 · Got everything?: ingredient",
+     "textEntry": true,
+     "severity": "error"
+    },
+    {
+     "field": "body.ingredients[].amount",
+     "label": "Amount",
+     "rule": "length",
+     "max": 24,
+     "optional": true,
+     "figma": "02 · Got everything?: amount for two",
+     "textEntry": true,
+     "severity": "error"
+    },
+    {
+     "field": "body.ingredients[].amount",
+     "label": "Amount",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "02 · Got everything?: amount for two",
+     "textEntry": true,
+     "severity": "error"
+    },
+    {
+     "field": "body.roles",
+     "label": "roles",
+     "rule": "count",
+     "min": 2,
+     "max": 2,
+     "optional": true,
+     "figma": "03 · Who does what: two roles",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].title",
+     "label": "Role name",
+     "rule": "required",
+     "figma": "03 · Who does what: role name",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].title",
+     "label": "Role name",
+     "rule": "length",
+     "max": 24,
+     "optional": true,
+     "figma": "03 · Who does what: role name",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].title",
+     "label": "Role name",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "03 · Who does what: role name",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].tasks",
+     "label": "Role tasks",
+     "rule": "required",
+     "figma": "03 · Who does what: what this role does",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].tasks",
+     "label": "Role tasks",
+     "rule": "length",
+     "max": 80,
+     "optional": true,
+     "figma": "03 · Who does what: what this role does",
+     "severity": "error"
+    },
+    {
+     "field": "body.roles[].tasks",
+     "label": "Role tasks",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "03 · Who does what: what this role does",
+     "severity": "error"
+    },
+    {
+     "field": "body.together",
+     "label": "Together line",
+     "rule": "length",
+     "max": 60,
+     "optional": true,
+     "figma": "03 · Who does what: what you do together",
+     "severity": "error"
+    },
+    {
+     "field": "body.together",
+     "label": "Together line",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "03 · Who does what: what you do together",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].who",
+     "label": "Who does it",
+     "rule": "choice",
+     "values": [
+      "me",
+      "partner",
+      "together"
+     ],
+     "labels": [
+      "Role 1",
+      "Role 2",
+      "Together"
+     ],
+     "optional": true,
+     "figma": "per step: role (Together on my phone; both phones show no tag)",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].tip",
+     "label": "Tip",
+     "rule": "length",
+     "max": 80,
+     "optional": true,
+     "figma": "per step: tip under the step",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].tip",
+     "label": "Tip",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "per step: tip under the step",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].minutes",
+     "label": "Timer (minutes)",
+     "rule": "setting",
+     "min": 1,
+     "max": 180,
+     "optional": true,
+     "figma": "per step: timer, only where the step waits",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].timerNote",
+     "label": "Timer note",
+     "rule": "length",
+     "max": 40,
+     "optional": true,
+     "figma": "05 / 06: timer caption (shown with a timer)",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].timerNote",
+     "label": "Timer note",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "05 / 06: timer caption (shown with a timer)",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].doneNote",
+     "label": "Done note",
+     "rule": "length",
+     "max": 60,
+     "optional": true,
+     "figma": "Time’s up: line under the timer (shown with a timer)",
+     "severity": "error"
+    },
+    {
+     "field": "body.steps[].doneNote",
+     "label": "Done note",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "Time’s up: line under the timer (shown with a timer)",
+     "severity": "error"
     }
    ],
    "fixed": [
@@ -1323,7 +1523,7 @@
    ],
    "notInModel": [
     "Serves, difficulty, tools",
-    "Step role (Sara / Alex / Together) and chat prompt",
+    "Chat prompt per step (the app asks its own questions while a timer runs)",
     "Both phones: 4 steps each + hand-off + sync point",
     "1 hero per recipe"
    ]

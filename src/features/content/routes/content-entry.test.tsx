@@ -278,7 +278,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(within(step).getByLabelText(/^Step title/)).toBeInTheDocument();
     expect(within(step).getByLabelText(/^Step text/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
-    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
+    // A separate amount for each ingredient (owner, 3 Dec).
+    await user.type(screen.getByLabelText(/^Ingredient/), 'Eggs');
+    await user.type(screen.getByLabelText(/^Amount/), '4');
     expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
     expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
   });
@@ -297,7 +299,8 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.getByText(/Shown on the card as “1 hr 15 min · At home”/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Title/), 'Slow lentil soup');
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
-    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Red lentils, 200 g');
+    await user.type(screen.getByLabelText(/^Ingredient/), 'Red lentils');
+    await user.type(screen.getByLabelText(/^Amount/), '200 g');
     // About the dish (owner, 1 Dec): region, cuisine and countries are asked with the recipe.
     expect(screen.getByText('Cuisine: write one, for example Levantine.')).toBeInTheDocument();
     expect(screen.getByText('Countries or cities: add at least one.')).toBeInTheDocument();
@@ -339,6 +342,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       tags: ['brunch'],
       from: ['Turkey', 'Istanbul'],
     });
+    expect(item.draft!.snapshot.body.ingredients).toEqual([{ name: 'Red lentils', amount: '200 g' }]);
   });
 
   it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {
