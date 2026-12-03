@@ -460,7 +460,7 @@ The app has a Spicy look for these three games (app commit f87def33). Only the l
 
 **App (answers, 3 Dec):**
 - The spicy look needs `only: 'spicy'` (or category or world Spicy) and no `skin: 'light'`. Fix `29848fd1` makes `skin: 'light'` win.
-- SPI-G01 and SPI-G11: earlier recorded as staying light (`skin: 'light'`). On 3 Dec the app/server chat reported a decision for Spicy, matching Figma; the owner's reports conflict, so this waits for her confirmation. Nobody changes the two drafts: the owner switches them in the panel (Skin › Spicy removes `skin`, keeps `only: 'spicy'`) and publishes only after the builds below are live.
+- **SPI-G01 and SPI-G11 use the Spicy skin (owner, confirmed 3 Dec, matching Figma).** This replaces the earlier "stay light". Nobody else changes the two drafts: the owner switches each in the panel (Content tab › Skin › Spicy, which removes `skin: 'light'` and keeps `only: 'spicy'`) and publishes only after iOS 16 and Android 19 are live for users.
 - The Spicy-on filter and the route guard key off the spicy flag, including Do › Nights in.
 - The app has no separate Plus gate on Spicy.
 
