@@ -175,7 +175,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(st[1]).toEqual({ q: 'slept in an airport' });
   });
 
-  it('Spicy first: only its five templates; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
+  it('Spicy first: only the templates with a Spicy look; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
@@ -183,7 +183,11 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(within(quiz).queryByRole('button', { name: /Fill the blank/ })).toBeNull();
     expect(within(quiz).getByRole('button', { name: /Spin the bottle/ })).toBeInTheDocument();
     await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: 'Do' }));
-    expect(screen.getByText('No Spicy templates on Do.')).toBeInTheDocument();
+    // Owner, 3 Dec: Card deck and Slots have a Spicy look; no other game does.
+    const doSpicy = screen.getByRole('group', { name: 'Do templates' });
+    expect(within(doSpicy).getByRole('button', { name: /Card deck/ })).toBeInTheDocument();
+    expect(within(doSpicy).getByRole('button', { name: /Slots/ })).toBeInTheDocument();
+    expect(within(doSpicy).queryByRole('button', { name: /Scratch/ })).toBeNull();
 
     await pick(user, 'Spicy', 'Quiz', /Hold the heart/);
     expect(screen.getByText('Adults with Spicy on. Never in Family mode, Out or notifications.')).toBeInTheDocument();
@@ -274,7 +278,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(within(step).getByLabelText(/^Step title/)).toBeInTheDocument();
     expect(within(step).getByLabelText(/^Step text/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
-    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Eggs, 4');
+    // A separate amount for each ingredient (owner, 3 Dec).
+    await user.type(screen.getByLabelText(/^Ingredient/), 'Eggs');
+    await user.type(screen.getByLabelText(/^Amount/), '4');
     expect(screen.queryByTestId('issues-body.ingredients')).toBeNull();
     expect(screen.getByTestId('issues-body.steps')).toHaveTextContent('at least 2 steps, has 1. (blocks approval)');
   });
@@ -293,7 +299,8 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.getByText(/Shown on the card as “1 hr 15 min · At home”/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Title/), 'Slow lentil soup');
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
-    await user.type(screen.getByRole('textbox', { name: 'Ingredient 1' }), 'Red lentils, 200 g');
+    await user.type(screen.getByLabelText(/^Ingredient/), 'Red lentils');
+    await user.type(screen.getByLabelText(/^Amount/), '200 g');
     // About the dish (owner, 1 Dec): region, cuisine and countries are asked with the recipe.
     expect(screen.getByText('Cuisine: write one, for example Levantine.')).toBeInTheDocument();
     expect(screen.getByText('Countries or cities: add at least one.')).toBeInTheDocument();
@@ -335,6 +342,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
       tags: ['brunch'],
       from: ['Turkey', 'Istanbul'],
     });
+    expect(item.draft!.snapshot.body.ingredients).toEqual([{ name: 'Red lentils', amount: '200 g' }]);
   });
 
   it('Outdoor: Thoughtful surprises makes it long-distance only, saved as such', async () => {

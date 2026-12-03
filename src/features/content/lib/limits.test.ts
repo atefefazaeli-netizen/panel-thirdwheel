@@ -425,12 +425,32 @@ describe('Batch 1 template fields (owner, 2 Dec)', () => {
   });
 
   it('a light game can sit in the Spicy world when it says so (skin: light)', () => {
-    const rounds = Array.from({ length: 3 }, () => ({ cards: Array(3).fill({ tag: 'T', text: 'Q' }) }));
-    const body = { deck: { type: 'pick-a-card', perRound: 3, rounds } };
-    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy' })).toEqual([
-      'catalog.only: Card deck (Pick a Card) has no spicy version.',
+    const words = Array.from({ length: 6 }, (_, i) => ({ word: `W${i}`, decoys: ['a', 'b', 'c'] }));
+    const body = { deck: { type: 'draw-it', words } };
+    expect(check('do', 'draw-it', body, { category: 'spicy', only: 'spicy' })).toEqual([
+      'catalog.only: Draw & guess (Draw It) has no spicy version.',
     ]);
-    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy', skin: 'light' })).toEqual([]);
+    expect(check('do', 'draw-it', body, { category: 'spicy', only: 'spicy', skin: 'light' })).toEqual([]);
+  });
+
+  it('Pick a Card, Act It Out and Slots can be Spicy (owner, 3 Dec: the Spicy look, app f87def33)', () => {
+    const rounds = Array.from({ length: 3 }, () => ({ cards: Array(3).fill({ tag: 'T', text: 'Q' }) }));
+    const spicy = { only: 'spicy', alsoPillars: [{ pillar: 'play', category: 'spicy' }] };
+    const card = { deck: { type: 'pick-a-card', perRound: 3, rounds } };
+    expect(check('do', 'pick-a-card', card, spicy)).toEqual([]);
+    expect(check('do', 'pick-a-card', card, { ...spicy, skin: 'light' })).toEqual([]);
+    const act = {
+      deck: { type: 'act-it-out', seconds: 45, prompts: 'abcdef'.split('').map((answer) => ({ answer })) },
+    };
+    expect(check('do', 'act-it-out', act, spicy)).toEqual([]);
+    const reel = (label: string) => ({ label, words: ['a', 'b', 'c', 'd'].map((x) => `${label} ${x}`) });
+    const slots = { deck: { type: 'date-slots', reels: [reel('MOVE'), reel('WHERE'), reel('FOR')] } };
+    expect(check('do', 'date-slots', slots, spicy)).toEqual([]);
+    // Everything else about them stays: the same fields and limits on both skins.
+    for (const key of ['pick-a-card', 'act-it-out', 'date-slots'])
+      expect([t(key).spicy, t(key).skins], key).toEqual(['allowed', ['light', 'spicy']]);
+    for (const key of ['scratch-and-do', 'spin-and-play', 'beat-the-clock', 'draw-it', 'rock-paper-scissors'])
+      expect(t(key).spicy, key).toBe('never');
   });
 
   it('dropWhenOff clears values whose field no longer applies', () => {
@@ -457,5 +477,42 @@ describe('Batch 1 template fields (owner, 2 Dec)', () => {
     expect(dropWhenOff(root, fields)).toEqual({ body: { mode: 'a', list: [{ q: '1' }, { q: '2' }] } });
     const on = { body: { mode: 'b', list: [{ q: '1', extra: 'x' }] } };
     expect(dropWhenOff(on, fields)).toBe(on);
+  });
+});
+
+describe('Cook together: roles, together line, step tips and timer notes, ingredient amounts (owner, 3 Dec)', () => {
+  const steps = [{ body: 'Boil the water.' }, { body: 'Cook the pasta.' }];
+  const check = (body: Record<string, unknown>) => lines('do', 'cook-together', { catalog: {}, body });
+
+  it('an existing recipe without the new fields passes as before, text ingredients included (textEntry)', () => {
+    expect(check({ ingredients: ['Spaghetti, 200 g'], steps })).toEqual([]);
+    expect(check({ ingredients: ['Spaghetti, 200 g', { name: '', amount: '1' }], steps })).toEqual([
+      'body.ingredients[1].name: Ingredient: required. [error]',
+    ]);
+  });
+
+  it('the new fields are checked when they are there', () => {
+    expect(
+      check({
+        ingredients: [{ name: 'Spaghetti', amount: 'two hundred grams of dried pasta' }],
+        roles: [{ title: 'Pasta dough', tasks: '' }],
+        together: 'Rest, combine,\nplate up',
+        steps: [
+          { body: 'Boil the water.', who: 'both', minutes: 0, timerNote: 'Water boils' },
+          { body: 'Cook the pasta.', who: 'me', tip: 'Salt it well.', minutes: 9, doneNote: 'Drain it.' },
+        ],
+      }),
+    ).toEqual([
+      'body.ingredients[0].amount: Amount: at most 24 characters, has 32. [error]',
+      'body.roles: exactly 2 roles, has 1. [error]',
+      'body.roles[0].tasks: Role tasks: required. [error]',
+      'body.together: Together line: one line, no line breaks. [error]',
+      'body.steps[0].who: Who does it: one of Role 1 · Role 2 · Together. [error]',
+      'body.steps[0].minutes: Timer (minutes): 1 to 180. [error]',
+    ]);
+  });
+
+  it('the server’s notInModel no longer lists the step role', () => {
+    expect(t('cook-together').notInModel.join(' ')).not.toMatch(/Step role/);
   });
 });

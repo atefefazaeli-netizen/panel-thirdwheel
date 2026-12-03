@@ -52,6 +52,8 @@ export interface FieldLimit {
   countOf?: readonly string[];
   strict?: boolean;
   oneText?: boolean;
+  /** Not checked on a list entry that is plain text (an older "Spaghetti, 200 g" ingredient; server 03fd9a40). */
+  textEntry?: boolean;
   severity: LimitSeverity;
   figma: string;
 }
@@ -314,7 +316,7 @@ const RECIPES: Record<string, CreateRecipe> = {
     kind: 'do-home',
     catalog: { sub: 'Cook together', screen: 'Do 1' },
     caveat:
-      'The app plays its own written recipes and the curated dishes today. A recipe made here shows in the app only once the app reads recipes from published content.',
+      'Roles, the together line, who does each step, tips and timer notes play on iOS 17 and Android 20 and later. Older builds play the steps and amounts, and split the steps between you themselves.',
   },
   outdoor: {
     pillar: 'do',
@@ -351,6 +353,8 @@ interface Hit {
   path: string;
   value: unknown;
   parent: Json | null;
+  /** Reached through a list entry that is plain text (`textEntry` rules skip it). */
+  text?: boolean;
 }
 
 /** Every value at `path` (`a.b[].c`: one hit per entry; a missing list gives no hits). */
@@ -364,9 +368,17 @@ export function resolve(root: unknown, path: string): Hit[] {
       const parent = isObj(h.value) ? h.value : null;
       const v = parent ? parent[key] : undefined;
       const at = h.path ? `${h.path}.${key}` : key;
-      if (!each) next.push({ path: at, value: v, parent });
+      const text = h.text || undefined;
+      if (!each) next.push({ path: at, value: v, parent, ...(text ? { text } : {}) });
       else if (Array.isArray(v))
-        v.forEach((x, i) => next.push({ path: `${at}[${i}]`, value: x, parent: isObj(x) ? x : parent }));
+        v.forEach((x, i) =>
+          next.push({
+            path: `${at}[${i}]`,
+            value: x,
+            parent: isObj(x) ? x : parent,
+            ...(text || typeof x === 'string' ? { text: true } : {}),
+          }),
+        );
     }
     hits = next;
   }
@@ -484,6 +496,7 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[], fields: rea
   const base = { rule: f.rule, severity: f.severity, ...(f.strict ? { strict: true } : {}) };
   for (const h of resolveField(root, f)) {
     if (f.skipWhen && h.parent && h.parent[f.skipWhen] !== undefined && h.parent[f.skipWhen] !== null) continue;
+    if (f.textEntry && h.text) continue;
     const v = h.value;
     if (v === undefined && f.optional) continue;
     switch (f.rule) {

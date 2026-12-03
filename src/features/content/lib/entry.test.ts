@@ -62,7 +62,7 @@ describe('content entry flow: templates by skin and tab', () => {
     ]);
   });
 
-  it('Spicy has only the five templates with a Spicy skin; You or Me becomes Spin the bottle', () => {
+  it('Spicy has the five quizzes with a Spicy skin and, since 3 Dec, Card deck and Slots; You or Me becomes Spin the bottle', () => {
     expect(names(templatesFor('quiz', 'spicy'))).toEqual([
       'Pick one',
       'Hold the heart',
@@ -70,10 +70,31 @@ describe('content entry flow: templates by skin and tab', () => {
       'Never have I ever',
       'Open answer',
     ]);
-    expect(names(templatesFor('do', 'spicy'))).toEqual([]);
+    // Owner, 3 Dec: Pick a Card, Act It Out and Slots have a Spicy look (app f87def33). No other game does.
+    expect(names(templatesFor('do', 'spicy'))).toEqual(['Card deck', 'Slots']);
+    expect(names(templatesFor('play', 'spicy'))).toEqual(['You or Me', 'Card deck', 'Slots']);
     expect(variantFor(byN(4), 'light')?.template).toBe('swipe-to-choose');
     expect(variantFor(byN(4), 'spicy')?.template).toBe('spin-the-bottle');
     expect(variantFor(byN(2), 'spicy')).toBeNull();
+  });
+
+  it('the Spicy games show only once the server’s limits allow them (2026-12-03.1, not 2026-12-02.2)', () => {
+    const before: ContentLimitsSpec = {
+      ...spec,
+      version: '2026-12-02.2',
+      templates: spec.templates.map((t) =>
+        ['pick-a-card', 'act-it-out', 'date-slots'].includes(t.template)
+          ? { ...t, spicy: 'never' as const, skins: ['light' as const] }
+          : t,
+      ),
+    };
+    expect(names(templatesFor('play', 'spicy', before))).toEqual(['You or Me']);
+    expect(names(templatesFor('do', 'spicy', before))).toEqual([]);
+    expect(variantsFor(byN(7), 'spicy', before)).toEqual([]);
+    expect(names(templatesFor('play', 'light', before))).toContain('Card deck');
+    // The Spicy quizzes don't change.
+    expect(names(templatesFor('quiz', 'spicy', before))).toEqual(names(templatesFor('quiz', 'spicy', spec)));
+    expect(names(templatesFor('play', 'spicy', spec))).toEqual(['You or Me', 'Card deck', 'Slots']);
   });
 
   it('every template a person can create opens a content form whose lists can be added to, within its limits', () => {
@@ -101,7 +122,7 @@ describe('content entry flow: templates by skin and tab', () => {
                 expect(child.fixedLength, `${v.template}: ${child.path}`).toBe(false);
         checked.push(`${v.template}${skin === 'spicy' ? ' (spicy)' : ''}`);
       }
-    expect(checked).toHaveLength(20);
+    expect(checked).toHaveLength(22);
     // Templates with nothing to write still open (their copy is fixed by the app).
     expect(checked).toEqual(expect.arrayContaining(['rock-paper-scissors', 'outdoor', 'cook-together', 'date-slots']));
   });
@@ -114,7 +135,12 @@ describe('content entry flow: templates by skin and tab', () => {
     ]);
     expect(variantsFor(byN(6), 'spicy').map((v) => v.template)).toEqual(['open-answer', 'partner-picks']);
     expect(variantsFor(byN(7), 'light').map((v) => v.template)).toEqual(['pick-a-card', 'act-it-out']);
-    expect(variantsFor(byN(7), 'spicy')).toEqual([]);
+    expect(variantsFor(byN(7), 'spicy').map((v) => [v.template, v.variant])).toEqual([
+      ['pick-a-card', 'Pick a Card'],
+      ['act-it-out', 'Act It Out'],
+    ]);
+    expect(variantsFor(byN(10), 'spicy').map((v) => v.template)).toEqual(['date-slots']);
+    expect(variantsFor(byN(8), 'spicy')).toEqual([]);
   });
 });
 

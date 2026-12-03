@@ -436,3 +436,76 @@ Content in the new Batch 1 shapes must not be approved or published before step 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.
 - Beat the Clock: its one challenge becomes `{ text, target: 10 }`, and `rounds` is dropped.
+
+## 19. Spicy look for Pick a Card, Act It Out and Slots (owner, 3 Dec)
+
+The app has a Spicy look for these three games (app commit f87def33). Only the look changes. Fields, limits, modes, scoring, ending and copy stay the same.
+
+**Server (asked on 3 Dec):** in `CONTENT_LIMITS`, `pick-a-card`, `act-it-out` and `date-slots` change from `spicy: 'never'`, `skins: ['light']` to `spicy: 'allowed'`, `skins: ['light', 'spicy']`. The spec version is bumped. The other games stay `'never'`. The panel mock has this change (version 2026-12-03.1). It equals the server again once the server ships it.
+
+**How a Spicy game is stored** (the flag Spicy quizzes use):
+- `catalog.only: 'spicy'`.
+- `category: 'nights-in'` and `sub: 'From our quiz answers'` (Do, as for every game).
+- `alsoPillars: [{ pillar: 'play', category: 'spicy' }]`: the Spicy world on Play, which a Spicy game needs.
+- No `skin` key. `skin: 'light'` still marks a light game in the Spicy world.
+
+**Panel:**
+- The Spicy skin lists Card deck (both ways to play) and Slots. Play › Spicy starts switched on and is required.
+- The data-entry file takes `skin: "spicy"` on these three games, in the Spicy world only.
+- On an existing game in the Spicy world, the Skin control switches the look: Light sets `skin: 'light'`, Spicy removes it.
+
+**Server, done (3 Dec):** the owner approved the change, and it was pushed as app commit `4340df8a` (limits 2026-12-03.1, no migration). The panel checked the server's limits at that commit: the rules match the panel mock exactly, version included.
+
+**Spicy option follows the server:** the panel lists a Spicy template only when the server's limits give it the Spicy skin. Until 2026-12-03.1 is live, Card deck and Slots show no Spicy option, even with the panel change deployed.
+
+**App (answers, 3 Dec):**
+- The spicy look needs `only: 'spicy'` (or category or world Spicy) and no `skin: 'light'`. Fix `29848fd1` makes `skin: 'light'` win.
+- SPI-G01 and SPI-G11: earlier recorded as staying light (`skin: 'light'`). On 3 Dec the app/server chat reported a decision for Spicy, matching Figma; the owner's reports conflict, so this waits for her confirmation. Nobody changes the two drafts: the owner switches them in the panel (Skin › Spicy removes `skin`, keeps `only: 'spicy'`) and publishes only after the builds below are live.
+- The Spicy-on filter and the route guard key off the spicy flag, including Do › Nights in.
+- The app has no separate Plus gate on Spicy.
+
+**Release order:**
+1. Vahid deploys the server at `29848fd1` (limits stay 2026-12-02.2).
+2. iOS 16 and Android 19, built with `f87def33` and `29848fd1`, go live.
+3. Vahid deploys the server at `4340df8a` (limits 2026-12-03.1).
+4. The panel merges `feature/spicy-games` and releases it. Only then is a Spicy game published.
+
+No Spicy game goes live before users have those builds, because older builds show spicy content in the light look.
+
+## 20. Cook together: roles, together line, step tips and timer notes, ingredient amounts (owner, 3 Dec)
+
+The owner reported these missing on her recipe drafts. The app's kitchen mode already plays all of them for the recipes written into the app (`content/cook.ts`); a recipe made in the panel had nowhere to put them.
+
+**Where each side stood before:** the server's `cook-together` limits checked only the ingredients count, the steps count and the step text. The panel builds its form from those limits, so it offered one text line per ingredient ("Spaghetti, 200 g") and step text only (no timer). The app made up the roles and the together line for a panel recipe and dropped tips and notes.
+
+**Server `03fd9a40` (limits 2026-12-03.2, contains 4340df8a):** every field optional, so existing drafts stay valid.
+
+| Field | Rule |
+|---|---|
+| `body.ingredients[].name` | required, ≤ 40, one line; `textEntry` |
+| `body.ingredients[].amount` | ≤ 24, one line, optional; `textEntry` |
+| `body.roles` | optional, exactly 2 |
+| `body.roles[].title` / `.tasks` | required, ≤ 24 / ≤ 80, one line |
+| `body.together` | ≤ 60, one line, optional |
+| `body.steps[].who` | choice `me` / `partner` / `together` ("Role 1" / "Role 2" / "Together"), optional, no default: absent, the app splits the steps itself |
+| `body.steps[].tip` | ≤ 80, one line, optional |
+| `body.steps[].minutes` | setting 1 to 180, optional (the step's timer) |
+| `body.steps[].timerNote` / `.doneNote` | ≤ 40 / ≤ 60, one line, optional; shown only with a timer |
+
+`textEntry` (new `FieldLimit` key): a list entry that is plain text skips the rule, so an older "Spaghetti, 200 g" ingredient still counts and passes. No migration.
+
+**Panel (`feature/cook-together-fields`, on top of `feature/spicy-games`):**
+- The mock limits equal the server at `03fd9a40` (every template's rules, version included). The checker skips `textEntry` rules on text entries, as the server does.
+- **Existing drafts are never rewritten by opening them.** A text ingredient is split into name and amount at the last ", " when the item opens (the app's own rule); it is written back as `{ name, amount }` only when someone saves. On a recipe, an older `need` list becomes `ingredients` the same way. Other Do cards keep `need`.
+- The form shows Ingredient and Amount, two roles (Role name, Role tasks), the Together line, and on every step: who does it, a tip, a timer, a timer note and a done note. A step's timer can be cleared ("No timer").
+- Write the step text under one key on every step (`body` or `text`): the step-text rule reads the first key any step uses.
+
+**App (`5ec92be9`, iOS 17 and Android 20):** a published panel recipe plays its own roles, together line, who, tips, timer and done notes, and amounts; it wins over a bundled recipe with the same id. Older builds ignore the new keys and play the recipe as before, so publishing is safe for them.
+
+**The five drafts:** the panel can't read production. They look like the owner's copies of the five world dishes in the app's `content/cook.ts` (Mujaddara for two, Dal tadka and rice, Egg fried rice, Arepas with black beans, Spanish tortilla), which is the original to compare against. Their ids are confirmed by a read-only listing (Vahid) or in Content › Recipe order; nobody edits them but the owner.
+
+**Release order (3 Dec):**
+1. Done (3 Dec): Vahid deployed server `03fd9a40` (limits 2026-12-03.2). Both API readiness checks pass. No migration.
+2. The panel releases `feature/cook-together-fields` (Spicy games and Cook together fields together) as v0.10.0 (owner's go, 3 Dec).
+3. Recipes: the owner adds the fields to her drafts and they are approved as usual; the full version plays from iOS 17 and Android 20.
+4. Spicy games, SPI-G01 and SPI-G11 included, are published only once iOS 16 and Android 19 are live (not only with testers).
