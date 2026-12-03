@@ -53,6 +53,8 @@ import {
   placementLines,
   placementProblems,
   cookTiming,
+  SPICY_WORLD,
+  spicyGame,
   storedHome,
   timing,
   variantFor,
@@ -163,10 +165,12 @@ export function ContentNewPage() {
 
 type Rank = Pick<EditorValues['catalog'], 'occasion' | 'time'>;
 
-function initialPlacement(et: EntryTemplate): PlacementChoice {
+function initialPlacement(et: EntryTemplate, skin: Skin): PlacementChoice {
   const p = emptyPlacement();
   // Card deck, Draw & guess, Rock paper scissors: Play is the guide's home, so it starts switched on.
   if (et.savedHome && extraTabs(et).includes(et.home)) p.extra[et.home] = { world: '' };
+  // A Spicy game: Play › Spicy, its only world there (owner, 3 Dec).
+  if (spicyGame(et, skin) && extraTabs(et).includes('play')) p.extra.play = { world: SPICY_WORLD.id };
   return p;
 }
 
@@ -184,7 +188,7 @@ function EntryForm({
   skin: Skin;
 }) {
   const spicy = skin === 'spicy';
-  const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et));
+  const [placement, setPlacement] = React.useState<PlacementChoice>(() => initialPlacement(et, skin));
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
   const [audience, setAudience] = React.useState<Audience>('all');

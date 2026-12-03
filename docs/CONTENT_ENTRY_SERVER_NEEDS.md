@@ -436,3 +436,27 @@ Content in the new Batch 1 shapes must not be approved or published before step 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.
 - Beat the Clock: its one challenge becomes `{ text, target: 10 }`, and `rounds` is dropped.
+
+## 19. Spicy look for Pick a Card, Act It Out and Slots (owner, 3 Dec)
+
+The app has a Spicy look for these three games (app commit f87def33). Only the look changes. Fields, limits, modes, scoring, ending and copy stay the same.
+
+**Server (asked on 3 Dec):** in `CONTENT_LIMITS`, `pick-a-card`, `act-it-out` and `date-slots` change from `spicy: 'never'`, `skins: ['light']` to `spicy: 'allowed'`, `skins: ['light', 'spicy']`. The spec version is bumped. The other games stay `'never'`. The panel mock has this change (version 2026-12-03.1). It equals the server again once the server ships it.
+
+**How a Spicy game is stored** (the flag Spicy quizzes use):
+- `catalog.only: 'spicy'`.
+- `category: 'nights-in'` and `sub: 'From our quiz answers'` (Do, as for every game).
+- `alsoPillars: [{ pillar: 'play', category: 'spicy' }]`: the Spicy world on Play, which a Spicy game needs.
+- No `skin` key. `skin: 'light'` still marks a light game in the Spicy world.
+
+**Panel:**
+- The Spicy skin lists Card deck (both ways to play) and Slots. Play › Spicy starts switched on and is required.
+- The data-entry file takes `skin: "spicy"` on these three games, in the Spicy world only.
+- On an existing game in the Spicy world, the Skin control switches the look: Light sets `skin: 'light'`, Spicy removes it.
+
+**Release order:** the f87def33 phone builds, then the server change, then the panel. No Spicy game goes live before users have those builds, because older builds show spicy content in the light look.
+
+**Open (asked the app chat):**
+- Which builds include f87def33.
+- Whether `skin: 'light'` keeps the light look there. Batch 1 has two such games: SPI-G01 and SPI-G11.
+- Whether the Spicy-on filter, the route guard and the Plus gate all key off `only: 'spicy'`.

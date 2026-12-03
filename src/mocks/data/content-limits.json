@@ -1,5 +1,5 @@
 {
- "version": "2026-12-02.2",
+ "version": "2026-12-03.1",
  "source": "Figma 9LtIKRlz23eCyhh9HarWzd › 1775:7 › Content to enter 1959:11793, content matrix 1816:18349, template tags 2087:*",
  "templates": [
   {
@@ -711,9 +711,10 @@
     "together",
     "bothPhones"
    ],
-   "spicy": "never",
+   "spicy": "allowed",
    "skins": [
-    "light"
+    "light",
+    "spicy"
    ],
    "ending": "Finished (“Deck done.”), then Explore",
    "fields": [
@@ -801,9 +802,10 @@
     "together",
     "bothPhones"
    ],
-   "spicy": "never",
+   "spicy": "allowed",
    "skins": [
-    "light"
+    "light",
+    "spicy"
    ],
    "ending": "Finished (Head-to-head), then Explore",
    "fields": [
@@ -990,9 +992,10 @@
     "together",
     "bothPhones"
    ],
-   "spicy": "never",
+   "spicy": "allowed",
    "skins": [
-    "light"
+    "light",
+    "spicy"
    ],
    "ending": "Finished, then Explore",
    "fields": [

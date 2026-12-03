@@ -383,9 +383,13 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   let catalogPlace: Json = {};
   if (!world) problems.push(`world: “${str(e.world)}” isn’t one of the app’s worlds.`);
   else if (isGame) {
-    // Games sit in Do › Nights in, and on Play in their world (Spicy: the light game, owner 2 Dec).
+    // Games sit in Do › Nights in, and on Play in their world (Spicy world: the light game, owner 2 Dec,
+    // or the Spicy look with skin “spicy”, owner 3 Dec).
     if (catLabel) lost.push(`category: “${catLabel}” (games sit in a world, without categories)`);
     if (world.id === WARM_UP_WORLD.id || world.id === 'clear-air') problems.push(`world: ${world.label} has no games.`);
+    // A Spicy game (owner, 3 Dec) sits in the Spicy world only.
+    else if (skin === 'spicy' && world.id !== SPICY_WORLD.id)
+      problems.push(`world: a Spicy game sits in the Spicy world, not ${world.label}.`);
     else placement.extra.play = { world: world.id };
     catalogPlace = placementCatalog(et, skin!, placement);
   } else if (world.id === WARM_UP_WORLD.id) {
@@ -449,7 +453,8 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
     ...filterFields(et, t?.modes ?? (isGame ? ['together', 'bothPhones'] : ['together', 'later', 'solo'])),
     ...catalogPlace,
     ...recipeCatalog(recipe, skin === 'spicy'),
-    ...(skin === 'spicy' ? { category: 'spicy' } : {}),
+    // A Spicy game stays on Do › Nights in, with the Spicy world on Play (as the entry flow stores it).
+    ...(skin === 'spicy' && !isGame ? { category: 'spicy' } : {}),
     ...(only ? { only } : {}),
     ...(who.audience ? { audience: who.audience } : {}),
     ...(interests.length ? { interests } : {}),

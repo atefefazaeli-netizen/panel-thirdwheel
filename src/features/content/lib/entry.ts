@@ -296,6 +296,12 @@ export function homeWorlds(t: EntryTemplate, skin: Skin): readonly World[] {
  */
 export const lightInSpicy = (t: EntryTemplate | undefined, skin: Skin) => skin === 'light' && t?.group === 'game';
 
+/**
+ * A Spicy game (owner, 3 Dec: Pick a Card, Act It Out and Slots have a Spicy look, app f87def33) sits
+ * in the Spicy world on Play, besides Do › Nights in. Stored like a Spicy quiz: `only: 'spicy'`.
+ */
+export const spicyGame = (t: EntryTemplate | undefined, skin: Skin) => skin === 'spicy' && t?.group === 'game';
+
 /** The worlds an extra tab offers. Do extra tabs are fixed (Nights in › From our quiz answers). */
 export function extraWorlds(tab: Tab, skin: Skin, t?: EntryTemplate): readonly World[] {
   if (tab === 'do') return [];
@@ -351,6 +357,8 @@ export function placementProblems(t: EntryTemplate, skin: Skin, p: PlacementChoi
     out.push(
       `Where it shows: tick at least one ${homeWorlds(t, skin).some((w) => w.cats.length) ? 'category' : 'world'} on ${TAB_LABEL[storedHome(t)]}.`,
     );
+  if (spicyGame(t, skin) && extraTabs(t).includes('play') && p.extra.play?.world !== SPICY_WORLD.id)
+    out.push('Where it shows: a Spicy game sits in the Spicy world on Play. Switch Play on.');
   for (const tab of extraTabs(t)) {
     const e = p.extra[tab];
     if (e && tab !== 'do' && !e.world)

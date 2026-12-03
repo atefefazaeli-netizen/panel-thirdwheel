@@ -425,12 +425,32 @@ describe('Batch 1 template fields (owner, 2 Dec)', () => {
   });
 
   it('a light game can sit in the Spicy world when it says so (skin: light)', () => {
-    const rounds = Array.from({ length: 3 }, () => ({ cards: Array(3).fill({ tag: 'T', text: 'Q' }) }));
-    const body = { deck: { type: 'pick-a-card', perRound: 3, rounds } };
-    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy' })).toEqual([
-      'catalog.only: Card deck (Pick a Card) has no spicy version.',
+    const words = Array.from({ length: 6 }, (_, i) => ({ word: `W${i}`, decoys: ['a', 'b', 'c'] }));
+    const body = { deck: { type: 'draw-it', words } };
+    expect(check('do', 'draw-it', body, { category: 'spicy', only: 'spicy' })).toEqual([
+      'catalog.only: Draw & guess (Draw It) has no spicy version.',
     ]);
-    expect(check('do', 'pick-a-card', body, { category: 'spicy', only: 'spicy', skin: 'light' })).toEqual([]);
+    expect(check('do', 'draw-it', body, { category: 'spicy', only: 'spicy', skin: 'light' })).toEqual([]);
+  });
+
+  it('Pick a Card, Act It Out and Slots can be Spicy (owner, 3 Dec: the Spicy look, app f87def33)', () => {
+    const rounds = Array.from({ length: 3 }, () => ({ cards: Array(3).fill({ tag: 'T', text: 'Q' }) }));
+    const spicy = { only: 'spicy', alsoPillars: [{ pillar: 'play', category: 'spicy' }] };
+    const card = { deck: { type: 'pick-a-card', perRound: 3, rounds } };
+    expect(check('do', 'pick-a-card', card, spicy)).toEqual([]);
+    expect(check('do', 'pick-a-card', card, { ...spicy, skin: 'light' })).toEqual([]);
+    const act = {
+      deck: { type: 'act-it-out', seconds: 45, prompts: 'abcdef'.split('').map((answer) => ({ answer })) },
+    };
+    expect(check('do', 'act-it-out', act, spicy)).toEqual([]);
+    const reel = (label: string) => ({ label, words: ['a', 'b', 'c', 'd'].map((x) => `${label} ${x}`) });
+    const slots = { deck: { type: 'date-slots', reels: [reel('MOVE'), reel('WHERE'), reel('FOR')] } };
+    expect(check('do', 'date-slots', slots, spicy)).toEqual([]);
+    // Everything else about them stays: the same fields and limits on both skins.
+    for (const key of ['pick-a-card', 'act-it-out', 'date-slots'])
+      expect([t(key).spicy, t(key).skins], key).toEqual(['allowed', ['light', 'spicy']]);
+    for (const key of ['scratch-and-do', 'spin-and-play', 'beat-the-clock', 'draw-it', 'rock-paper-scissors'])
+      expect(t(key).spicy, key).toBe('never');
   });
 
   it('dropWhenOff clears values whose field no longer applies', () => {

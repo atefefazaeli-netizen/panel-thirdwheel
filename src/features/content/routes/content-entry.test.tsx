@@ -175,7 +175,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(st[1]).toEqual({ q: 'slept in an airport' });
   });
 
-  it('Spicy first: only its five templates; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
+  it('Spicy first: only the templates with a Spicy look; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
@@ -183,7 +183,11 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(within(quiz).queryByRole('button', { name: /Fill the blank/ })).toBeNull();
     expect(within(quiz).getByRole('button', { name: /Spin the bottle/ })).toBeInTheDocument();
     await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: 'Do' }));
-    expect(screen.getByText('No Spicy templates on Do.')).toBeInTheDocument();
+    // Owner, 3 Dec: Card deck and Slots have a Spicy look; no other game does.
+    const doSpicy = screen.getByRole('group', { name: 'Do templates' });
+    expect(within(doSpicy).getByRole('button', { name: /Card deck/ })).toBeInTheDocument();
+    expect(within(doSpicy).getByRole('button', { name: /Slots/ })).toBeInTheDocument();
+    expect(within(doSpicy).queryByRole('button', { name: /Scratch/ })).toBeNull();
 
     await pick(user, 'Spicy', 'Quiz', /Hold the heart/);
     expect(screen.getByText('Adults with Spicy on. Never in Family mode, Out or notifications.')).toBeInTheDocument();

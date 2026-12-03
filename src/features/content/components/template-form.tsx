@@ -38,7 +38,7 @@ import {
   type GatedIssue,
   type TemplateLimits,
 } from '../lib/limits';
-import { pasteLines } from '../lib/entry';
+import { entryTemplateOf, pasteLines } from '../lib/entry';
 import { templateFields, useTemplateIssues } from '../hooks/use-template-issues';
 import { answerPairIssues, type EditorValues } from '../schemas/editor';
 
@@ -548,44 +548,70 @@ function NodeView({ node, indexes, ctx }: { node: FormNode; indexes: number[]; c
   }
 }
 
-/** Light / Spicy, as the template allows: the choice writes `catalog.only`. */
+/**
+ * Light / Spicy, as the template allows: the choice writes `catalog.only`. A game with a Spicy look
+ * (owner, 3 Dec) lives in the Spicy world on Play, where it is shown to adults with Spicy on either way:
+ * there the choice is the look (`skin: 'light'` for the light one), and `only` stays.
+ */
 function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boolean; issues: GatedIssue[] }) {
   const { control, setValue } = useFormContext<EditorValues>();
   const catalog = useWatch({ control, name: 'catalog' });
-  const spicy = isSpicy(catalog);
-  const setSpicy = (on: boolean) =>
-    setValue('catalog.only', on ? 'spicy' : catalog.only === 'spicy' ? null : catalog.only, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
+  const game = entryTemplateOf(t.template)?.group === 'game';
+  const inSpicyWorld = (catalog.alsoPillars ?? []).some((a) => a.pillar === 'play' && a.category === 'spicy');
+  const spicy = isSpicy(catalog) && !(game && playsLight(catalog));
+  const opts = { shouldDirty: true, shouldValidate: true } as const;
+  const setSpicy = (on: boolean) => {
+    if (game && inSpicyWorld) {
+      setValue('catalog.only', 'spicy', opts);
+      setValue('catalog.skin', on ? null : 'light', opts);
+      return;
+    }
+    setValue('catalog.only', on ? 'spicy' : catalog.only === 'spicy' ? null : catalog.only, opts);
+  };
+  // A game turns Spicy only from the Spicy world (it would show in a light world to Spicy users only).
+  const gameOutside = game && !inSpicyWorld && !spicy;
   const own = issues.filter((i) => i.field === 'catalog.only');
   return (
     <div className="flex flex-col gap-1">
       <p className="text-sm font-medium">Skin</p>
       {hasSkinChoice(t) ? (
-        <div className="flex gap-1" role="group" aria-label="Skin">
-          {(['light', 'spicy'] as const).map((s) => (
-            <Button
-              key={s}
-              type="button"
-              size="sm"
-              variant={(s === 'spicy') === spicy ? 'default' : 'outline'}
-              aria-pressed={(s === 'spicy') === spicy}
-              disabled={readOnly}
-              onClick={() => setSpicy(s === 'spicy')}
-            >
-              {s === 'light' ? 'Light' : 'Spicy'}
-            </Button>
-          ))}
-        </div>
+        <>
+          <div className="flex gap-1" role="group" aria-label="Skin">
+            {(['light', 'spicy'] as const).map((s) => (
+              <Button
+                key={s}
+                type="button"
+                size="sm"
+                variant={(s === 'spicy') === spicy ? 'default' : 'outline'}
+                aria-pressed={(s === 'spicy') === spicy}
+                disabled={readOnly || (s === 'spicy' && gameOutside)}
+                onClick={() => setSpicy(s === 'spicy')}
+              >
+                {s === 'light' ? 'Light' : 'Spicy'}
+              </Button>
+            ))}
+          </div>
+          {game && inSpicyWorld && (
+            <p className="text-sm text-muted-foreground">
+              {spicy
+                ? 'Spicy look, in the Spicy world (adults with Spicy on)'
+                : 'Light, in the Spicy world (adults with Spicy on)'}
+            </p>
+          )}
+          {gameOutside && (
+            <p className="text-sm text-muted-foreground">
+              To make it Spicy, put it in the Spicy world on Play first (Catalog tab).
+            </p>
+          )}
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">
           {t.spicy === 'only'
             ? 'Spicy only'
-            : playsLight(catalog) && spicy
+            : playsLight(catalog) && isSpicy(catalog)
               ? 'Light, in the Spicy world (adults with Spicy on)'
               : 'Light only (no spicy version)'}
-          {spicy !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
+          {isSpicy(catalog) !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
             <Button type="button" variant="link" size="sm" onClick={() => setSpicy(t.spicy === 'only')}>
               {t.spicy === 'only' ? 'Make it Spicy' : 'Make it light'}
             </Button>
