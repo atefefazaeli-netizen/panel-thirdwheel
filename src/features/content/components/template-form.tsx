@@ -553,11 +553,24 @@ function NodeView({ node, indexes, ctx }: { node: FormNode; indexes: number[]; c
  * (owner, 3 Dec) lives in the Spicy world on Play, where it is shown to adults with Spicy on either way:
  * there the choice is the look (`skin: 'light'` for the light one), and `only` stays.
  */
-function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boolean; issues: GatedIssue[] }) {
+function SkinControl({
+  t,
+  pillar,
+  readOnly,
+  issues,
+}: {
+  t: TemplateLimits;
+  pillar: string;
+  readOnly: boolean;
+  issues: GatedIssue[];
+}) {
   const { control, setValue } = useFormContext<EditorValues>();
   const catalog = useWatch({ control, name: 'catalog' });
   const game = entryTemplateOf(t.template)?.group === 'game';
-  const inSpicyWorld = (catalog.alsoPillars ?? []).some((a) => a.pillar === 'play' && a.category === 'spicy');
+  // In the Spicy world on Play: listed there, or stored there (a game on Play only, owner 6 Dec).
+  const inSpicyWorld =
+    (pillar === 'play' && catalog.category === 'spicy') ||
+    (catalog.alsoPillars ?? []).some((a) => a.pillar === 'play' && a.category === 'spicy');
   const spicy = isSpicy(catalog) && !(game && playsLight(catalog));
   const opts = { shouldDirty: true, shouldValidate: true } as const;
   const setSpicy = (on: boolean) => {
@@ -720,7 +733,7 @@ export function TemplateForm({
               {t.modes.map((m) => MODE_LABEL[m]).join(', ')} · ends: {t.ending}
             </p>
           </div>
-          {!entry && <SkinControl t={t} readOnly={readOnly} issues={issues} />}
+          {!entry && <SkinControl t={t} pillar={pillar} readOnly={readOnly} issues={issues} />}
         </div>
         <p className="text-sm" role="status">
           {blocking ? (

@@ -47,6 +47,8 @@ import {
   entryTemplateOf,
   extraTabs,
   filterFields,
+  homeFor,
+  kindFor,
   OUT_TIMES,
   onlyFor,
   placementCatalog,
@@ -55,7 +57,6 @@ import {
   cookTiming,
   SPICY_WORLD,
   spicyGame,
-  storedHome,
   timing,
   variantFor,
   variantsFor,
@@ -84,6 +85,9 @@ import {
   formToSnapshot,
   LIMITS,
   snapshotToForm,
+  STAGE_LABEL,
+  stagesValue,
+  type CoupleStage,
   type EditorValues,
 } from '../schemas/editor';
 import { slugify } from '../schemas/new-item';
@@ -193,7 +197,10 @@ function EntryForm({
   const [where, setWhere] = React.useState<WhereValue[]>(() => defaultWhere(et));
   const [who, setWho] = React.useState<Who>('everyone');
   const [audience, setAudience] = React.useState<Audience>('all');
+  const [stages, setStages] = React.useState<CoupleStage[]>([]);
   const [test, setTest] = React.useState(true);
+  // A game with Do switched off is stored on Play (owner, 6 Dec).
+  const pillar = homeFor(et, placement);
 
   const schema = React.useMemo(() => editorSchema(recipe.kind), [recipe.kind]);
   const defaults = React.useMemo(() => {
@@ -235,10 +242,11 @@ function EntryForm({
     );
     form.setValue('catalog.alsoIn', (cat.alsoIn as string[]) ?? [], opts);
     form.setValue('catalog.audience', audienceValue(audience), opts);
+    form.setValue('catalog.stages', stagesValue(stages), opts);
     form.setValue('catalog.where', where, opts);
     form.setValue('catalog.only', onlyFor(skin, placement, et, who) as EditorValues['catalog']['only'], opts);
     form.setValue('catalog.skin', cat.skin === 'light' ? 'light' : null, opts);
-  }, [et, skin, placement, where, who, audience, form]);
+  }, [et, skin, placement, where, who, audience, stages, form]);
 
   const rank = useWatch({ control: form.control, name: ['catalog.occasion', 'catalog.time'] });
   const setRank = (v: Partial<Rank>) => {
@@ -266,6 +274,8 @@ function EntryForm({
             onWho={setWho}
             audience={audience}
             onAudience={setAudience}
+            stages={stages}
+            onStages={setStages}
           />
           <RankingStep occasion={rank[0]} time={rank[1]} onChange={setRank}>
             {et.placement !== 'cook' && <InterestsField />}
@@ -289,7 +299,7 @@ function EntryForm({
             {et.placement === 'cook' && <DishFields />}
             <OrderField recipe={et.placement === 'cook'} />
             <HowItWorksField />
-            <TemplateForm spec={spec} template={t} pillar={recipe.pillar} live={null} readOnly={false} entry />
+            <TemplateForm spec={spec} template={t} pillar={pillar} live={null} readOnly={false} entry />
             {t.template === 'cook-together' && <MealBankFields origin={false} />}
           </Step>
         </div>
@@ -304,6 +314,7 @@ function EntryForm({
               skin={skin}
               placement={placement}
               audience={audience}
+              stages={stages}
               test={test}
             />
           </Step>
@@ -430,6 +441,7 @@ function ReviewAndSave({
   skin,
   placement,
   audience,
+  stages,
   test,
 }: {
   spec: ContentLimitsSpec;
@@ -439,6 +451,7 @@ function ReviewAndSave({
   skin: Skin;
   placement: PlacementChoice;
   audience: Audience;
+  stages: CoupleStage[];
   test: boolean;
 }) {
   const navigate = route.useNavigate();
@@ -448,7 +461,9 @@ function ReviewAndSave({
   const [busy, setBusy] = React.useState(false);
   const [problems, setProblems] = React.useState<string[] | null>(null);
   const { control, handleSubmit, formState, setError } = useFormContext<EditorValues>();
-  const { issues } = useTemplateIssues(spec, t, recipe.pillar, null);
+  const pillar = homeFor(et, placement);
+  const { issues } = useTemplateIssues(spec, t, pillar, null);
+  const stageList = stagesValue(stages);
   const title = useWatch({ control, name: 'catalog.title' }) ?? '';
   const only = useWatch({ control, name: 'catalog.only' });
   const price = useWatch({ control, name: 'catalog.price' });
@@ -492,8 +507,8 @@ function ReviewAndSave({
           const item = await create.mutateAsync({
             id: test ? testId(slug) : slug,
             code: null,
-            pillar: storedHome(et),
-            kind: recipe.kind,
+            pillar,
+            kind: kindFor(et, placement, recipe.kind),
             snapshot: { ...snapshot, catalog: catalog as typeof snapshot.catalog },
           });
           if (send) {
@@ -533,7 +548,8 @@ function ReviewAndSave({
               : only === 'opt-in'
                 ? 'couples who turned on Someday Talks'
                 : 'everyone'}
-        {audience !== 'all' ? ` (${AUDIENCE_LABEL[audience].toLowerCase()} only)` : ''}.
+        {audience !== 'all' ? ` (${AUDIENCE_LABEL[audience].toLowerCase()} only)` : ''}
+        {stageList.length ? `, together ${stageList.map((x) => STAGE_LABEL[x]).join(' or ')}` : ''}.
       </p>
       {problems && (
         <Alert variant="destructive">

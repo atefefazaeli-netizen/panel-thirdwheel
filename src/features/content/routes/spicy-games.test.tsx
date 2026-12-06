@@ -65,21 +65,20 @@ describe('Spicy games (owner, 3 Dec)', () => {
     expect(s.body.deck).toMatchObject({ type: 'act-it-out', seconds: 45 });
   });
 
-  it('a Spicy Slots from the Do tab: Play › Spicy is on to start, and switching it off is a problem', async () => {
+  it('a Spicy Slots from the Do tab: Play › Spicy is on to start; Play can go off (Do only) and back on in the Spicy world', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await pickSpicy(user, 'Do', /Slots/);
-    const play = screen.getByRole('switch', { name: 'Also show on Play' });
+    const play = screen.getByRole('switch', { name: 'Show on Play' });
     expect(play).toBeChecked();
     await user.click(play);
-    expect(screen.getByRole('list', { name: 'Checks' })).toHaveTextContent(
-      'Where it shows: a Spicy game sits in the Spicy world on Play. Switch Play on.',
-    );
+    // Owner, 6 Dec: Play and Do separately, at least one. Do alone is fine.
+    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('Where it shows');
     await user.click(play);
-    await user.click(
+    expect(
       within(await screen.findByRole('group', { name: 'Play world' })).getByRole('button', { name: 'Spicy' }),
-    );
-    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('a Spicy game sits');
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('Where it shows');
     await user.type(screen.getByLabelText(/^Title/), 'Spicy reels');
     await user.type(screen.getByLabelText(/^Time it takes/), '5–10 min');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
@@ -124,7 +123,7 @@ describe('Spicy games (owner, 3 Dec)', () => {
         expect(router.state.location.search).toMatchObject({ skin: 'spicy', template: 'date-slots' }),
       );
       expect(within(look()).getByRole('radio', { name: 'Spicy' })).toHaveAttribute('aria-checked', 'true');
-      expect(await screen.findByRole('switch', { name: 'Also show on Play' })).toBeChecked();
+      expect(await screen.findByRole('switch', { name: 'Show on Play' })).toBeChecked();
       await user.click(within(look()).getByRole('radio', { name: 'Normal' }));
       await waitFor(() =>
         expect(router.state.location.search).toMatchObject({ skin: 'light', template: 'date-slots' }),

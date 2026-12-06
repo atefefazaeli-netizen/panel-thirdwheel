@@ -14,6 +14,9 @@ import {
   metaLine,
   minutesOf,
   onlyFor,
+  homeFor,
+  kindFor,
+  picksGameTabs,
   placementCatalog,
   QUIZ_WORLDS,
   SPICY_WORLD,
@@ -27,6 +30,7 @@ import {
   type World,
 } from './entry';
 import { interestValues } from './interests';
+import { stagesValue, type CoupleStage } from '../schemas/editor';
 import { itemCount, recipeCatalog, recipeOf, templateOf, type ContentLimitsSpec } from './limits';
 
 type Json = Record<string, unknown>;
@@ -299,9 +303,14 @@ function buildBody(template: string, deckType: string | undefined, c: Json, skin
 /* ---------- Who sees it ---------- */
 
 const COUPLES = ['woman_man', 'two_women', 'two_men'];
-const STAGES = ['new', 'building', 'long_term'];
+/** The data-entry file's stages (owner, 6 Dec): new = 0 to 1 year, building = 1 to 5, long_term = 5+. */
+const STAGE_OF: Record<string, CoupleStage> = { new: '0-1', building: '1-5', long_term: '5+' };
 
-function audienceOf(show: Json, lost: string[], problems: string[]): { audience: string | null; only: string | null } {
+function audienceOf(
+  show: Json,
+  lost: string[],
+  problems: string[],
+): { audience: string | null; only: string | null; stages: CoupleStage[] } {
   const couples = strList(show.couple_types);
   let audience: string | null = null;
   if (couples.length && !COUPLES.every((x) => couples.includes(x))) {
@@ -312,18 +321,17 @@ function audienceOf(show: Json, lost: string[], problems: string[]): { audience:
         `show_to.couple_types: “${couples.join(', ')}” (the panel takes all couples, two women or two men)`,
       );
   }
-  const stages = strList(show.stages);
-  if (stages.length && !STAGES.every((x) => stages.includes(x)))
-    lost.push(
-      `show_to.stages: “${stages.join(', ')}” (relationship stage waits for the server; it would show to every stage)`,
-    );
+  const listed = strList(show.stages);
+  const unknown = listed.filter((x) => !STAGE_OF[x]);
+  if (unknown.length) problems.push(`show_to.stages: “${unknown.join(', ')}” (new, building or long_term)`);
+  const stages = stagesValue(listed.map((x) => STAGE_OF[x]).filter((x): x is CoupleStage => !!x));
   if (show.living_together_only === true)
     lost.push('show_to.living_together_only (no such setting yet; it would show to every couple)');
   const ld = show.long_distance_only === true;
   const kids = show.parents_only === true;
   if (ld && kids)
     problems.push('show_to: long-distance only and parents only can’t both be on (one “shows only when” each)');
-  return { audience, only: ld ? 'ld' : kids ? 'kids' : null };
+  return { audience, only: ld ? 'ld' : kids ? 'kids' : null, stages };
 }
 
 /* ---------- One entry ---------- */
@@ -345,7 +353,17 @@ const ITEM_KEYS = [
   'content',
   'time',
   'how_it_works',
+  'tabs',
 ];
+
+/** A game's tabs (owner, 6 Dec): "play", "do" or both; left out = both, as before. */
+function gameTabs(v: unknown, problems: string[]): { play: boolean; do: boolean } {
+  const list = strList(v).map((x) => x.toLowerCase());
+  if (!list.length) return { play: true, do: true };
+  const bad = list.filter((x) => x !== 'play' && x !== 'do');
+  if (bad.length) problems.push(`tabs: “${bad.join(', ')}” (play, do or both)`);
+  return { play: list.includes('play'), do: list.includes('do') };
+}
 
 export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntryRow {
   const e = isObj(raw) ? raw : {};
@@ -381,8 +399,17 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   const catLabel = str(e.category);
   const placement: PlacementChoice = { cats: [], worlds: [], extra: {}, warmUp: false };
   let catalogPlace: Json = {};
-  if (!world) problems.push(`world: “${str(e.world)}” isn’t one of the app’s worlds.`);
+  const tabs = isGame && picksGameTabs(et) ? gameTabs(e.tabs, problems) : null;
+  if (!isGame && strList(e.tabs).length) lost.push('tabs (only games choose Play and Do; a quiz sits on its own tab)');
+  if (tabs && !tabs.play && !tabs.do) problems.push('tabs: a game needs Play, Do or both.');
+  if (tabs && !tabs.play) {
+    // Do only: Nights in › From our quiz answers, set by the template.
+    if (str(e.world)) lost.push(`world: “${str(e.world)}” (a game on Do only sits in Nights in)`);
+    if (catLabel) lost.push(`category: “${catLabel}” (games sit in a world, without categories)`);
+    catalogPlace = placementCatalog(et, skin ?? 'light', placement);
+  } else if (!world) problems.push(`world: “${str(e.world)}” isn’t one of the app’s worlds.`);
   else if (isGame) {
+    if (tabs && !tabs.do) placement.noDo = true;
     // Games sit in Do › Nights in, and on Play in their world (Spicy world: the light game, owner 2 Dec,
     // or the Spicy look with skin “spicy”, owner 3 Dec).
     if (catLabel) lost.push(`category: “${catLabel}” (games sit in a world, without categories)`);
@@ -457,12 +484,14 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
     ...(skin === 'spicy' && !isGame ? { category: 'spicy' } : {}),
     ...(only ? { only } : {}),
     ...(who.audience ? { audience: who.audience } : {}),
+    ...(who.stages.length ? { stages: who.stages } : {}),
     ...(interests.length ? { interests } : {}),
     ...(how.length ? { howItWorks: how.slice(0, 3) } : {}),
   };
   if (Array.isArray(catalog.alsoPillars) && !catalog.alsoPillars.length) delete catalog.alsoPillars;
   if (storedHome(et) !== recipe.pillar)
     problems.push(`${et.name}: saved on ${recipe.pillar}, guide home ${storedHome(et)}.`);
+  const pillar = homeFor(et, placement);
 
   for (const k of Object.keys(e))
     if (!ITEM_KEYS.includes(k) && e[k] != null && e[k] !== '')
@@ -472,8 +501,8 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
     row.item = {
       id: sourceId.toLowerCase(),
       code: sourceId,
-      pillar: recipe.pillar,
-      kind: recipe.kind,
+      pillar,
+      kind: kindFor(et, placement, recipe.kind),
       catalog,
       body: built.body,
     };

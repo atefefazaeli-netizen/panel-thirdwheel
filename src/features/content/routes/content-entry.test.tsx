@@ -243,13 +243,13 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.queryByRole('heading', { name: 'Where it shows' })).toBeNull();
   });
 
-  it('Card deck: Nights in is set; Play (the guide’s home) is on and needs a world before saving', async () => {
+  it('Card deck: Do (Nights in) and Play (the guide’s home) are on; Play needs a world before saving', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await pick(user, 'Light', 'Play', /Card deck/);
     expect(screen.getByText('Nights in › From our quiz answers')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Also show on Play' })).toBeChecked();
-    expect(screen.queryByRole('switch', { name: 'Also show on Do' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Show on Play' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Show on Do' })).toBeChecked();
     await user.type(screen.getByLabelText(/^Title/), 'Ten years out');
     await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     expect(within(checks()).getByText('Where it shows: pick a world on Play, or switch Play off.')).toBeInTheDocument();

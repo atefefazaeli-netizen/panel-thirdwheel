@@ -33,6 +33,24 @@ export const RANK_TAGS = {
  */
 export const COUPLE_AUDIENCES = ['two-women', 'two-men'] as const;
 export const AUDIENCE_VALUES = [...COUPLE_AUDIENCES, ...RANK_TAGS.audience] as const;
+/**
+ * Owner, 6 Dec: "Who sees it: stage", by how long the couple has been together. Any combination;
+ * none or all three = all couples, stored as no `catalog.stages`. A filter, like the audience.
+ */
+export const COUPLE_STAGES = ['0-1', '1-5', '5+'] as const;
+export type CoupleStage = (typeof COUPLE_STAGES)[number];
+/** The stored stages: the ticked ones in order, or none when every stage is ticked. */
+export function stagesValue(ticked: readonly string[]): CoupleStage[] {
+  const out = COUPLE_STAGES.filter((s) => ticked.includes(s));
+  return out.length === COUPLE_STAGES.length ? [] : out;
+}
+export const STAGE_LABEL: Record<CoupleStage, string> = {
+  '0-1': '0 to 1 year',
+  '1-5': '1 to 5 years',
+  '5+': '5+ years',
+};
+export const STAGE_HELP =
+  'How long the couple has been together. Tick any that fit; all three, or none, means all couples. Couples at another stage never see it.';
 export const AUDIENCE_HELP =
   'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.';
 /** Owner, 30 Nov: the Warm-up world (Quiz and Play) lists items through `catalog.alsoIn`. */
@@ -152,6 +170,8 @@ export const catalogFormSchema = z.object({
   skin: z.enum(['light']).nullable(),
   time: z.enum(RANK_TAGS.time).nullable(),
   audience: z.enum(AUDIENCE_VALUES).nullable(),
+  /** Couple stages who see it (owner, 6 Dec); empty = all couples. */
+  stages: z.array(z.enum(COUPLE_STAGES)),
   /** Other worlds on the item's own tab (`alsoIn`): Warm-up, and extra worlds the entry flow ticks. */
   alsoIn: z.array(z.string().trim().min(1).max(40)),
   /** Other Explore tabs the item shows on (owner, 23 Nov): at most 2, never its own tab. */
@@ -340,6 +360,7 @@ const CATALOG_KEYS = [
   'skin',
   'time',
   'audience',
+  'stages',
   'alsoPillars',
   'alsoIn',
   'title',
@@ -472,6 +493,7 @@ export function snapshotToForm(
       skin: c.skin === 'light' ? 'light' : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
       audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      stages: COUPLE_STAGES.filter((x) => strs(c.stages).includes(x)),
       alsoIn: strs(c.alsoIn),
       alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
         pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
@@ -528,6 +550,8 @@ export function formToSnapshot(
   put(catalog, bc, 'skin', c.skin, !c.skin);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);
+  const stages = stagesValue(c.stages ?? []);
+  put(catalog, bc, 'stages', stages, stages.length === 0);
   put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);
   const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
   put(catalog, bc, 'alsoPillars', also, also.length === 0);

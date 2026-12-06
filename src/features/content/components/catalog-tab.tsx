@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { ContentImageField } from './content-image-field';
+import { StageTicks } from './entry-steps';
 import { ONLY_VALUES, WHERES } from '../api/types';
 import { categoryLabel, NEW_WORLDS, ONLY_LABEL, PILLAR_LABEL, WHERE_LABEL } from '../lib/labels';
 import {
@@ -282,6 +283,18 @@ function AudienceSelect() {
   );
 }
 
+/** Owner, 6 Dec: "Who sees it: stage", three tick boxes (`catalog.stages`; all three or none = all couples). */
+function StageField() {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const stages = useWatch({ control, name: 'catalog.stages' }) ?? [];
+  return (
+    <StageTicks
+      value={stages}
+      onChange={(s) => setValue('catalog.stages', s, { shouldDirty: true, shouldValidate: true })}
+    />
+  );
+}
+
 /** Owner, 30 Nov: Quiz and Play items can also list in Warm-up (`catalog.alsoIn`). */
 function WarmUpSwitch() {
   const { control, setValue } = useFormContext<EditorValues>();
@@ -335,7 +348,7 @@ function TagsCard({
         <CardTitle>Tags</CardTitle>
         <CardDescription>
           Helpers for Explore, never shown to people. Occasion and time only lift an item; they never hide it. Audience
-          decides who can see it. Apart-only and family are under “Shows only when”.
+          and stage decide who can see it. Apart-only and family are under “Shows only when”.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-6">
@@ -358,6 +371,9 @@ function TagsCard({
           className="md:col-span-2"
         />
         <AudienceSelect />
+        <div className="md:col-span-6">
+          <StageField />
+        </div>
         {(pillar === 'quiz' || pillar === 'play') && <WarmUpSwitch />}
         {!recipe && (
           <div className="md:col-span-6">
