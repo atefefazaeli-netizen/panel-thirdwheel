@@ -130,7 +130,7 @@ export function ContentNewPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="New content item"
-        description="Choose the skin and the template, place it, then write the words. The panel sets everything technical, and the review shows it as the app will."
+        description="Choose the template and its look (Normal or Spicy), place it, then write the words. The panel sets everything technical, and the review shows it as the app will."
         actions={
           <Button variant="ghost" asChild>
             <Link to="/content">
@@ -148,6 +148,7 @@ export function ContentNewPage() {
         onTab={setTab}
         picked={picked?.t.template ?? null}
         onPick={(tpl) => void navigate({ search: { skin, template: tpl } })}
+        onSkin={setSkin}
       />
       {picked && (
         <EntryForm
@@ -521,7 +522,7 @@ function ReviewAndSave({
     <div className="flex flex-col gap-3">
       <p className="rounded-md bg-muted/60 p-3 text-sm">
         <b>{name}</b>
-        {t.skins.length > 1 || et.n === 4 ? `, ${skin === 'spicy' ? 'Spicy' : 'Light'}` : ''}.{' '}
+        {t.skins.length > 1 || et.n === 4 ? `, ${skin === 'spicy' ? 'Spicy' : 'Normal'}` : ''}.{' '}
         {lines.length ? `Shows on ${lines.join(' · ')}.` : 'Not placed yet.'} Seen by{' '}
         {only === 'spicy'
           ? 'adults with Spicy on'

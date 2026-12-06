@@ -7,7 +7,9 @@ import { renderRoute } from '@/test/utils';
 type User = ReturnType<typeof userEvent.setup>;
 
 async function pick(user: User, tab: 'Quiz' | 'Play' | 'Do', name: RegExp) {
-  await user.click(await screen.findByRole('radio', { name: 'Light' }));
+  await user.click(
+    within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Normal' }),
+  );
   await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: tab }));
   await user.click(within(screen.getByRole('group', { name: `${tab} templates` })).getByRole('button', { name }));
   await screen.findByRole('heading', { name: 'Where it shows' });
