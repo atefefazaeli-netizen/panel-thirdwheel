@@ -509,11 +509,12 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 
 **Stage.** "Who sees it: stage" with three tick boxes: 0 to 1 year, 1 to 5 years, 5+ years. Any combination (for example 0 to 1 and 1 to 5). All three ticked, or none, means all couples. 25 Batch 2 items are only for certain stages.
 
-- Field: `catalog.stages: ('0-1' | '1-5' | '5+')[]`, one or two values, each once, in that order. None or all three: no field.
+- Field: `catalog.stages: ('0-1' | '1-5' | '5+')[]`, each once. The server accepts one to three and treats three as all couples; the panel leaves the field out for none or all three.
 - Panel: tick boxes in the new item's step 4 (Who sees it) and in the item's Tags card. The review line says "together 0 to 1 year or 1 to 5 years". The mock server checks the field like the request below.
 - Data-entry file: `show_to.stages` maps `new` = `0-1`, `building` = `1-5`, `long_term` = `5+`. Any other value is a problem on that entry.
-- Requested of the server (6 Dec): validation in `validateSnapshot`; `stageFits` in explore `visibleFor`; the field in the explore catalog entry. The couple's band: from `togetherSince` (under 1 year, 1 up to under 5, 5 and over); without a date, from the onboarding stage (crush, u6, 6to12 = `0-1`; 1to3 = `1-5`; 3to7 = `1-5` or `5+`; 7plus = `5+`); no date and no stage: the item shows.
+- Requested of the server (6 Dec): validation in `validateSnapshot`; `stageFits` in explore `visibleFor`; the field in the explore catalog entry. The couple's band: from `togetherSince` (under 1 year, 1 up to under 5, 5 and over); without a date, from the onboarding stage (crush, u6, 6to12 = `0-1`; 1to3 = `1-5`; 3to7 = `1-5` or `5+`; 7plus = `5+`); no date and no stage: the item shows; a `togetherSince` in the future counts as `0-1`. Agreed with the app/server chat (6 Dec), not built yet.
 - Requested of the app: the same rule in `coupleFit.ts` `forCouple`, and `stages` in the fields it keeps from a live row.
+- **Older app builds show a stage-limited item to every couple** (they read the global feed and filter on the phone, and drop fields they don't know). Publish stage-limited items once the stage-aware iOS and Android builds are the minimum, or accept that older builds show them to all.
 
 **Games on Play, Do or both.** Every game (Card deck with Pick a Card and Act It Out, Scratch, Spin wheel, Slots, Timer challenge, Draw & guess, Rock paper scissors) has a "Show on Play" and a "Show on Do" switch in step 3. At least one is on.
 
@@ -522,7 +523,7 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 - A Spicy game can now be Do only too; on Play it always sits in the Spicy world.
 - Data-entry file: an optional `tabs` on a game, `["play"]`, `["do"]` or both. Left out = both, as before.
 - Existing items keep their stored tab: the server refuses a pillar change (`PILLAR_MISMATCH`). Their Play listing can still be added or removed under Tags › Extra tabs.
-- Requested of the server and app (6 Dec): confirm nothing assumes games are on Do (limits board, league, Play listing) and from which app build a Play-home panel game lists and opens.
+- Server and app (6 Dec, read from the code at app `6dff9104`): the board and limits template resolve from the deck type whatever the tab; the Play listing takes Play items; the app opens a panel game by its board. A Play-only game counts as a game, not a Do night (plant pills, history labels). Still to run in the app: which Play section each deck type lands in, each game opening from Play, and the minimum build.
 
 **Release order:** server (stage validation and filter), then the app builds that filter by stage and open Play-home games, then the panel. Until then the panel branch `feature/stage-and-game-tabs` stays unmerged.
 
