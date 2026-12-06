@@ -7,14 +7,8 @@ chat as a change request; the panel side is small once the server is ready.
 
 ## 1. Relationship stage
 
-- **What the owner wants:** on Ranking, tick which couples an item suits most: 0 to 6 months, 6
-  months to 1 year, 1 to 3 years, more than 3 years. Several can be ticked.
-- **What it does:** a lift in Explore for couples at that stage. It never hides anything.
-- **Server needs:** a content field (for example `catalog.stage: string[]`), accepted by the content
-  validation, and a ranking rule in `couple-rank.ts` that reads the couple's `togetherSince`. No lift
-  when the couple has no date.
-- **Panel then:** four chips on Ranking (the values are in `src/features/content/lib/entry.ts`,
-  `STAGES`).
+- **Superseded (owner, 6 Dec):** stage is now a filter on who sees the item, with three bands. See
+  section 21. The 27 Nov idea (four bands, a lift only) is dropped.
 
 ## 2. Our league checkbox
 
@@ -452,6 +446,7 @@ The app has a Spicy look for these three games (app commit f87def33). Only the l
 **Panel:**
 - The Spicy skin lists Card deck (both ways to play) and Slots. Play › Spicy starts switched on and is required.
 - The data-entry file takes `skin: "spicy"` on these three games, in the Spicy world only.
+- **Look on the template (owner, 3 Dec):** after picking a template that has both looks (Date Slots, Card deck with Pick a Card and Act It Out, and the quizzes with a Spicy version), the Template step shows **Look: Normal / Spicy**. Switching keeps the template and its way to play, and Spicy sets the Spicy world. The panel says Normal where it used to say Light (the stored value is unchanged: no `skin` key, or `skin: 'light'` for a normal game in the Spicy world).
 - On an existing game in the Spicy world, the Skin control switches the look: Light sets `skin: 'light'`, Spicy removes it.
 
 **Server, done (3 Dec):** the owner approved the change, and it was pushed as app commit `4340df8a` (limits 2026-12-03.1, no migration). The panel checked the server's limits at that commit: the rules match the panel mock exactly, version included.
@@ -509,3 +504,28 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 2. The panel releases `feature/cook-together-fields` (Spicy games and Cook together fields together) as v0.10.0 (owner's go, 3 Dec).
 3. Recipes: the owner adds the fields to her drafts and they are approved as usual; the full version plays from iOS 17 and Android 20.
 4. Spicy games, SPI-G01 and SPI-G11 included, are published only once iOS 16 and Android 19 are live (not only with testers).
+
+## 21. Who sees it: stage, and games on Play, Do or both (owner, 6 Dec)
+
+**Stage.** "Who sees it: stage" with three tick boxes: 0 to 1 year, 1 to 5 years, 5+ years. Any combination (for example 0 to 1 and 1 to 5). All three ticked, or none, means all couples. 25 Batch 2 items are only for certain stages.
+
+- Field: `catalog.stages: ('0-1' | '1-5' | '5+')[]`, each once. The server accepts one to three and treats three as all couples; the panel leaves the field out for none or all three.
+- Panel: tick boxes in the new item's step 4 (Who sees it) and in the item's Tags card. The review line says "together 0 to 1 year or 1 to 5 years". The mock server checks the field like the request below.
+- Data-entry file: `show_to.stages` maps `new` = `0-1`, `building` = `1-5`, `long_term` = `5+`. Any other value is a problem on that entry.
+- Requested of the server (6 Dec): validation in `validateSnapshot`; `stageFits` in explore `visibleFor`; the field in the explore catalog entry. The couple's band: from `togetherSince` (under 1 year, 1 up to under 5, 5 and over); without a date, from the onboarding stage (crush, u6, 6to12 = `0-1`; 1to3 = `1-5`; 3to7 = `1-5` or `5+`; 7plus = `5+`); no date and no stage: the item shows; a `togetherSince` in the future counts as `0-1`. Agreed with the app/server chat (6 Dec), not built yet.
+- Requested of the app: the same rule in `coupleFit.ts` `forCouple`, and `stages` in the fields it keeps from a live row.
+- **Older app builds show a stage-limited item to every couple** (they read the global feed and filter on the phone, and drop fields they don't know). Publish stage-limited items once the stage-aware iOS and Android builds are the minimum, or accept that older builds show them to all.
+
+**Games on Play, Do or both.** Every game (Card deck with Pick a Card and Act It Out, Scratch, Spin wheel, Slots, Timer challenge, Draw & guess, Rock paper scissors) has a "Show on Play" and a "Show on Do" switch in step 3. At least one is on.
+
+- Do on: stored as before, on Do (`pillar: 'do'`, `kind: 'do-home'`, Nights in › From your quizzes), with Play in `alsoPillars` when Play is on.
+- Play only: `pillar: 'play'`, `kind: 'type-play'` (the Play games' kind), `catalog.category` = the Play world (`spicy` for a Spicy game, or a light game placed in the Spicy world with `skin: 'light'`), no `sub`, no `alsoPillars`. The deck type and `screen` are as before, so the board is the same.
+- A Spicy game can now be Do only too; on Play it always sits in the Spicy world.
+- Data-entry file: an optional `tabs` on a game, `["play"]`, `["do"]` or both. Left out = both, as before.
+- Existing items keep their stored tab: the server refuses a pillar change (`PILLAR_MISMATCH`). Their Play listing can still be added or removed under Tags › Extra tabs.
+- Server and app (6 Dec, read from the code at app `6dff9104`): the board and limits template resolve from the deck type whatever the tab; the Play listing takes Play items; the app opens a panel game by its board. A Play-only game counts as a game, not a Do night (plant pills, history labels). Still to run in the app: which Play section each deck type lands in, each game opening from Play, and the minimum build.
+
+**Built in the app/server repo (6 Dec, commit `b6e8c2ee`):** the stage field and filter as above (whole calendar years from Together since; the public idea page never shows a stage-limited item), and Play-only games (no server change needed; all 8 deck types resolve the same board). A Play-only game lists only in its Play world, not on Do, and counts as a game. **Owner, 6 Dec: "free plan is free plan": every game, Play or Do, is on the free plan.** Fixed in app/server `b9801137` (on top of `b6e8c2ee`, pushed on `claude/compassionate-mayer-as4h2y`): a panel game never uses a free experience, wherever it sits; it is recognised by `catalog.screen` naming its game board, which the panel always sets. Vahid deploys `b9801137`, not `b6e8c2ee`.
+
+**Release order:** server (stage validation and filter), then the app builds that filter by stage and open Play-home games, then the panel. Until then the panel branch `feature/stage-and-game-tabs` stays unmerged.
+

@@ -219,8 +219,10 @@ const META: Record<number, Pick<EntryTemplate, 'home' | 'also' | 'placement' | '
 
 export const ENTRY_TEMPLATES: readonly EntryTemplate[] = GUIDE_TEMPLATES.map((g) => ({ ...g, ...META[g.n]! }));
 
-/** The tab an item of this template is stored on (`pillar`). */
+/** The tab an item of this template is stored on (`pillar`) when Do is ticked. */
 export const storedHome = (t: EntryTemplate): Tab => t.savedHome ?? t.home;
+/** Games (owner, 6 Dec): Play and Do are ticked separately, at least one. */
+export const picksGameTabs = (t: EntryTemplate) => t.placement === 'nights-in-games';
 /** The tabs it shows on besides its stored home: the guide's also-tabs, plus the guide's home when stored elsewhere. */
 export const extraTabs = (t: EntryTemplate): Tab[] => {
   const home = storedHome(t);
@@ -293,9 +295,21 @@ export interface PlacementChoice {
   extra: Partial<Record<Tab, { world: string; cat?: string } | null>>;
   /** "Also in Warm-up" (Quiz and Play items): `catalog.alsoIn` gets 'warm-up'. */
   warmUp?: boolean;
+  /** A game with Do switched off (owner, 6 Dec): it is stored on Play, in its Play world. */
+  noDo?: boolean;
 }
 
 export const emptyPlacement = (): PlacementChoice => ({ cats: [], worlds: [], extra: {}, warmUp: false });
+
+/** A game on Play only: Do switched off. */
+const playOnly = (t: EntryTemplate, p: PlacementChoice) => picksGameTabs(t) && !!p.noDo;
+
+/** The tab the item is stored on (`pillar`): the template's, or Play for a game with Do off. */
+export const homeFor = (t: EntryTemplate, p: PlacementChoice): Tab => (playOnly(t, p) ? 'play' : storedHome(t));
+
+/** The kind a new item is created with: a game stored on Play is a Play kind, like the Play games. */
+export const kindFor = (t: EntryTemplate, p: PlacementChoice, recipeKind: string): string =>
+  playOnly(t, p) ? 'type-play' : recipeKind;
 
 /** Items stored on Quiz or Play can also be in Warm-up. */
 export const canWarmUp = (t: EntryTemplate) => storedHome(t) === 'quiz' || storedHome(t) === 'play';
@@ -339,6 +353,14 @@ const worldOfCat = (worlds: readonly World[], key: string) => worlds.find((w) =>
 /** The catalog fields for where the item shows. */
 export function placementCatalog(t: EntryTemplate, skin: Skin, p: PlacementChoice): Json {
   const out: Json = {};
+  if (playOnly(t, p)) {
+    // Stored on Play, in its world there (the Spicy world for a Spicy game or a light game placed there).
+    const w = p.extra.play?.world;
+    if (w) out.category = skin === 'spicy' ? 'spicy' : w;
+    out.alsoPillars = [];
+    if (inSpicyWorld(t, skin, p)) out.skin = 'light';
+    return out;
+  }
   if (t.placement === 'nights-in-games' && storedHome(t) === 'do') {
     out.category = NIGHTS_IN_GAMES.world;
     out.sub = NIGHTS_IN_GAMES.cat.key;
@@ -373,12 +395,16 @@ export function placementCatalog(t: EntryTemplate, skin: Skin, p: PlacementChoic
 export function placementProblems(t: EntryTemplate, skin: Skin, p: PlacementChoice): string[] {
   const out: string[] = [];
   const cat = placementCatalog(t, skin, p);
-  if (!cat.category)
+  if (playOnly(t, p) && !p.extra.play) {
+    out.push('Where it shows: switch on Play, Do or both.');
+    return out;
+  }
+  if (!cat.category && !playOnly(t, p))
     out.push(
       `Where it shows: tick at least one ${homeWorlds(t, skin).some((w) => w.cats.length) ? 'category' : 'world'} on ${TAB_LABEL[storedHome(t)]}.`,
     );
-  if (spicyGame(t, skin) && extraTabs(t).includes('play') && p.extra.play?.world !== SPICY_WORLD.id)
-    out.push('Where it shows: a Spicy game sits in the Spicy world on Play. Switch Play on.');
+  if (spicyGame(t, skin) && p.extra.play && p.extra.play.world !== SPICY_WORLD.id)
+    out.push('Where it shows: on Play, a Spicy game sits in the Spicy world.');
   for (const tab of extraTabs(t)) {
     const e = p.extra[tab];
     if (e && tab !== 'do' && !e.world)
@@ -395,7 +421,11 @@ export function placementLines(t: EntryTemplate, skin: Skin, p: PlacementChoice)
   const catLabel = (key: string) =>
     [...QUIZ_WORLDS, SPICY_WORLD, ...OUT_WORLDS].flatMap((w) => w.cats).find((x) => x.key === key)?.label ??
     (key === NIGHTS_IN_GAMES.cat.key ? NIGHTS_IN_GAMES.cat.label : key);
-  const home = storedHome(t);
+  const home = homeFor(t, p);
+  if (playOnly(t, p)) {
+    if (cat.category) lines.push(`Play › ${label([...extraWorlds('play', skin, t), SPICY_WORLD], cat.category)}`);
+    return lines;
+  }
   if (cat.category) {
     const worlds =
       cat.category === 'nights-in' ? [{ id: 'nights-in', label: 'Nights in', cats: [] }] : homeWorlds(t, skin);
@@ -516,8 +546,6 @@ export const OCCASION_WORDS = {
   gift: 'Gift',
 } as const;
 export const TIME_WORDS = { evening: 'Evening', weekend: 'Weekend', late: 'Late night' } as const;
-/** Relationship stage (owner, 27 Nov): not in the form until the server has its field (docs/CONTENT_ENTRY_SERVER_NEEDS.md). */
-export const STAGES = ['0 to 6 months', '6 months to 1 year', '1 to 3 years', 'More than 3 years'] as const;
 
 /* ---------- Time and the card's meta line, from the template ---------- */
 

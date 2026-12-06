@@ -2,6 +2,7 @@ import { CheckIcon, LockIcon } from 'lucide-react';
 import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
@@ -17,6 +18,9 @@ import {
   NIGHTS_IN_GAMES,
   OCCASION_WORDS,
   OUT_TIMES,
+  picksGameTabs,
+  SPICY_WORLD,
+  spicyGame,
   storedHome,
   TAB_LABEL,
   TABS,
@@ -38,7 +42,14 @@ import {
   type World,
 } from '../lib/entry';
 import { createRecipe, MODE_LABEL, templateOf, type ContentLimitsSpec } from '../lib/limits';
-import { AUDIENCE_HELP, WARM_UP_HELP } from '../schemas/editor';
+import {
+  AUDIENCE_HELP,
+  COUPLE_STAGES,
+  STAGE_HELP,
+  STAGE_LABEL,
+  type CoupleStage,
+  WARM_UP_HELP,
+} from '../schemas/editor';
 
 /** One numbered step of the entry flow. */
 export function Step({
@@ -130,8 +141,8 @@ export function SkinStep({ skin, onChange }: { skin: Skin; onChange: (s: Skin) =
       tag="One choice"
       hint={
         skin === 'spicy'
-          ? 'Spicy has five templates. It places the item in the Spicy world, uses Pass instead of Skip, and keeps it away from Out, Family mode and notifications.'
-          : 'Light covers every template.'
+          ? 'Spicy lists the templates with a Spicy look. It places the item in the Spicy world, uses Pass instead of Skip, and keeps it away from Out, Family mode and notifications.'
+          : 'Normal covers every template. A template with a Spicy look can switch to it after you pick it.'
       }
     >
       <div role="radiogroup" aria-label="Skin" className="flex gap-2">
@@ -144,7 +155,7 @@ export function SkinStep({ skin, onChange }: { skin: Skin; onChange: (s: Skin) =
             variant={skin === s ? 'default' : 'outline'}
             onClick={() => onChange(s)}
           >
-            {s === 'light' ? 'Light' : 'Spicy'}
+            {s === 'light' ? 'Normal' : 'Spicy'}
           </Button>
         ))}
       </div>
@@ -161,6 +172,7 @@ export function TemplateStep({
   onTab,
   picked,
   onPick,
+  onSkin,
 }: {
   spec: ContentLimitsSpec;
   skin: Skin;
@@ -168,6 +180,8 @@ export function TemplateStep({
   onTab: (t: Tab) => void;
   picked: string | null;
   onPick: (apiTemplate: string) => void;
+  /** Owner, 3 Dec: Normal or Spicy, chosen on the template itself when it has both looks. */
+  onSkin?: (s: Skin) => void;
 }) {
   const list = templatesFor(tab, skin, spec);
   return (
@@ -242,9 +256,56 @@ export function TemplateStep({
           })}
         </div>
       )}
+      {picked && onSkin && <LookPicker spec={spec} skin={skin} picked={picked} onSkin={onSkin} />}
       {picked && <VariantPicker spec={spec} skin={skin} picked={picked} onPick={onPick} />}
       {picked && <TemplateFacts spec={spec} template={picked} />}
     </Step>
+  );
+}
+
+/**
+ * Normal or Spicy on the picked template (owner, 3 Dec): Date Slots, Pick a Card and the rest that
+ * have a Spicy look in the server's limits. Templates with one look show nothing here.
+ */
+function LookPicker({
+  spec,
+  skin,
+  picked,
+  onSkin,
+}: {
+  spec: ContentLimitsSpec;
+  skin: Skin;
+  picked: string;
+  onSkin: (s: Skin) => void;
+}) {
+  const et = entryTemplateOf(picked);
+  if (!et || !variantFor(et, 'light', spec) || !variantFor(et, 'spicy', spec)) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-medium" id="entry-look-label">
+        Look
+      </p>
+      <div role="radiogroup" aria-labelledby="entry-look-label" className="flex flex-wrap gap-2">
+        {(['light', 'spicy'] as const).map((s) => (
+          <Button
+            key={s}
+            type="button"
+            size="sm"
+            role="radio"
+            aria-checked={skin === s}
+            variant={skin === s ? 'default' : 'outline'}
+            onClick={() => skin !== s && onSkin(s)}
+          >
+            {s === 'light' ? 'Normal' : 'Spicy'}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {skin === 'spicy'
+          ? 'Spicy look: shows in the Spicy world, to adults with Spicy on. Same fields as Normal.'
+          : 'Normal look. Switch to Spicy for the Spicy world.'}
+      </p>
+    </div>
   );
 }
 
@@ -395,7 +456,11 @@ export function PlacementStep({
   onWhere: (w: WhereValue[]) => void;
 }) {
   const home = storedHome(et);
-  const [open, setOpen] = React.useState<Partial<Record<Tab, boolean>>>({ [home]: true });
+  // The home tab and every tab that starts switched on (Card deck: Play) start open.
+  const [open, setOpen] = React.useState<Partial<Record<Tab, boolean>>>(() => ({
+    ...Object.fromEntries(TABS.filter((k) => !!value.extra[k]).map((k) => [k, true])),
+    [home]: true,
+  }));
   const worlds = homeWorlds(et, skin);
   const fixedDo =
     et.placement === 'cook'
@@ -405,15 +470,49 @@ export function PlacementStep({
         : null;
   const homeCount = value.cats.length + value.worlds.length;
   const extras = extraTabs(et);
+  // Games (owner, 6 Dec): Play and Do are switched on separately, at least one.
+  const gameTabs = picksGameTabs(et);
   return (
     <Step
       n={3}
       title="Where it shows"
       tag="Tick all that fit"
-      hint="Open a tab and tick its categories like tags. The item appears in each of them, once per page."
+      hint={
+        gameTabs
+          ? 'Switch on Play, Do or both (at least one). On Play, pick its world. The item appears once per page.'
+          : 'Open a tab and tick its categories like tags. The item appears in each of them, once per page.'
+      }
     >
       <div className="flex flex-col gap-2">
         {TABS.map((tab) => {
+          if (gameTabs && tab === 'do' && home === 'do')
+            return (
+              <Accordion
+                key={tab}
+                title={<span>{TAB_LABEL[tab]}</span>}
+                control={
+                  <label className="flex items-center gap-2 font-normal" onClick={(ev) => ev.stopPropagation()}>
+                    <Switch
+                      checked={!value.noDo}
+                      aria-label="Show on Do"
+                      onCheckedChange={(v) => {
+                        onChange({ ...value, noDo: !v });
+                        setOpen({ ...open, [tab]: v });
+                      }}
+                    />
+                    Show here
+                  </label>
+                }
+                open={!value.noDo && !!open[tab]}
+                onToggle={(o) => setOpen({ ...open, [tab]: o })}
+              >
+                {!value.noDo && fixedDo && (
+                  <Fixed>
+                    {fixedDo.worldLabel} › {fixedDo.cat.label}
+                  </Fixed>
+                )}
+              </Accordion>
+            );
           if (tab === home)
             return (
               <Accordion
@@ -473,13 +572,15 @@ export function PlacementStep({
                   <label className="flex items-center gap-2 font-normal" onClick={(ev) => ev.stopPropagation()}>
                     <Switch
                       checked={on}
-                      aria-label={`Also show on ${TAB_LABEL[tab]}`}
+                      aria-label={`${gameTabs ? 'Show' : 'Also show'} on ${TAB_LABEL[tab]}`}
                       onCheckedChange={(v) => {
-                        onChange({ ...value, extra: { ...value.extra, [tab]: v ? { world: '' } : null } });
+                        // A Spicy game sits in the Spicy world on Play, its only world there.
+                        const start = spicyGame(et, skin) && tab === 'play' ? { world: SPICY_WORLD.id } : { world: '' };
+                        onChange({ ...value, extra: { ...value.extra, [tab]: v ? start : null } });
                         setOpen({ ...open, [tab]: v });
                       }}
                     />
-                    Also show here
+                    {gameTabs ? 'Show here' : 'Also show here'}
                   </label>
                 ) : (
                   <span className="text-xs font-normal text-muted-foreground">This template can’t play here</span>
@@ -551,7 +652,8 @@ function ExtraTab({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-muted-foreground">
-        An extra tab holds one world{tab === 'quiz' ? ' and one category' : ''}.
+        {picksGameTabs(et) ? 'Pick one world' : 'An extra tab holds one world'}
+        {tab === 'quiz' ? ' and one category' : ''}.
         {lightInSpicy(et, skin) && tab === 'play'
           ? ' Spicy: the light game shows in the Spicy world, to adults with Spicy on.'
           : ''}
@@ -594,6 +696,8 @@ export function WhoStep({
   onWho,
   audience,
   onAudience,
+  stages,
+  onStages,
 }: {
   et: EntryTemplate;
   skin: Skin;
@@ -602,10 +706,12 @@ export function WhoStep({
   onWho: (w: Who) => void;
   audience: Audience;
   onAudience: (a: Audience) => void;
+  stages: CoupleStage[];
+  onStages: (s: CoupleStage[]) => void;
 }) {
   const forced = forcedWho(skin, placement, et);
   return (
-    <Step n={4} title="Who sees it" tag="One choice each">
+    <Step n={4} title="Who sees it">
       {forced ? (
         <Fixed>{forced.why}</Fixed>
       ) : (
@@ -642,7 +748,49 @@ export function WhoStep({
         </div>
         <p className="text-xs text-muted-foreground">{AUDIENCE_HELP}</p>
       </div>
+      <StageTicks value={stages} onChange={onStages} />
     </Step>
+  );
+}
+
+/** "Who sees it: stage" (owner, 6 Dec): three tick boxes, any combination; all three or none = all couples. */
+export function StageTicks({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: readonly string[];
+  onChange: (s: CoupleStage[]) => void;
+  disabled?: boolean;
+}) {
+  const all = value.length === 0 || COUPLE_STAGES.every((s) => value.includes(s));
+  return (
+    <fieldset className="flex flex-col gap-1.5" aria-label="Stage">
+      <legend className="text-sm font-semibold">Stage</legend>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {COUPLE_STAGES.map((s) => (
+          <label key={s} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={value.includes(s)}
+              disabled={disabled}
+              aria-label={STAGE_LABEL[s]}
+              onCheckedChange={(on) =>
+                onChange(COUPLE_STAGES.filter((x) => (x === s ? on === true : value.includes(x))))
+              }
+            />
+            {STAGE_LABEL[s]}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {all
+          ? 'All couples. '
+          : `Only couples together ${COUPLE_STAGES.filter((s) => value.includes(s))
+              .map((s) => STAGE_LABEL[s])
+              .join(' or ')}. `}
+        {STAGE_HELP}
+      </p>
+    </fieldset>
   );
 }
 

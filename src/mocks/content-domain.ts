@@ -319,6 +319,17 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   const AUDIENCES = ['two-women', 'two-men', 'women', 'men'];
   if (c.audience !== undefined && !AUDIENCES.includes(c.audience as string))
     out.push(`catalog.audience: one of ${AUDIENCES.join(', ')}`);
+  // Owner, 6 Dec (agreed with the server): the couple stages who see it, one to three, each once (three = all couples).
+  const STAGES = ['0-1', '1-5', '5+'];
+  if (
+    c.stages !== undefined &&
+    (!Array.isArray(c.stages) ||
+      c.stages.length < 1 ||
+      c.stages.length > 3 ||
+      new Set(c.stages).size !== c.stages.length ||
+      !c.stages.every((x) => STAGES.includes(x as string)))
+  )
+    out.push(`catalog.stages: one to three of ${STAGES.join(', ')}, each once`);
   checkStrings(c, 'catalog', out);
   if (b.cards !== undefined) {
     if (!Array.isArray(b.cards) || b.cards.length > LIMITS.cards)

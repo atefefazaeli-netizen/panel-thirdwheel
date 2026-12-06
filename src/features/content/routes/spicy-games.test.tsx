@@ -11,7 +11,9 @@ import { renderRoute } from '@/test/utils';
 type User = ReturnType<typeof userEvent.setup>;
 
 async function pickSpicy(user: User, tab: 'Play' | 'Do', name: RegExp) {
-  await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+  await user.click(
+    within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Spicy' }),
+  );
   await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: tab }));
   await user.click(within(screen.getByRole('group', { name: `${tab} templates` })).getByRole('button', { name }));
   await screen.findByRole('heading', { name: 'Where it shows' });
@@ -63,21 +65,20 @@ describe('Spicy games (owner, 3 Dec)', () => {
     expect(s.body.deck).toMatchObject({ type: 'act-it-out', seconds: 45 });
   });
 
-  it('a Spicy Slots from the Do tab: Play › Spicy is on to start, and switching it off is a problem', async () => {
+  it('a Spicy Slots from the Do tab: Play › Spicy is on to start; Play can go off (Do only) and back on in the Spicy world', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await pickSpicy(user, 'Do', /Slots/);
-    const play = screen.getByRole('switch', { name: 'Also show on Play' });
+    const play = screen.getByRole('switch', { name: 'Show on Play' });
     expect(play).toBeChecked();
     await user.click(play);
-    expect(screen.getByRole('list', { name: 'Checks' })).toHaveTextContent(
-      'Where it shows: a Spicy game sits in the Spicy world on Play. Switch Play on.',
-    );
+    // Owner, 6 Dec: Play and Do separately, at least one. Do alone is fine.
+    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('Where it shows');
     await user.click(play);
-    await user.click(
+    expect(
       within(await screen.findByRole('group', { name: 'Play world' })).getByRole('button', { name: 'Spicy' }),
-    );
-    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('a Spicy game sits');
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('list', { name: 'Checks' })).not.toHaveTextContent('Where it shows');
     await user.type(screen.getByLabelText(/^Title/), 'Spicy reels');
     await user.type(screen.getByLabelText(/^Time it takes/), '5–10 min');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
@@ -89,14 +90,65 @@ describe('Spicy games (owner, 3 Dec)', () => {
     });
   });
 
-  it('games without a Spicy look are still Light only', async () => {
+  it('games without a Spicy look are still Normal only', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
-    await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Spicy' }),
+    );
     await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: 'Play' }));
     const play = screen.getByRole('group', { name: 'Play templates' });
     for (const name of [/Scratch/, /Spin wheel/, /Timer challenge/, /Draw & guess/, /Rock paper scissors/])
       expect(within(play).queryByRole('button', { name })).toBeNull();
+  });
+
+  describe('Look on the template itself: Normal or Spicy (owner, 3 Dec)', () => {
+    const look = () => screen.getByRole('radiogroup', { name: 'Look' });
+    async function pickNormal(user: User, tab: 'Play' | 'Do', name: RegExp) {
+      await user.click(
+        within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Normal' }),
+      );
+      await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: tab }));
+      await user.click(within(screen.getByRole('group', { name: `${tab} templates` })).getByRole('button', { name }));
+      await screen.findByRole('heading', { name: 'Where it shows' });
+    }
+
+    it('Slots: picked as Normal, switched to Spicy on the template; the Spicy world is set for you', async () => {
+      const user = userEvent.setup();
+      const { router } = renderRoute('/content/new', { roles: ['content_editor'] });
+      await pickNormal(user, 'Do', /Slots/);
+      expect(within(look()).getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
+      await user.click(within(look()).getByRole('radio', { name: 'Spicy' }));
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ skin: 'spicy', template: 'date-slots' }),
+      );
+      expect(within(look()).getByRole('radio', { name: 'Spicy' })).toHaveAttribute('aria-checked', 'true');
+      expect(await screen.findByRole('switch', { name: 'Show on Play' })).toBeChecked();
+      await user.click(within(look()).getByRole('radio', { name: 'Normal' }));
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ skin: 'light', template: 'date-slots' }),
+      );
+    });
+
+    it('Pick a Card keeps its way to play when the look changes', async () => {
+      const user = userEvent.setup();
+      const { router } = renderRoute('/content/new', { roles: ['content_editor'] });
+      await pickNormal(user, 'Play', /Card deck/);
+      await user.click(
+        within(screen.getByRole('radiogroup', { name: 'Way to play' })).getByRole('radio', { name: 'Act It Out' }),
+      );
+      await user.click(within(look()).getByRole('radio', { name: 'Spicy' }));
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ skin: 'spicy', template: 'act-it-out' }),
+      );
+    });
+
+    it('a template with one look shows no Look choice', async () => {
+      const user = userEvent.setup();
+      renderRoute('/content/new', { roles: ['content_editor'] });
+      await pickNormal(user, 'Play', /Scratch/);
+      expect(screen.queryByRole('radiogroup', { name: 'Look' })).toBeNull();
+    });
   });
 
   describe('the Skin control on an existing game', () => {
@@ -128,13 +180,13 @@ describe('Spicy games (owner, 3 Dec)', () => {
       db().content.items.set(t.item.id, t.item);
     };
 
-    it('a light game in the Spicy world reads Light, and Spicy turns on the Spicy look (skin: light goes)', async () => {
+    it('a light game in the Spicy world reads Normal, and Spicy turns on the Spicy look (skin: light goes)', async () => {
       seed('late-cards', { only: 'spicy', skin: 'light', alsoPillars: [{ pillar: 'play', category: 'spicy' }] });
       const user = userEvent.setup();
       renderRoute('/content/late-cards?tab=content', { roles: ['content_editor'] });
       const skin = await screen.findByRole('group', { name: 'Skin' });
-      expect(within(skin).getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByText('Light, in the Spicy world (adults with Spicy on)')).toBeInTheDocument();
+      expect(within(skin).getByRole('button', { name: 'Normal' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('Normal look, in the Spicy world (adults with Spicy on)')).toBeInTheDocument();
       await user.click(within(skin).getByRole('button', { name: 'Spicy' }));
       expect(screen.getByText('Spicy look, in the Spicy world (adults with Spicy on)')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save draft' }));

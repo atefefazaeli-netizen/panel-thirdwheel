@@ -212,6 +212,82 @@ describe('the data-entry file (owner, 2 Dec)', () => {
     expect(noLook.problems).toEqual(['Scratch has no Spicy version.']);
   });
 
+  it('stages (owner, 6 Dec): new, building and long_term become 0-1, 1-5 and 5+; all three is every couple', () => {
+    const some = convertEntry(
+      entry({
+        id: 'KNO-T30',
+        world: 'Know Me',
+        category: 'A little about me',
+        template: 'Pick one',
+        title: 'Early days',
+        show_to: { ...everyone, stages: ['new', 'building'] },
+        content: { questions: five((n) => ({ question: `Q${n}`, options: ['a', 'b', 'c'] })) },
+      }),
+      ctx,
+    );
+    expect(some.problems).toEqual([]);
+    expect(some.item!.catalog).toMatchObject({ stages: ['0-1', '1-5'] });
+    const all = convertEntry(
+      entry({
+        id: 'KNO-T31',
+        world: 'Know Me',
+        category: 'A little about me',
+        template: 'Pick one',
+        title: 'Any stage',
+        content: { questions: five((n) => ({ question: `Q${n}`, options: ['a', 'b', 'c'] })) },
+      }),
+      ctx,
+    );
+    expect(all.item!.catalog).not.toHaveProperty('stages');
+    const odd = convertEntry(
+      entry({
+        id: 'KNO-T32',
+        world: 'Know Me',
+        category: 'A little about me',
+        template: 'Pick one',
+        title: 'x',
+        show_to: { ...everyone, stages: ['dating'] },
+        content: { questions: five((n) => ({ question: `Q${n}`, options: ['a', 'b', 'c'] })) },
+      }),
+      ctx,
+    );
+    expect(odd.problems).toContain('show_to.stages: “dating” (new, building or long_term)');
+  });
+
+  it('a game’s tabs (owner, 6 Dec): Play only is stored on Play; Do only has no Play world; left out is both', () => {
+    const reels = { move: ['a', 'b', 'c', 'd'], where: ['1', '2', '3', '4'], for: ['w', 'x', 'y', 'z'] };
+    const game = (x: Record<string, unknown>) =>
+      convertEntry(entry({ type: 'game', template: 'Slots', title: 'Reels', content: { reels }, ...x }), ctx);
+    const playOnly = game({ id: 'LAU-T40', world: 'Laughs', tabs: ['play'] });
+    expect(playOnly.problems).toEqual([]);
+    expect(playOnly.item).toMatchObject({ pillar: 'play', kind: 'type-play' });
+    expect(playOnly.item!.catalog).toMatchObject({ category: 'laughs', screen: 'date-slots' });
+    expect(playOnly.item!.catalog).not.toHaveProperty('sub');
+    expect(playOnly.item!.catalog).not.toHaveProperty('alsoPillars');
+    expect(fits(playOnly)).toEqual([]);
+
+    const doOnly = game({ id: 'LAU-T41', world: 'Laughs', tabs: ['do'] });
+    expect(doOnly.problems).toEqual([]);
+    expect(doOnly.item).toMatchObject({ pillar: 'do', kind: 'do-home' });
+    expect(doOnly.item!.catalog).toMatchObject({ category: 'nights-in', sub: 'From your quizzes' });
+    expect(doOnly.item!.catalog).not.toHaveProperty('alsoPillars');
+    expect(doOnly.lost).toContain('world: “Laughs” (a game on Do only sits in Nights in)');
+
+    const both = game({ id: 'LAU-T42', world: 'Laughs' });
+    expect(both.item).toMatchObject({ pillar: 'do' });
+    expect(both.item!.catalog).toMatchObject({ alsoPillars: [{ pillar: 'play', category: 'laughs' }] });
+
+    const spicy = game({ id: 'SPI-T43', world: 'Spicy', skin: 'spicy', tabs: ['play'] });
+    expect(spicy.problems).toEqual([]);
+    expect(spicy.item).toMatchObject({ pillar: 'play', kind: 'type-play' });
+    expect(spicy.item!.catalog).toMatchObject({ category: 'spicy', only: 'spicy' });
+
+    expect(game({ id: 'LAU-T44', world: 'Laughs', tabs: ['quiz'] }).problems).toEqual([
+      'tabs: “quiz” (play, do or both)',
+      'tabs: a game needs Play, Do or both.',
+    ]);
+  });
+
   it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {
     const slots = convertEntry(
       entry({
@@ -330,8 +406,8 @@ describe('the data-entry file (owner, 2 Dec)', () => {
       ctx,
     );
     expect(lossy.problems).toEqual([]);
+    expect(lossy.item!.catalog).toMatchObject({ stages: ['0-1'] });
     expect(lossy.lost).toEqual([
-      'show_to.stages: “new” (relationship stage waits for the server; it would show to every stage)',
       'show_to.living_together_only (no such setting yet; it would show to every couple)',
       'questions[0].overline: “FIRST” (this template has no place for it)',
       'content.extra (this template has no place for it)',

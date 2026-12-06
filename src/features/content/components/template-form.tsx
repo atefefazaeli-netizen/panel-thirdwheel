@@ -553,11 +553,24 @@ function NodeView({ node, indexes, ctx }: { node: FormNode; indexes: number[]; c
  * (owner, 3 Dec) lives in the Spicy world on Play, where it is shown to adults with Spicy on either way:
  * there the choice is the look (`skin: 'light'` for the light one), and `only` stays.
  */
-function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boolean; issues: GatedIssue[] }) {
+function SkinControl({
+  t,
+  pillar,
+  readOnly,
+  issues,
+}: {
+  t: TemplateLimits;
+  pillar: string;
+  readOnly: boolean;
+  issues: GatedIssue[];
+}) {
   const { control, setValue } = useFormContext<EditorValues>();
   const catalog = useWatch({ control, name: 'catalog' });
   const game = entryTemplateOf(t.template)?.group === 'game';
-  const inSpicyWorld = (catalog.alsoPillars ?? []).some((a) => a.pillar === 'play' && a.category === 'spicy');
+  // In the Spicy world on Play: listed there, or stored there (a game on Play only, owner 6 Dec).
+  const inSpicyWorld =
+    (pillar === 'play' && catalog.category === 'spicy') ||
+    (catalog.alsoPillars ?? []).some((a) => a.pillar === 'play' && a.category === 'spicy');
   const spicy = isSpicy(catalog) && !(game && playsLight(catalog));
   const opts = { shouldDirty: true, shouldValidate: true } as const;
   const setSpicy = (on: boolean) => {
@@ -587,7 +600,7 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
                 disabled={readOnly || (s === 'spicy' && gameOutside)}
                 onClick={() => setSpicy(s === 'spicy')}
               >
-                {s === 'light' ? 'Light' : 'Spicy'}
+                {s === 'light' ? 'Normal' : 'Spicy'}
               </Button>
             ))}
           </div>
@@ -595,7 +608,7 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
             <p className="text-sm text-muted-foreground">
               {spicy
                 ? 'Spicy look, in the Spicy world (adults with Spicy on)'
-                : 'Light, in the Spicy world (adults with Spicy on)'}
+                : 'Normal look, in the Spicy world (adults with Spicy on)'}
             </p>
           )}
           {gameOutside && (
@@ -609,11 +622,11 @@ function SkinControl({ t, readOnly, issues }: { t: TemplateLimits; readOnly: boo
           {t.spicy === 'only'
             ? 'Spicy only'
             : playsLight(catalog) && isSpicy(catalog)
-              ? 'Light, in the Spicy world (adults with Spicy on)'
-              : 'Light only (no spicy version)'}
+              ? 'Normal look, in the Spicy world (adults with Spicy on)'
+              : 'Normal only (no spicy version)'}
           {isSpicy(catalog) !== (t.spicy === 'only') && !playsLight(catalog) && !readOnly && (
             <Button type="button" variant="link" size="sm" onClick={() => setSpicy(t.spicy === 'only')}>
-              {t.spicy === 'only' ? 'Make it Spicy' : 'Make it light'}
+              {t.spicy === 'only' ? 'Make it Spicy' : 'Make it Normal'}
             </Button>
           )}
         </p>
@@ -720,7 +733,7 @@ export function TemplateForm({
               {t.modes.map((m) => MODE_LABEL[m]).join(', ')} · ends: {t.ending}
             </p>
           </div>
-          {!entry && <SkinControl t={t} readOnly={readOnly} issues={issues} />}
+          {!entry && <SkinControl t={t} pillar={pillar} readOnly={readOnly} issues={issues} />}
         </div>
         <p className="text-sm" role="status">
           {blocking ? (

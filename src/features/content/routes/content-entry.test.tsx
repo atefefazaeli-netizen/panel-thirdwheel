@@ -11,7 +11,11 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const template = (name: RegExp) => screen.getByRole('button', { name });
 async function pick(user: User, skin: 'Light' | 'Spicy', tab: 'Quiz' | 'Play' | 'Do', name: RegExp) {
-  await user.click(await screen.findByRole('radio', { name: skin }));
+  await user.click(
+    within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', {
+      name: skin === 'Light' ? 'Normal' : skin,
+    }),
+  );
   await user.click(within(screen.getByRole('group', { name: 'Tab' })).getByRole('button', { name: tab }));
   await user.click(within(screen.getByRole('group', { name: `${tab} templates` })).getByRole('button', { name }));
   await screen.findByRole('heading', { name: 'Where it shows' });
@@ -178,7 +182,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
   it('Spicy first: only the templates with a Spicy look; Hold the heart lands in the Spicy world with its Spicy markers and who sees it set', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
-    await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Spicy' }),
+    );
     const quiz = screen.getByRole('group', { name: 'Quiz templates' });
     expect(within(quiz).queryByRole('button', { name: /Fill the blank/ })).toBeNull();
     expect(within(quiz).getByRole('button', { name: /Spin the bottle/ })).toBeInTheDocument();
@@ -226,7 +232,9 @@ describe('content entry flow (owner, 27 Nov)', () => {
   it('switching You or Me to Spicy opens Spin the bottle; Fill the blank on Spicy is dropped', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/content/new?template=swipe-to-choose&skin=light', { roles: ['content_editor'] });
-    await user.click(await screen.findByRole('radio', { name: 'Spicy' }));
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: 'Skin' })).getByRole('radio', { name: 'Spicy' }),
+    );
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({ template: 'spin-the-bottle', skin: 'spicy' }),
     );
@@ -235,13 +243,13 @@ describe('content entry flow (owner, 27 Nov)', () => {
     expect(screen.queryByRole('heading', { name: 'Where it shows' })).toBeNull();
   });
 
-  it('Card deck: Nights in is set; Play (the guide’s home) is on and needs a world before saving', async () => {
+  it('Card deck: Do (Nights in) and Play (the guide’s home) are on; Play needs a world before saving', async () => {
     const user = userEvent.setup();
     renderRoute('/content/new', { roles: ['content_editor'] });
     await pick(user, 'Light', 'Play', /Card deck/);
     expect(screen.getByText('Nights in › From our quiz answers')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Also show on Play' })).toBeChecked();
-    expect(screen.queryByRole('switch', { name: 'Also show on Do' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Show on Play' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Show on Do' })).toBeChecked();
     await user.type(screen.getByLabelText(/^Title/), 'Ten years out');
     await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');
     expect(within(checks()).getByText('Where it shows: pick a world on Play, or switch Play off.')).toBeInTheDocument();
