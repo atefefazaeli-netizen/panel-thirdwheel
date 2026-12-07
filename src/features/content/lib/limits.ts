@@ -22,7 +22,9 @@ export type LimitRule =
   | 'number-matches-count'
   | 'spicy'
   | 'length'
-  | 'choice';
+  | 'choice'
+  /** Owner, 7 Dec (server 1c203545): the text holds each of `values` ("{move}") at least once and no other {...}. */
+  | 'tokens';
 
 /** The rule applies only when the value at `field` (absolute path) is one of `is` (owner, 2 Dec). */
 export interface LimitWhen {
@@ -563,6 +565,20 @@ function checkField(root: unknown, f: FieldLimit, out: LimitIssue[], fields: rea
             min: 1,
             max: 1,
             actual: n,
+          });
+        break;
+      }
+      case 'tokens': {
+        if (typeof v !== 'string') break;
+        const want = f.values ?? [];
+        const missing = want.filter((t) => !v.includes(t));
+        const other = [...new Set((v.match(/\{[^{}]*\}/g) ?? []).filter((t) => !want.includes(t)))];
+        if (missing.length || other.length)
+          out.push({
+            ...base,
+            field: h.path,
+            message: `${f.label}: use ${want.join(', ')}${missing.length ? `; missing ${missing.join(', ')}` : ''}${other.length ? `; not a slot: ${other.join(', ')}` : ''}.`,
+            values: want,
           });
         break;
       }

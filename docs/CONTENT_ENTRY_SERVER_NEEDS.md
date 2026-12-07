@@ -559,6 +559,14 @@ uses `{move}, {where}, for {for}.` when it's missing.
   `body.deck.reels[].label` and 18 on `body.deck.reels[].words[]`. Until it does,
   the panel's form doesn't show the field (the form comes from the server's limits).
 
+**Server, built (7 Dec, app/server `1c203545`, not deployed):** limits 2026-12-07.1. Reel label at most 9,
+reel word at most 18, `body.deck.template` optional, one line, at most 80, and the new rule `tokens`
+({move}, {where}, {for} each at least once, nothing else in braces): "Result sentence: use {move},
+{where}, {for}; missing {for}." / "…; not a slot: {p}." Checked through the limits (approve refuses with
+409 CONTENT_LIMIT), not on save. The panel mock now equals the server's limits at `1c203545`; the panel
+checks `tokens` the same way and shows its own {1} {2} {3} line instead of the server's in the editor.
+The seed word "until someone laughs" is "till one laughs" on the server too.
+
 ## 23. Explore categories managed in the panel (owner, 7 Dec: "Panel_Prompt_Categories")
 
 **Ask:** data entry adds, renames, reorders and switches off the categories (titled rows) on Explore,

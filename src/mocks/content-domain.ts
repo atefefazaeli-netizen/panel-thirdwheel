@@ -331,23 +331,6 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   )
     out.push(`catalog.stages: one to three of ${STAGES.join(', ')}, each once`);
   checkStrings(c, 'catalog', out);
-  // Owner, 7 Dec: Slots' result sentence. Pending the server's exact wording (asked 7 Dec).
-  if (isObj(b.deck) && b.deck.type === 'date-slots' && b.deck.template !== undefined) {
-    const t = b.deck.template;
-    const tokens = typeof t === 'string' ? (t.match(/\{[^{}]*\}/g) ?? []) : [];
-    if (
-      typeof t !== 'string' ||
-      !t.trim() ||
-      t.length > 80 ||
-      /[\r\n]/.test(t) ||
-      /[{}]/.test(t.replace(/\{[^{}]*\}/g, '')) ||
-      tokens.some((x) => !['{move}', '{where}', '{for}'].includes(x)) ||
-      !['{move}', '{where}', '{for}'].every((x) => t.includes(x))
-    )
-      out.push(
-        'body.deck.template: one line of at most 80 characters with {move}, {where} and {for}, and no other {...}',
-      );
-  }
   if (b.cards !== undefined) {
     if (!Array.isArray(b.cards) || b.cards.length > LIMITS.cards)
       out.push(`body.cards: a list of at most ${LIMITS.cards} cards`);

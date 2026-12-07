@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { createItem } from '@/mocks/content-domain';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
+import { LIMITS_SPEC } from '@/mocks/content-domain';
+import { checkLimits, type ContentLimitsSpec } from '../lib/limits';
 import { sentenceProblem, sentenceToShown, sentenceToStored, slotsLine, SLOTS_DEFAULT } from '../lib/slots';
 
 const reel = (label: string, words: string[]) => ({ label, words });
@@ -74,6 +76,33 @@ describe('Slots result sentence: helpers', () => {
   });
 });
 
+describe('Slots result sentence: the server’s tokens rule (2026-12-07.1)', () => {
+  it('checks the same as the server, word for word', () => {
+    const spec = LIMITS_SPEC as unknown as ContentLimitsSpec;
+    const check = (template: string) =>
+      checkLimits(spec, 'do', 'date-slots', {
+        body: {
+          deck: {
+            type: 'date-slots',
+            template,
+            reels: [
+              reel('WHO', ['a', 'b', 'c', 'd']),
+              reel('WHAT', ['a', 'b', 'c', 'd']),
+              reel('LONG', ['a', 'b', 'c', 'd']),
+            ],
+          },
+        },
+      })
+        .issues.filter((i) => i.field === 'body.deck.template')
+        .map((i) => i.message);
+    expect(check('{move} {where}')).toEqual(['Result sentence: use {move}, {where}, {for}; missing {for}.']);
+    expect(check('{move}, {where}, for {for}, {p}.')).toEqual([
+      'Result sentence: use {move}, {where}, {for}; not a slot: {p}.',
+    ]);
+    expect(check('{for}: {move} {where}, {move} again.')).toEqual([]);
+  });
+});
+
 describe('Slots result sentence: the editor', () => {
   it('typed with {1} {2} {3}, shown with the reel labels and an example, saved as {move} {where} {for}', async () => {
     seed('slots-who');
@@ -102,6 +131,8 @@ describe('Slots result sentence: the editor', () => {
     await user.clear(field);
     await user.paste('{1} and {2}');
     expect(await screen.findAllByText("Result sentence: add {3}, so every reel's pick shows.")).not.toHaveLength(0);
+    // The server's limit (tokens rule, 2026-12-07.1) says the same in {move} {where} {for}: not shown twice.
+    expect(screen.queryByText(/missing \{for\}|missing \{3\}/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await new Promise((r) => setTimeout(r, 50));
     expect(deckOf('slots-bad').template).toBe('{move} {where} for {for}');
