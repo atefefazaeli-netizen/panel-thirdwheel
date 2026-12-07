@@ -614,3 +614,52 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
 - **Re-entry (owner, 7 Dec):** everything is re-entered from `Thirdwheel_DataEntry_v2.zip` once the
   Categories screen, the Placement block and the Slots fields are live, since every item's category
   lines would otherwise stop the import.
+
+**Panel, built against the mock (7 Dec, branch `feature/explore-categories`, not merged):**
+- **Owner, 7 Dec (final):** the content pack decides how many categories there are and how content is
+  split between them; the panel only makes it possible. Any number of categories per tab and world;
+  an item links to as many as it needs on each tab it is on, in its own world and in All worlds; the
+  first on a tab is its main one. No count rule. The pack's `category_list` has 98 categories,
+  including Feel closer in All worlds.
+- **Content › Categories** (nav, read: `content.read`, changes: `content.edit`): tabs Quiz, Play, Do;
+  a world picker (All worlds first; worlds without a tile say so); add (name 1 to 32, unique in its
+  tab and world, any letter case); rename; move up and down; Active switch; delete only when empty,
+  else "switch it off" instead. Each row: item count and its state in the app ("Empty, hidden in app",
+  "Nothing live yet, hidden in app", "Switched off, hidden in app", or "Shows (N live)"). Open a row to
+  see its items, link to each, and Remove one (saves that item's draft without it).
+- **On every item** (step 3 of New item, and the Catalog tab › Explore categories): per tab the item
+  is on, a list for its own world and one for All worlds (switched-off ones are hidden unless already
+  linked), any number ticked. The first ticked on a tab is its main one there ("Make main" moves
+  another first). A tab with none says the item shows in no titled row there (a note). A category of
+  another tab or world is listed as wrong. On Do, Nights in is a Do game's own world.
+- **Import:** the pack's `category_list` (tab, scope, name, order; any letter case) is created first:
+  missing ones in the order given, then each tab and world is put in that order (others keep their
+  place after). Each item is linked to every line in its `categories` ("Tab › World › Category"), in
+  the order given. A line that matches no category in the list or on Categories stops the import and
+  is reported, never created. A line for a tab the item isn't on, or another world, is that item's
+  problem. File version v1 and v2.
+- **Content list:** a Placement column ("Quiz › Laughs › Guess my answer · …") and an Explore category filter.
+- **Contract the panel uses (to confirm with the server):**
+  - `GET admin/content/categories` → `{ items: [{ id, tab, scope, name, order, active, itemCount, liveCount }] }`
+    (`scope`: a world id or `all`; `itemCount`: items linked in draft or live; `liveCount`: live, not unpublished).
+  - `POST admin/content/categories` `{ tab, scope, name }` → 201 the category; 409 `CATEGORY_NAME_TAKEN`; 400 for a bad tab, scope or name.
+  - `PATCH admin/content/categories/:id` `{ name?, active? }` → the category.
+  - `PUT admin/content/categories/order` `{ tab, scope, ids }` (every category of that tab and scope, once) → `{ items }`.
+  - `DELETE admin/content/categories/:id` → 204; 409 `CATEGORY_NOT_EMPTY` when items are linked.
+  - Items: `catalog.categories: string[]` (ids, at most 24, each once; first of a tab = main), saved
+    with the draft and live on approval. List: `GET admin/content?categoryId=` and `categories` on each row.
+  - A server without these answers 404: the screens say the categories wait for the server.
+- **Server, built (7 Dec, app/server `1c203545`, not deployed):** the contract above, confirmed. The
+  panel now matches it exactly:
+  - Ids are the server's (`c` + 12 hex); the panel treats them as opaque.
+  - 400 `INVALID_CATEGORY` with `details` (`tab: …`, `scope: …`, `name: 1 to 32 characters, one line`,
+    `ids: …`); the panel shows the message and the details.
+  - The fit rule is the server's `itemPlaces`: the home tab with `catalog.category` and every
+    `catalog.alsoIn` world, each `alsoPillars` tab with its category; a tab with no world still takes
+    All worlds; on Do, Nights in is a Do game's world (`catalog.screen` or `body.deck.type` a Do game
+    board). Spicy comes from the world, not from `only`; Warm-up stays on the home tab.
+  - A link that doesn't fit, or to a deleted category, is 400 `INVALID_CONTENT` on create, draft save,
+    import and approve (`catalog.categories[2]: no category cx`, `catalog.categories[0]: “Walks” is on
+    do › outdoors; this item is on do › eat-drink`). The item's field lists such links in red ("The
+    server refuses to save these: untick them") and the editor lists the server's details.
+

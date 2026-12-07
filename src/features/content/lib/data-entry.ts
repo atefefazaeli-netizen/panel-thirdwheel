@@ -6,6 +6,19 @@
 //
 // Pure: no network. The import page adds the pictures (matched by file name) and the server check.
 
+import {
+  ALL_WORLDS as ALL_SCOPE,
+  CATEGORY_NAME_MAX,
+  findCategory,
+  itemWorlds,
+  lineOf,
+  parseLine,
+  sameLine,
+  scopeLabel,
+  TAB_NAME,
+  type CategoryLine,
+  type ExploreCategory,
+} from './categories';
 import { sentenceProblem, sentenceToStored } from './slots';
 import type { ContentImportItem, InterestCatalog } from '../api/types';
 import {
@@ -28,6 +41,7 @@ import {
   type EntryTemplate,
   type PlacementChoice,
   type Skin,
+  type Tab,
   type World,
 } from './entry';
 import { interestValues } from './interests';
@@ -65,17 +79,25 @@ export interface DataEntryRow {
   filled: string[];
   /** The picture's file name ("WAR-Q08.png"), to match with the chosen images. */
   image: string | null;
+  /** Its `categories` lines (owner, 7 Dec), read; the import page links the item to each. */
+  categoryLines: CategoryLine[];
 }
 
 export interface DataEntryParse {
   rows: DataEntryRow[];
   /** About the file as a whole (blocks it doesn't import). */
   fileNotes: string[];
+  /** The pack's `category_list` (owner, 7 Dec): created first, in this order. */
+  categoryList: (CategoryLine & { order: number })[];
+  /** Stops the whole import: a bad `category_list`, or a line no category matches (never created). */
+  blocking: string[];
 }
 
 export interface DataEntryContext {
   spec?: ContentLimitsSpec;
   interests?: InterestCatalog;
+  /** The server's Explore categories; absent when it has none yet. */
+  categories?: readonly ExploreCategory[];
 }
 
 /* ---------- Template, skin, world ---------- */
@@ -373,7 +395,56 @@ const ITEM_KEYS = [
   'time',
   'how_it_works',
   'tabs',
+  'categories',
 ];
+
+/**
+ * An entry's `categories` (owner, 7 Dec): every line "Tab › World › Category" it belongs under, as many
+ * as the pack says; the first on a tab is its main one. A line must be on a tab the item is on, in its
+ * own world or All worlds (on Do, Nights in is a Do game's own world).
+ */
+function categoryLinesOf(v: unknown, pillar: Tab, catalog: Json, body: Json, problems: string[]): CategoryLine[] {
+  if (v === undefined || v === null) return [];
+  const raw = Array.isArray(v) ? v.map(str).filter(Boolean) : [str(v)].filter(Boolean);
+  const worlds = itemWorlds(pillar, catalog, body);
+  const out: CategoryLine[] = [];
+  for (const l of raw) {
+    const parsed = parseLine(l);
+    if (typeof parsed === 'string') problems.push(`categories: ${parsed}`);
+    else if (!worlds[parsed.tab]) problems.push(`categories: “${l}”: the item isn’t on ${TAB_NAME[parsed.tab]}.`);
+    else if (parsed.scope !== ALL_SCOPE && !worlds[parsed.tab]!.includes(parsed.scope))
+      problems.push(
+        worlds[parsed.tab]!.length
+          ? `categories: “${l}” is a category of another world (the item is in ${worlds[parsed.tab]!.map((w) => scopeLabel(parsed.tab, w)).join(' and ')}).`
+          : `categories: “${l}” is a category of another world (the item has no world on ${TAB_NAME[parsed.tab]}: only All worlds fits).`,
+      );
+    else if (!out.some((x) => sameLine(x, parsed))) out.push(parsed);
+  }
+  return out;
+}
+
+/** The pack's `category_list`: tab, scope (world or All worlds), name and order each. */
+function categoryListOf(v: unknown, blocking: string[]): (CategoryLine & { order: number })[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) {
+    blocking.push('category_list: a list of { tab, scope, name, order }.');
+    return [];
+  }
+  const out: (CategoryLine & { order: number })[] = [];
+  v.forEach((c, i) => {
+    const e = isObj(c) ? c : {};
+    const name = str(e.name);
+    const at = `category_list ${i + 1}`;
+    const parsed = parseLine([str(e.tab), str(e.scope), name].join(' › '));
+    if (typeof parsed === 'string') blocking.push(`${at}: ${parsed}`);
+    else if (name.length > CATEGORY_NAME_MAX)
+      blocking.push(`${at}: “${name}” is ${name.length} characters; at most ${CATEGORY_NAME_MAX}.`);
+    else if (out.some((x) => sameLine(x, parsed))) blocking.push(`${at}: “${lineOf(parsed)}” is listed twice.`);
+    else out.push({ ...parsed, order: typeof e.order === 'number' ? e.order : i + 1 });
+  });
+  // The order given, per tab and world.
+  return out.sort((a, b) => a.order - b.order);
+}
 
 /** A game's tabs (owner, 6 Dec): "play", "do" or both; left out = both, as before. */
 function gameTabs(v: unknown, problems: string[]): { play: boolean; do: boolean } {
@@ -389,7 +460,17 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   const sourceId = str(e.id);
   const title = str(e.title);
   const image = str(e.image) ? str(e.image).split('/').pop()! : null;
-  const row: DataEntryRow = { sourceId, title, template: null, item: null, problems: [], lost: [], filled: [], image };
+  const row: DataEntryRow = {
+    sourceId,
+    title,
+    template: null,
+    item: null,
+    problems: [],
+    lost: [],
+    filled: [],
+    image,
+    categoryLines: [],
+  };
   const { problems, lost, filled } = row;
 
   if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(sourceId)) problems.push(`id: “${sourceId}” isn’t like WAR-Q01.`);
@@ -511,6 +592,7 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   if (storedHome(et) !== recipe.pillar)
     problems.push(`${et.name}: saved on ${recipe.pillar}, guide home ${storedHome(et)}.`);
   const pillar = homeFor(et, placement);
+  row.categoryLines = categoryLinesOf(e.categories, pillar, catalog, built.body, problems);
 
   for (const k of Object.keys(e))
     if (!ITEM_KEYS.includes(k) && e[k] != null && e[k] !== '')
@@ -532,14 +614,30 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
 
 export function convertDataEntry(file: { items: unknown[] } & Json, ctx: DataEntryContext = {}): DataEntryParse {
   const fileNotes: string[] = [];
-  if (file.version !== undefined && file.version !== 'v1')
-    fileNotes.push(`File version “${String(file.version)}”: the panel reads v1. Check the preview closely.`);
+  if (file.version !== undefined && file.version !== 'v1' && file.version !== 'v2')
+    fileNotes.push(`File version “${String(file.version)}”: the panel reads v1 and v2. Check the preview closely.`);
   const how = Array.isArray(file.how_it_works) ? file.how_it_works.length : 0;
   if (how)
     fileNotes.push(
       `how_it_works: ${how} steps per template and play mode are not imported. How it works is per item (owner, 2 Dec): give an entry its own “how_it_works” (up to 3 lines), or leave it out and the app shows the template’s steps.`,
     );
+  const blocking: string[] = [];
+  const categoryList = categoryListOf(file.category_list, blocking);
   const rows = file.items.map((i) => convertEntry(i, ctx));
+  // Every line names a category of the list or one already on Categories: an unknown one is never created.
+  const uses = categoryList.length > 0 || rows.some((r) => r.categoryLines.length > 0);
+  if (uses && !ctx.categories)
+    blocking.push('This server doesn’t have Explore categories yet: the file’s categories can’t be imported.');
+  else if (uses) {
+    const unknown = new Set<string>();
+    for (const r of rows)
+      for (const l of r.categoryLines)
+        if (!findCategory(ctx.categories!, l) && !categoryList.some((x) => sameLine(x, l))) {
+          r.problems.push(`categories: “${lineOf(l)}” isn’t in category_list or on Categories.`);
+          unknown.add(lineOf(l));
+        }
+    if (unknown.size) blocking.push(`Lines that match no category (never created): ${[...unknown].join('; ')}.`);
+  }
   const seen = new Set<string>();
   for (const r of rows) {
     if (r.sourceId && seen.has(r.sourceId)) {
@@ -548,5 +646,5 @@ export function convertDataEntry(file: { items: unknown[] } & Json, ctx: DataEnt
     }
     seen.add(r.sourceId);
   }
-  return { rows, fileNotes };
+  return { rows, fileNotes, categoryList, blocking };
 }

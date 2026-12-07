@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import type { ContentImportItem } from '../api/types';
 import { KINDS_BY_PILLAR } from '../api/types';
-import { convertDataEntry, isDataEntryFile, type DataEntryContext } from '../lib/data-entry';
+import type { CategoryLine } from '../lib/categories';
+import { convertDataEntry, isDataEntryFile, type DataEntryContext, type DataEntryParse } from '../lib/data-entry';
 import { minutesOf } from '../lib/entry';
 
 const ALL_KINDS = Object.values(KINDS_BY_PILLAR).flat();
@@ -132,6 +133,8 @@ export interface ImportRow {
   filled: string[];
   /** Data-entry file: the picture's file name, matched with the chosen images. */
   image: string | null;
+  /** Data-entry file: the Explore category lines to link it to (owner, 7 Dec). */
+  categoryLines?: CategoryLine[];
   title: string;
   pillar: string;
   kind: string;
@@ -140,7 +143,12 @@ export interface ImportRow {
 }
 
 export type ImportParse =
-  { ok: false; error: string } | { ok: true; rows: ImportRow[]; dataEntry?: { fileNotes: string[] } };
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      rows: ImportRow[];
+      dataEntry?: Pick<DataEntryParse, 'fileNotes' | 'categoryList' | 'blocking'>;
+    };
 
 /**
  * Accepts `[...]` or `{ items: [...] }` (the API body), at most 200 items, ids unique; or the
@@ -190,10 +198,10 @@ export function parseImport(value: unknown, ctx: DataEntryContext = {}): ImportP
 function parseDataEntry(file: { items: unknown[] } & Record<string, unknown>, ctx: DataEntryContext): ImportParse {
   if (file.items.length > 200)
     return { ok: false, error: `At most 200 items in one import (this file has ${file.items.length}).` };
-  const { rows, fileNotes } = convertDataEntry(file, ctx);
+  const { rows, fileNotes, categoryList, blocking } = convertDataEntry(file, ctx);
   return {
     ok: true,
-    dataEntry: { fileNotes },
+    dataEntry: { fileNotes, categoryList, blocking },
     rows: rows.map((r, index): ImportRow => {
       const checked = r.item ? importItemSchema.safeParse(r.item) : null;
       const problems = [
@@ -212,6 +220,7 @@ function parseDataEntry(file: { items: unknown[] } & Record<string, unknown>, ct
         lost: r.lost,
         filled: r.filled,
         image: r.image,
+        categoryLines: r.categoryLines,
       };
     }),
   };

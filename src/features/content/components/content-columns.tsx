@@ -5,6 +5,7 @@ import { formatRelative } from '@/lib/format';
 import type { ContentSummary } from '../api/types';
 import { categoryLabel, contentState, KIND_LABEL, ONLY_LABEL } from '../lib/labels';
 import { ContentStateBadge } from './content-state-badge';
+import { PlacementCell } from './placement-cell';
 import { HeldBadge, LimitBlocksBadge, NeedsReviewBadge } from './review-status';
 
 const h = columnHelper<ContentSummary>();
@@ -39,6 +40,12 @@ export const contentColumns = h.columns([
     header: 'Category',
     meta: { label: 'Category' },
     cell: (c) => categoryLabel(c.getValue()),
+  }),
+  h.display({
+    id: 'placement',
+    header: 'Placement',
+    meta: { label: 'Placement', className: 'max-w-[24rem]' },
+    cell: (c) => <PlacementCell ids={c.row.original.categories ?? []} />,
   }),
   h.accessor('type', {
     header: 'Type',

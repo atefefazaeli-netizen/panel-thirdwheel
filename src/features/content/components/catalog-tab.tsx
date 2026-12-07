@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { CategoriesField } from './categories-field';
 import { ContentImageField } from './content-image-field';
 import { StageTicks } from './entry-steps';
 import { ONLY_VALUES, WHERES } from '../api/types';
@@ -175,6 +176,20 @@ export function CatalogTab({
           />
         </CardContent>
       </Card>
+      {pillar && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Explore categories</CardTitle>
+            <CardDescription>
+              The titled rows this item shows under, on every tab it is on: in its world and in All worlds. The first on
+              a tab is its main one there.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CategoriesField pillar={pillar} />
+          </CardContent>
+        </Card>
+      )}
       {!templateMode && (
         <Card>
           <CardHeader>
