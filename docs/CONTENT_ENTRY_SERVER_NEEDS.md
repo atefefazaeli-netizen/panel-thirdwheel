@@ -708,7 +708,7 @@ same id has another tab or type (`PILLAR_MISMATCH`), and WAR-G03 because its fil
 music" (the interest is "Film, TV and music": fix the file). There is no way to delete an item, so 35
 empty rows and 171 archived records stay in the list.
 
-**Asked of the server (both wait on the owner's go in the server chat):**
+**Server, built (7 Dec, app/server `561eda46`, not deployed):**
 - **Delete:** `DELETE admin/content/:id?expectedRev=` → 204, permission `content.delete` (Owner and
   Content editor). Only a record that isn't live (unpublished, or never approved); 409 `CONTENT_LIVE`
   for a live one. The draft goes too; the change log and versions stay so the app's past play history
@@ -727,4 +727,7 @@ empty rows and 171 archived records stay in the list.
   new". The item's change log shows "Moved from …".
 - Until the server sends `content.delete`, no one sees Delete; until it sends `movedFrom`, nothing
   reads "Moves from" and the 19 stay rejected as today.
+- Matched to `561eda46`: the change log's `deleted` entry reads "Deleted: WAR-G08, Play › Live game"
+  (a new record with the same id shows it in its history); restore and rollback of a snapshot from
+  before a move are refused (409 `PILLAR_MISMATCH`, shown as the server's message).
 

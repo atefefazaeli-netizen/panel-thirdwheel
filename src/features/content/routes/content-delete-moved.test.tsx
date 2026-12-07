@@ -7,8 +7,8 @@ import { contentApi } from '../api/content-api';
 
 const bar = () => screen.findByRole('region', { name: 'Workflow' });
 
-// Proposed with the server (7 Dec): delete a record that isn't live, and an import that moves a
-// record that isn't live to the file's tab and type ("moved from"). Hidden until the server ships.
+// Server `561eda46` (7 Dec): delete a record that isn't live, and an import that moves a record
+// that isn't live to the file's tab and type ("moved from").
 describe('delete content and import moves (data entry, 7 Dec)', () => {
   it('deletes an item that was never approved after its code is typed, and frees its id', async () => {
     const user = userEvent.setup();
@@ -23,8 +23,10 @@ describe('delete content and import moves (data entry, 7 Dec)', () => {
     await waitFor(() => expect(db().content.items.has('date-night-jar')).toBe(false));
     expect(await screen.findByRole('table', { name: 'Content items' })).toBeInTheDocument();
     expect(db().audit.some((a) => a.action === 'content.delete' && a.target === 'content:date-night-jar')).toBe(true);
-    // The change log stays.
-    expect(db().content.changes.some((c) => c.itemId === 'date-night-jar')).toBe(true);
+    // The change log stays, with a `deleted` entry (server 561eda46).
+    expect(
+      db().content.changes.find((c) => c.itemId === 'date-night-jar' && c.action === 'deleted')?.meta?.deleted,
+    ).toEqual({ code: 'D-1-09', pillar: 'do', kind: 'do-home' });
   });
 
   it('a live item offers no Delete, and the server refuses one (409 CONTENT_LIVE); a reviewer never sees it', async () => {
@@ -84,7 +86,7 @@ describe('delete content and import moves (data entry, 7 Dec)', () => {
     expect(await within(table).findByLabelText('Moved')).toHaveTextContent(
       'Moves from Do › Do at home to Do › Do outside: the old record isn’t live',
     );
-    expect(within(table).getByText(/unpublish it first to change its tab or type/)).toBeInTheDocument();
+    expect(within(table).getByText(/Unpublish it first to change its tab or type/)).toBeInTheDocument();
     // A move is a change even when every field reads the same: it isn't skipped as "nothing new".
     expect(within(table).queryByText('Skipped: nothing new')).toBeNull();
     expect(db().content.items.get('date-night-jar')!.kind).toBe('do-home');

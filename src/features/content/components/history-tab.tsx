@@ -35,6 +35,7 @@ const ACTION_LABEL: Record<string, string> = {
   unpublished: 'Unpublished',
   restored: 'Restored',
   imported: 'Imported',
+  deleted: 'Deleted',
 };
 
 const who = (id: string, email: string | null, name?: string | null) =>
@@ -177,7 +178,8 @@ export function HistoryTab({
                     c.meta?.acknowledgedHeld ||
                     c.meta?.clearedReview ||
                     c.meta?.restoredReview ||
-                    c.meta?.movedFrom) && (
+                    c.meta?.movedFrom ||
+                    c.meta?.deleted) && (
                     <div className="flex flex-wrap gap-1">
                       {c.meta.selfApproved && <StatusBadge status="self" tone="warning" label="Self-approved" />}
                       {c.meta.acknowledgedHeld && (
@@ -195,6 +197,13 @@ export function HistoryTab({
                           status="moved"
                           tone="warning"
                           label={`Moved from ${PILLAR_LABEL[c.meta.movedFrom.pillar] ?? c.meta.movedFrom.pillar} › ${KIND_LABEL[c.meta.movedFrom.kind] ?? c.meta.movedFrom.kind}`}
+                        />
+                      )}
+                      {c.meta.deleted && (
+                        <StatusBadge
+                          status="deleted"
+                          tone="danger"
+                          label={`Deleted: ${c.meta.deleted.code ?? 'no code'}, ${PILLAR_LABEL[c.meta.deleted.pillar] ?? c.meta.deleted.pillar} › ${KIND_LABEL[c.meta.deleted.kind] ?? c.meta.deleted.kind}`}
                         />
                       )}
                       {c.meta.restoredReview && (

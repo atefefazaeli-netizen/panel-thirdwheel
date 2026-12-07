@@ -236,7 +236,9 @@ export type ChangeAction =
   | 'unpublished'
   | 'restored'
   | 'rolled_back'
-  | 'imported';
+  | 'imported'
+  /** Server `561eda46`: a record that wasn't live was deleted; the entry stays under its id. */
+  | 'deleted';
 
 export interface ContentChange {
   action: ChangeAction;
@@ -255,6 +257,8 @@ export interface ContentChange {
     restoredReview?: string[];
     /** Import moved a record that wasn't live to another tab or type (proposed with the server, 7 Dec). */
     movedFrom?: { pillar: ContentPillar; kind: string };
+    /** A `deleted` entry: what was deleted. */
+    deleted?: { code: string | null; pillar: ContentPillar; kind: string };
   } | null;
 }
 
