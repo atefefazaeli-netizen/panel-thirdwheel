@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { parseJson } from '@/lib/json';
 import { isSpicy, recipeCatalog, type CreateRecipe } from '../lib/limits';
 import { parseStructuredDeck, structuredIssues } from '../lib/deck';
+import { durationOfMinutes } from '../lib/listing';
 import { WHERES, type ContentCard, type ContentSnapshot, type DoPlanStep } from '../api/types';
 
 export const LIMITS = {
@@ -554,15 +555,16 @@ export function formToSnapshot(
   const c = v.catalog;
   const catalog: Json = {};
   catalog.title = c.title.trim();
-  put(catalog, bc, 'meta', c.meta, !c.meta);
+  // meta, duration and vibes are always saved: Explore doesn't list an item without them (lib/listing.ts).
+  catalog.meta = c.meta ?? '';
   put(catalog, bc, 'emoji', c.emoji, !c.emoji);
   put(catalog, bc, 'photo', c.photo?.trim(), !c.photo?.trim());
   catalog.where = c.where;
   catalog.category = c.category;
   put(catalog, bc, 'sub', c.sub, !c.sub);
   catalog.minutes = c.minutes;
-  put(catalog, bc, 'duration', c.duration, !c.duration);
-  put(catalog, bc, 'vibes', c.vibes, c.vibes.length === 0);
+  catalog.duration = c.duration?.trim() ? c.duration : durationOfMinutes(c.minutes);
+  catalog.vibes = c.vibes;
   put(catalog, bc, 'play', c.play, !c.play);
   put(catalog, bc, 'only', c.only, !c.only);
   put(catalog, bc, 'price', c.price, c.price == null);

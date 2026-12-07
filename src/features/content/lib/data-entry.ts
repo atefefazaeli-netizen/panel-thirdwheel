@@ -46,6 +46,7 @@ import {
   type World,
 } from './entry';
 import { interestValues } from './interests';
+import { durationOfMinutes, withListingFields } from './listing';
 import { stagesValue, type CoupleStage } from '../schemas/editor';
 import { itemCount, recipeCatalog, recipeOf, templateOf, type ContentLimitsSpec } from './limits';
 
@@ -600,11 +601,14 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   const start = timing(et);
   const count = t ? itemCount(t, { body: built.body }) : null;
   if (!time)
-    filled.push(`Time it takes: not in the entry (the meta line shows the count only; minutes ${start.minutes})`);
+    filled.push(
+      `Time it takes: not in the entry (the meta line shows the count only; minutes ${start.minutes}, time “${durationOfMinutes(start.minutes)}”)`,
+    );
   const how = strList(e.how_it_works);
   if (how.length > 3) lost.push(`how_it_works: lines after the third (“${how.slice(3).join('”, “')}”)`);
 
-  const catalog: Json = {
+  // Explore lists an item only with meta, duration and vibes (listing.ts): never left out.
+  const catalog: Json = withListingFields({
     title,
     meta: metaLine(count, time),
     where: defaultWhere(et),
@@ -622,7 +626,7 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
     ...(who.stages.length ? { stages: who.stages } : {}),
     ...(interests.length ? { interests } : {}),
     ...(how.length ? { howItWorks: how.slice(0, 3) } : {}),
-  };
+  });
   if (Array.isArray(catalog.alsoPillars) && !catalog.alsoPillars.length) delete catalog.alsoPillars;
   if (storedHome(et) !== recipe.pillar)
     problems.push(`${et.name}: saved on ${recipe.pillar}, guide home ${storedHome(et)}.`);

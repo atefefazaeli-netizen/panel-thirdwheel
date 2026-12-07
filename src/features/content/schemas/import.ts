@@ -6,6 +6,7 @@ import { KINDS_BY_PILLAR } from '../api/types';
 import type { CategoryLine } from '../lib/categories';
 import { convertDataEntry, isDataEntryFile, type DataEntryContext, type DataEntryParse } from '../lib/data-entry';
 import { minutesOf } from '../lib/entry';
+import { withListingFields } from '../lib/listing';
 
 const ALL_KINDS = Object.values(KINDS_BY_PILLAR).flat();
 
@@ -82,6 +83,8 @@ export const SOURCE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
  * - `interests` → `catalog.interests`
  * - `time` → `catalog.duration`, and `catalog.minutes` from its upper number
  * - `how_it_works` / `howItWorks` (up to 3 lines) → `catalog.howItWorks`
+ * - a catalog without `meta`, `duration` or `vibes` gets them (duration from the minutes): Explore
+ *   doesn't list an item without them
  */
 export function normaliseImportItem(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -117,7 +120,8 @@ export function normaliseImportItem(raw: unknown): unknown {
       .filter((x): x is string => typeof x === 'string')
       .map((x) => x.trim())
       .filter(Boolean);
-  if (Object.keys(catalog).length) o.catalog = catalog;
+  // Explore lists an item only with meta, duration and vibes (lib/listing.ts): filled when missing.
+  if (Object.keys(catalog).length) o.catalog = withListingFields(catalog);
   if (Object.keys(body).length) o.body = body;
   return o;
 }
