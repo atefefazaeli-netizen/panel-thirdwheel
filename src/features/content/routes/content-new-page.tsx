@@ -19,6 +19,7 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys, useContentLimits, useCreateContent } from '../api/queries';
 import { AppPreview } from '../components/app-preview';
+import { CategoriesField } from '../components/categories-field';
 import { ContentImageField } from '../components/content-image-field';
 import {
   Fixed,
@@ -81,6 +82,7 @@ import { detailsToFieldErrors } from '../lib/review';
 import { testId, testTitle } from '../lib/test-items';
 import {
   answerPairIssues,
+  slotsSentenceIssues,
   editorSchema,
   formToSnapshot,
   LIMITS,
@@ -258,14 +260,9 @@ function EntryForm({
     <Form {...form}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <PlacementStep
-            et={et}
-            skin={skin}
-            value={placement}
-            onChange={setPlacement}
-            where={where}
-            onWhere={setWhere}
-          />
+          <PlacementStep et={et} skin={skin} value={placement} onChange={setPlacement} where={where} onWhere={setWhere}>
+            <CategoriesField pillar={pillar} />
+          </PlacementStep>
           <WhoStep
             et={et}
             skin={skin}
@@ -470,7 +467,10 @@ function ReviewAndSave({
   const minutes = useWatch({ control, name: 'catalog.minutes' });
   const duration = useWatch({ control, name: 'catalog.duration' });
   const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
-  const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
+  const pairs = [
+    ...answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`),
+    ...slotsSentenceIssues(raw ?? {}).map((i) => i.message),
+  ];
 
   const placeErrors = placementProblems(et, skin, placement);
   const blocking = issues.filter((i) => i.blocksApprove);

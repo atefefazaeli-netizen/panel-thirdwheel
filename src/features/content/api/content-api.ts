@@ -1,3 +1,5 @@
+import type { ExploreCategory } from '../lib/categories';
+import type { Tab } from '../lib/entry';
 import type { ContentLimitsSpec, LimitReport } from '../lib/limits';
 import { api, normalizePage, type Paginated } from '@/lib/api';
 import type {
@@ -76,6 +78,17 @@ export const contentApi = {
     api.post<ContentItem>(`admin/content/${enc(id)}/rollback`, { version, expectedRev, ...(note ? { note } : {}) }),
   changes: async (id: string, page = 1, limit = 20): Promise<Paginated<ContentChange>> =>
     normalizePage(await api.get(`admin/content/${enc(id)}/changes`, { query: { page, limit } })),
+  // Explore categories (owner, 7 Dec). Requested of the server; the mock stands in until it ships.
+  categories: () => api.get<{ items: ExploreCategory[] }>('admin/content/categories'),
+  createCategory: (input: { tab: Tab; scope: string; name: string }) =>
+    api.post<ExploreCategory>('admin/content/categories', input),
+  updateCategory: (id: string, patch: { name?: string; active?: boolean }) =>
+    api.patch<ExploreCategory>(`admin/content/categories/${enc(id)}`, patch),
+  /** The full order of one tab and scope, first to last. */
+  orderCategories: (tab: Tab, scope: string, ids: string[]) =>
+    api.put<{ items: ExploreCategory[] }>('admin/content/categories/order', { tab, scope, ids }),
+  /** Only an empty category (409 CATEGORY_NOT_EMPTY otherwise: switch it off instead). */
+  deleteCategory: (id: string) => api.delete<void>(`admin/content/categories/${enc(id)}`),
   import: (items: ContentImportItem[], opts: { note?: string; dryRun?: boolean } = {}) =>
     api.post<ContentImportResult>('admin/content/import', {
       items,

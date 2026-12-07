@@ -14,6 +14,7 @@ import { ensureSession } from '@/features/auth/api/session';
 import { DashboardPage } from '@/features/dashboard/routes/dashboard-page';
 import { integrationsSearchSchema } from '@/features/integrations/schemas/integrations';
 import {
+  categoriesSearchSchema,
   contentSearchSchema,
   itemSearchSchema,
   newItemSearchSchema,
@@ -119,6 +120,13 @@ const contentImportRoute = createRoute({
   path: 'import',
   staticData: { crumb: 'Import', permission: 'content.edit' },
   component: lazyRouteComponent(() => import('@/features/content/routes/content-import-page'), 'ContentImportPage'),
+});
+const contentCategoriesRoute = createRoute({
+  getParentRoute: () => contentRoute,
+  path: 'categories',
+  staticData: { crumb: 'Categories', permission: 'content.read' },
+  validateSearch: searchValidator(categoriesSearchSchema),
+  component: lazyRouteComponent(() => import('@/features/content/routes/categories-page'), 'CategoriesPage'),
 });
 const contentNewRoute = createRoute({
   getParentRoute: () => contentRoute,
@@ -306,6 +314,7 @@ export const routeTree = rootRoute.addChildren([
     contentRoute.addChildren([
       contentListRoute,
       contentImportRoute,
+      contentCategoriesRoute,
       contentNewRoute,
       contentLimitsRoute,
       contentItemRoute,

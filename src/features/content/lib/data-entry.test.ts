@@ -288,6 +288,80 @@ describe('the data-entry file (owner, 2 Dec)', () => {
     ]);
   });
 
+  it('Slots: reel_labels and sentence (owner, 7 Dec); a sentence missing a reel is a problem', () => {
+    const reels = { move: ['a', 'b', 'c', 'd'], where: ['1', '2', '3', '4'], for: ['w', 'x', 'y', 'z'] };
+    const own = convertEntry(
+      entry({
+        id: 'FUT-T21',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Who what how long',
+        content: { reels, reel_labels: ['Who', 'What', 'How long'], sentence: '{1} {2} for {3}' },
+      }),
+      ctx,
+    );
+    expect(own.problems).toEqual([]);
+    expect(own.lost).toEqual([]);
+    const deck = own.item!.body!.deck as { reels: { label: string }[]; template: string };
+    expect(deck.reels.map((r) => r.label)).toEqual(['Who', 'What', 'How long']);
+    expect(deck.template).toBe('{move} {where} for {for}');
+    expect(fits(own)).toEqual([]);
+
+    const bad = convertEntry(
+      entry({
+        id: 'FUT-T22',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Two reels only',
+        content: { reels, reel_labels: ['Who', 'What'], sentence: '{1} and {2}' },
+      }),
+      ctx,
+    );
+    expect(bad.problems).toEqual([
+      'reel_labels: three labels, one per reel (move, where, for order)',
+      "sentence: add {3}, so every reel's pick shows.",
+    ]);
+
+    // The content pack's names (owner, 7 Dec): result_line, labels of at most 9, words of at most 18.
+    const pack = convertEntry(
+      entry({
+        id: 'FUT-T23',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Guess the Touch',
+        content: {
+          reels: { ...reels, for: ['w', 'x', 'y', 'a word far too long here'] },
+          reel_labels: ['TOUCH WITH', 'SPOT', 'RULE'],
+          result_line: 'Touch {2} with {1}. {3}.',
+        },
+      }),
+      ctx,
+    );
+    expect(pack.problems).toEqual(['reel_labels[0]: “TOUCH WITH” is 10 characters; at most 9 fit on the reel.']);
+    expect(pack.item).toBeNull();
+    const fixed = convertEntry(
+      entry({
+        id: 'FUT-T24',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Guess the Touch',
+        content: {
+          reels: { ...reels, for: ['w', 'x', 'y', 'a word far too long here'] },
+          reel_labels: ['TOUCH', 'SPOT', 'RULE'],
+          result_line: 'Touch {2} with {1}. {3}.',
+        },
+      }),
+      ctx,
+    );
+    expect(fixed.problems).toEqual([]);
+    expect((fixed.item!.body!.deck as { template: string }).template).toBe('Touch {where} with {move}. {for}.');
+    expect(fits(fixed).join(' ')).toMatch(/Reel word: at most 18 characters, has 24/);
+  });
+
   it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {
     const slots = convertEntry(
       entry({
@@ -416,7 +490,7 @@ describe('the data-entry file (owner, 2 Dec)', () => {
 
     const bad = convertDataEntry(
       {
-        version: 'v2',
+        version: 'v3',
         how_it_works: [{ template: 'Pick one', mode: 'Just me', steps: ['a'] }],
         items: [
           entry({
@@ -457,7 +531,7 @@ describe('the data-entry file (owner, 2 Dec)', () => {
       },
       ctx,
     );
-    expect(bad.fileNotes[0]).toMatch(/^File version “v2”/);
+    expect(bad.fileNotes[0]).toMatch(/^File version “v3”/);
     expect(bad.fileNotes[1]).toMatch(/^how_it_works: 1 steps per template and play mode are not imported/);
     expect(bad.rows.map((r) => r.problems[0])).toEqual([
       'id: “bad id” isn’t like WAR-Q01.',

@@ -483,7 +483,7 @@ export const SAMPLE_TEST_ITEMS: Item[] = [
           },
           {
             label: 'FOR',
-            words: ['10 seconds', '30 seconds', '1 minute', 'one song', '3 minutes', 'until someone laughs'],
+            words: ['10 seconds', '30 seconds', '1 minute', 'one song', '3 minutes', 'till one laughs'],
           },
         ],
       },

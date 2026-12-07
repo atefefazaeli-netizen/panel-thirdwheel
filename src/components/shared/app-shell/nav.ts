@@ -6,6 +6,7 @@ import {
   KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryBigIcon,
+  Rows3Icon,
   LifeBuoyIcon,
   MapPinnedIcon,
   ScrollTextIcon,
@@ -50,6 +51,7 @@ export const NAV: NavGroup[] = [
     items: [
       { title: 'Content', to: '/content', icon: LibraryBigIcon, permission: 'content.read' },
       { title: 'Review queue', to: '/review', icon: BookOpenCheckIcon, badge: 'review', permission: 'content.read' },
+      { title: 'Categories', to: '/content/categories', icon: Rows3Icon, permission: 'content.read' },
       { title: 'Import', to: '/content/import', icon: FileJsonIcon, permission: 'content.edit' },
     ],
   },

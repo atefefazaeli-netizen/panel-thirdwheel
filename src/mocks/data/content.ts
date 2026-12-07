@@ -20,6 +20,7 @@ import {
 import { daysAgo } from '../utils';
 import { staffId } from './staff';
 import seed from './content-seed.json';
+import { seedCategories, type StoredCategory } from './content-categories';
 import figmaDrafts from './content-figma-drafts.json';
 
 /** The seed's editor and clinician (staff accounts `editor` and `reviewer`, data/staff.ts). */
@@ -55,13 +56,21 @@ export interface ContentState {
   versions: StoredVersion[];
   changes: StoredChange[];
   revision: number;
+  /** Explore categories (owner, 7 Dec). */
+  categories: Map<string, StoredCategory>;
 }
 
 const clone = <T>(v: T): T => structuredClone(v);
 
 export function seedContent(): ContentState {
   const seededAt = daysAgo(20);
-  const state: ContentState = { items: new Map(), versions: [], changes: [], revision: 0 };
+  const state: ContentState = {
+    items: new Map(),
+    versions: [],
+    changes: [],
+    revision: 0,
+    categories: seedCategories(seededAt),
+  };
   for (const s of seed as unknown as SeedItem[]) {
     const snapshot: ContentSnapshot = { catalog: s.catalog, body: s.body };
     state.items.set(s.id, {

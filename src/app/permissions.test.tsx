@@ -13,6 +13,7 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Dashboard',
     'Content',
     'Review queue',
+    'Categories',
     'Import',
     'Users',
     'Safety',
@@ -27,12 +28,12 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Date ideas',
     'Experiences',
   ],
-  content_editor: ['Dashboard', 'Content', 'Review queue', 'Import', 'Date ideas', 'Experiences'],
-  content_reviewer: ['Dashboard', 'Content', 'Review queue'],
+  content_editor: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Import', 'Date ideas', 'Experiences'],
+  content_reviewer: ['Dashboard', 'Content', 'Review queue', 'Categories'],
   support_agent: ['Dashboard', 'Support inbox'],
   safety_reviewer: ['Dashboard', 'Safety'],
   user_moderator: ['Dashboard', 'Users'],
-  analyst: ['Dashboard', 'Content', 'Review queue', 'Remote Config', 'AI engine'],
+  analyst: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Remote Config', 'AI engine'],
 };
 
 /** Paths each role may NOT open (a deep link shows the role state instead of the page). */

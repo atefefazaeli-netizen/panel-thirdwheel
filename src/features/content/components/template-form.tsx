@@ -40,7 +40,15 @@ import {
 } from '../lib/limits';
 import { entryTemplateOf, pasteLines } from '../lib/entry';
 import { templateFields, useTemplateIssues } from '../hooks/use-template-issues';
-import { answerPairIssues, type EditorValues } from '../schemas/editor';
+import { answerPairIssues, slotsSentenceIssues, type EditorValues } from '../schemas/editor';
+import {
+  SLOTS_DEFAULT,
+  SLOTS_SENTENCE_MAX,
+  SLOTS_SENTENCE_PATH,
+  sentenceToShown,
+  sentenceToStored,
+  slotsLine,
+} from '../lib/slots';
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -533,9 +541,64 @@ function EntryText({ ctx, path, name }: { ctx: Ctx; path: string; name: string }
   );
 }
 
+/**
+ * Slots' result sentence (owner, 7 Dec): typed with {1}, {2} and {3} (one per reel, in order), saved
+ * with the app's {move}, {where} and {for}. Blank: the app's own sentence. The example uses each
+ * reel's first word.
+ */
+function SlotsSentenceNode({ node, ctx }: { node: Extract<FormNode, { kind: 'text' }>; ctx: Ctx }) {
+  const path = node.path;
+  const stored = getAt(ctx.root, pathKeys(path));
+  const value = typeof stored === 'string' ? stored : '';
+  const reels = getAt(ctx.root, pathKeys('body.deck.reels'));
+  const list = Array.isArray(reels) ? reels : [];
+  const reel = (i: number) => (isObj(list[i]) ? list[i] : {});
+  const label = (i: number) =>
+    (typeof reel(i).label === 'string' && (reel(i).label as string).trim()) || `reel ${i + 1}`;
+  const first = (i: number) => {
+    const w = reel(i).words;
+    return (Array.isArray(w) && typeof w[0] === 'string' && w[0].trim()) || label(i);
+  };
+  const id = `tf-${path}`;
+  const problem = ctx.typing.get(path) ?? rawError(ctx.errors, path);
+  // The server's limit says the same thing in {move} {where} {for}: show the panel's own line instead,
+  // or the limit's in {1} {2} {3}.
+  const sentenceCtx: Ctx = {
+    ...ctx,
+    byPath: new Map(ctx.byPath).set(
+      path,
+      problem ? [] : (ctx.byPath.get(path) ?? []).map((i) => ({ ...i, message: sentenceToShown(i.message) })),
+    ),
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={id}>{node.label}</Label>
+      <Input
+        id={id}
+        value={sentenceToShown(value)}
+        readOnly={ctx.readOnly}
+        aria-invalid={!!problem || (ctx.byPath.get(path) ?? []).some((i) => i.severity === 'error')}
+        placeholder={sentenceToShown(SLOTS_DEFAULT)}
+        onChange={(e) => ctx.set(path, sentenceToStored(e.target.value))}
+      />
+      <p className="text-xs text-muted-foreground">
+        How the three picks join into one line. {'{1}'} = {label(0).toUpperCase()}, {'{2}'} = {label(1).toUpperCase()},{' '}
+        {'{3}'} = {label(2).toUpperCase()}. One line, at most {SLOTS_SENTENCE_MAX} characters. Leave it blank for the
+        app’s own: “{sentenceToShown(SLOTS_DEFAULT)}”
+      </p>
+      <p className="text-xs" data-testid="slots-example">
+        <span className="text-muted-foreground">Example: </span>
+        {slotsLine(value, [first(0), first(1), first(2)])}
+      </p>
+      <Issues ctx={sentenceCtx} path={path} extra={problem} />
+    </div>
+  );
+}
+
 function NodeView({ node, indexes, ctx }: { node: FormNode; indexes: number[]; ctx: Ctx }) {
   switch (node.kind) {
     case 'text':
+      if (node.path === SLOTS_SENTENCE_PATH) return <SlotsSentenceNode node={node} ctx={ctx} />;
       return <TextNode node={node} indexes={indexes} ctx={ctx} />;
     case 'number':
       return <NumberNode node={node} indexes={indexes} ctx={ctx} />;
@@ -689,7 +752,7 @@ export function TemplateForm({
   const typing = React.useMemo(
     () =>
       new Map(
-        answerPairIssues(raw).map((i) => [
+        [...answerPairIssues(raw), ...slotsSentenceIssues(raw)].map((i) => [
           `body.${i.path
             .map((k) => (typeof k === 'number' ? `[${k}]` : k))
             .join('.')
