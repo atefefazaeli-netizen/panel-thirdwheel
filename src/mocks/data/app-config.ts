@@ -11,7 +11,7 @@ export const MOCK_FEATURES: FeatureInfo[] = [
     key: 'thirdEar',
     label: 'Third Ear',
     description:
-      'Third Ear chat messages, side plans, quiz and game design and every Third Ear card (POST chat/messages, chat/side-plan, chat/design/*, chat/cards/*, chat/pause). Reading or deleting your own chat, chat settings and transcription stay open.',
+      'Third Ear chat messages, side plans, quiz and game design and every Third Ear card (POST chat/messages, chat/side-plan, chat/design/*, chat/cards/*). Reading or deleting your own chat, chat settings and transcription stay open.',
   },
   {
     key: 'aiCreate',

@@ -138,7 +138,7 @@ Admin (staff session, StaffRoute; no `@Roles`):
 
 | Key | App (v2.0.0 client, `src/services/remoteConfig.ts`) | API routes refused while off |
 |---|---|---|
-| `thirdEar` | Tab bar pill says "Third Ear isn’t available right now"; `ThirdEarScreen` shows the unavailable state | `POST chat/messages`, `chat/side-plan`, `chat/pause`, `chat/design/quiz`, `chat/design/game`, `chat/cards/*`. Open: every read, `DELETE chat/messages`, `PUT chat/settings`, `POST chat/transcribe` |
+| `thirdEar` | Tab bar pill says "Third Ear isn’t available right now"; `ThirdEarScreen` shows the unavailable state | `POST chat/messages`, `chat/side-plan`, `chat/design/quiz`, `chat/design/game`, `chat/cards/*`. Open: every read, `DELETE chat/messages`, `PUT chat/settings`, `POST chat/transcribe` |
 | `aiCreate` | Third Ear's make-a-quiz/game flows (`ThirdEarScreen`, `third-ear/flows.tsx`) | `POST chat/design/quiz`, `chat/design/game`, `chat/cards/quiz`, `chat/cards/game` |
 | `voiceInput` | Mic in Third Ear, the recorder (`services/recorder.ts`) | `POST chat/transcribe`, `POST recordings` |
 | `plusPurchases` | Purchase and restore buttons (`features/plus`) | `POST subscription/purchase`, `restore`, `resubscribe` (the store webhook always runs) |
@@ -267,7 +267,7 @@ Every admin/clinician/n8n write publishes `audit.recorded` (contract in `admin.c
 ## Safety (metadata only, never text or matched words)
 App → API:
 - `POST safety/signals` (user) `{ kind: 'crisis'|'safety'|'heat', surface: 'third-ear'|'quiz'|'answer'|'other', helplineShown: boolean }` → 202 `{ ok: true }`. Throttle 30/hour/user. Extra fields rejected (global whitelist pipe).
-Server side: `chat.risk_detected` → flag with surface `third-ear-server`; `chat.pause_started` → heat flag.
+Server side: `chat.risk_detected` → flag with surface `third-ear-server`. Owner, 7 Dec (Third Ear simplified): the server no longer writes heat flags (`chat/pause` is gone); `kind: 'heat'` stays valid from older app builds and in the filter.
 Folding: same user + kind with an open flag whose lastAt is within 10 min → `count++`, `lastAt` updated, no new event.
 Levels: crisis high, safety medium, heat low. Retention: deleted 180 days after lastAt (TTL), and on account deletion. Included in the person's data export (kind, level, surface, dates, status; staff notes included).
 Panel (`safety.read` for reads, `safety.handle` for review, notes and escalate; every list and detail view writes an audit entry `safety.view`, never text):
@@ -424,6 +424,7 @@ Fields Figma lists that the content model doesn't carry yet (`notInModel` per te
 - `PUT admin/ai/settings` (admin) `{ provider, anthropic, openai, fallbackOnly, prompts, note? }` → AiRuntimeSettings (version+1). 400 `PROVIDER_NOT_CONFIGURED` when the chosen provider (anthropic or openai) has no API key. Prompt text ≤ 1500 chars each; null or blank = default. `prompts.modes` keys must be in `modes` (else 400 `INVALID_AI_SETTINGS`); missing keys are stored as null. `openai.temperature` 0..2 or null. `anthropic.effort` low|medium|high|xhigh|max. `note` ≤ 300. Optional `baseVersion` (integer ≥ 0): the version the change was made on (`current.version` when the page loaded); when another save landed since, 409 `SETTINGS_CONFLICT` and nothing is saved. Without it the save goes over whatever is current, and two saves at the same moment still answer 409 `SETTINGS_CONFLICT`.
 - `GET admin/ai/settings/history?page=&limit=` → page of `{ version, updatedAt, updatedBy, updatedByName, updatedByEmail, note, settings }` (`updatedByEmail` only for versions saved before Nov 6) (newest first; `settings` is the full AiRuntimeSettings of that version)
 - `POST admin/ai/settings/rollback` (admin) `{ version, baseVersion? }` (409 `SETTINGS_CONFLICT` as for PUT) → AiRuntimeSettings (as a new version, note "Rollback to version N"). 404 `VERSION_NOT_FOUND`; 400 `PROVIDER_NOT_CONFIGURED` if that version's provider has lost its key.
+- **Third Ear simplified (owner, 7 Dec; server `94871722`):** `modes` is vent, side, decode, kind, practise, coparent, feelings, needs. `session`, `prep` and `heat` are retired: a save that still sends their keys is accepted and the keys are dropped (any other unknown key is still 400). `POST admin/ai/test` takes those eight or `quiz`; the retired three are 400. The locked chat rules drop "unless writing a prep note" and, like the quiz rules, end with the they/them rule. The panel lists the eight modes plus the quiz result writer.
 - `POST admin/ai/test` (`ai.test`) `{ mode, text ≤ 1000, draft?: settings, contentId?: slug }` → 200 `{ source: 'ai'|'fallback'|'risk', reply, latencyMs, provider, model, context: { contentId, version } | null }`. Never reads app-user data and stores nothing; audited as `ai.test` without the text. `contentId` adds that item's published snapshot read-only (404 `CONTENT_NOT_PUBLISHED`, 503 `CONTENT_UNAVAILABLE`); STAFF_API.md §7, §10. `mode` is a Third Ear mode or `quiz` (the quiz result writer). Runs `detectRisk` first (and on the model's reply); nothing is stored. `draft` is validated like PUT. AI off (fallbackOnly, provider none) or a failed or malformed reply → `source: 'fallback'` with an explanation in `reply`. Throttle 10/min.
 - Editable: the task line per Third Ear mode and the quiz result style. Locked (returned read-only in `locked`): who Third Ear is, the safety rules, the JSON output contracts, the quiz privacy rules. The AI quiz and game question prompt is not editable.
 - Every save and rollback publishes `ai-engine.settings_changed` and `audit.recorded` (actions `ai.settings.update`, `ai.settings.rollback`, target `ai-settings:<version>`).
@@ -521,7 +522,7 @@ Storage: `app_config_versions`, one row per published version (append-only, high
 ### Feature keys
 | key | label | what "off" does on the server |
 |---|---|---|
-| `thirdEar` | Third Ear | 403 on `POST chat/messages`, `chat/side-plan`, `chat/design/quiz`, `chat/design/game`, every `POST chat/cards/*`, `POST chat/pause`. Reading/deleting your own chat, settings, transcription, memory/talks/hints stay open. |
+| `thirdEar` | Third Ear | 403 on `POST chat/messages`, `chat/side-plan`, `chat/design/quiz`, `chat/design/game`, every `POST chat/cards/*`. Reading/deleting your own chat, settings, transcription, memory/talks/hints stay open. |
 | `aiCreate` | AI quiz and game design | 403 on `POST chat/design/quiz`, `chat/design/game`, `chat/cards/quiz`, `chat/cards/game` (all four also need `thirdEar`). |
 | `voiceInput` | Voice input | 403 on `POST chat/transcribe`, `POST recordings`. |
 | `plusPurchases` | Plus purchases | 403 on `POST subscription/purchase`, `restore`, `resubscribe`. `POST subscription/webhook` (store notifications) is never gated. |

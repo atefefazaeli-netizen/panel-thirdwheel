@@ -32,6 +32,30 @@ describe('AI engine (mock API)', { timeout: 20_000 }, () => {
     expect(screen.queryByText(/Skip the model everywhere/)).toBeNull();
   });
 
+  it('Third Ear simplified (owner, 7 Dec): eight modes, no therapy notes, therapy prep or heat check; the test console adds quiz', async () => {
+    const user = userEvent.setup();
+    renderRoute('/ai-engine', { roles: ['owner'] });
+    await screen.findByRole('textbox', { name: 'Name my feelings' });
+    for (const name of [
+      'Vent (talk it through)',
+      'Their side',
+      'Decode a message',
+      'Say it kindly',
+      'Practise a hard talk',
+      'Co-parenting',
+      'Name my feelings',
+      'What do I need?',
+    ])
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    for (const gone of ['Therapy session notes', 'Therapy prep', 'Heat check'])
+      expect(screen.queryByRole('textbox', { name: gone })).toBeNull();
+    await user.click(screen.getByRole('combobox', { name: 'Mode' }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(options).toContain('Quiz result writer');
+    expect(options).toHaveLength(9);
+    expect(options).not.toContain('Heat check');
+  });
+
   it('disables a provider whose key is missing and says why', async () => {
     renderRoute('/ai-engine', { roles: ['owner'] });
     const openai = await screen.findByRole('radio', { name: /OpenAI/ });
