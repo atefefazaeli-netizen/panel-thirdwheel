@@ -15,6 +15,7 @@ import {
   ContentRuleError,
   createItem,
   currentSnapshot,
+  deleteItem,
   discardDraft,
   heldMatchOf,
   importDraft,
@@ -476,6 +477,7 @@ export const contentHandlers = [
             status: existing ? 'updated' : 'created',
             ...(existing ? { replacedDraft: existing.draft?.state ?? null } : {}),
             ...(byCode ? { matchedCode: code!, askedId } : {}),
+            ...(t.movedFrom ? { movedFrom: t.movedFrom } : {}),
             ...(held ? { held } : {}),
             ...(limits.length ? { limits } : {}),
           });
@@ -530,6 +532,34 @@ export const contentHandlers = [
       } catch (e) {
         return ruleError(e);
       }
+    }),
+  ),
+
+  // Server `561eda46` (7 Dec): delete a record that isn't live. 204; 409 CONTENT_LIVE when it
+  // is live (unpublish first). The change log and versions stay; the id is free again at once.
+  http.delete(p('admin/content/:id'), ({ request, params }) =>
+    guard(request, 'content.delete', (me) => {
+      const item = find(params.id);
+      if (!item) return apiError(404, 'Content not found', 'CONTENT_NOT_FOUND');
+      const q = new URL(request.url).searchParams.get('expectedRev');
+      let t: ReturnType<typeof deleteItem>;
+      try {
+        checkRev(item, q === null ? undefined : Number(q));
+        t = deleteItem(item, actorOf(me), nowIso());
+      } catch (e) {
+        return ruleError(e);
+      }
+      db().content.items.delete(item.id);
+      db().content.changes.push({ ...t.change, itemId: item.id });
+      recordAudit(me, 'content.delete', `content:${item.id}`, {
+        code: item.code,
+        pillar: item.pillar,
+        kind: item.kind,
+        liveVersion: item.liveVersion,
+        retired: item.retired,
+        ...(item.draft ? { draftState: item.draft.state } : {}),
+      });
+      return new HttpResponse(null, { status: 204 });
     }),
   ),
 

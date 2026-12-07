@@ -1,10 +1,12 @@
 // Which workflow buttons the item editor shows, per permission and state (STAFF_API.md §4 and
 // ADMIN_API.md › Content): content.edit saves and discards drafts, content.submit sends them for
 // review, content.unpublish unpublishes and restores, content.approve approves and requests changes
-// on a draft in review (the clinician gate). The permissions come from the server's session.
+// on a draft in review (the clinician gate), content.delete deletes a record that isn't live (proposed
+// with the server, 7 Dec). The permissions come from the server's session.
 import type { ContentItem } from '../api/types';
 
-export type WorkflowAction = 'save' | 'discard' | 'submit' | 'approve' | 'requestChanges' | 'unpublish' | 'restore';
+export type WorkflowAction =
+  'save' | 'discard' | 'submit' | 'approve' | 'requestChanges' | 'unpublish' | 'restore' | 'delete';
 
 export interface ActionState {
   visible: boolean;
@@ -28,6 +30,7 @@ export function workflowFor(
   const submit = permissions.includes('content.submit');
   const unpublish = permissions.includes('content.unpublish');
   const approve = permissions.includes('content.approve');
+  const remove = permissions.includes('content.delete');
   const state = item.draft?.state ?? null;
   const busy = !!opts.busy;
   // Someone else changed the item: every write waits until the latest is loaded.
@@ -40,6 +43,7 @@ export function workflowFor(
     requestChanges: hidden,
     unpublish: hidden,
     restore: hidden,
+    delete: hidden,
   };
 
   if (edit) {
@@ -70,6 +74,10 @@ export function workflowFor(
     if (item.retired) wf.restore = busy ? off('Working') : on;
     else if (item.liveVersion > 0) wf.unpublish = busy ? off('Working') : on;
   }
+
+  // A live item shows no Delete: it has to be unpublished first.
+  if (remove && !(item.liveVersion > 0 && !item.retired))
+    wf.delete = opts.dirty ? off('Unsaved edits: save or discard them first') : busy ? off('Working') : on;
 
   if (approve && state === 'in_review') {
     wf.approve = stale
