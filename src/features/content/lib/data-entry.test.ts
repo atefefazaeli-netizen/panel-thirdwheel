@@ -543,3 +543,27 @@ describe('the data-entry file (owner, 2 Dec)', () => {
     expect(bad.rows.every((r) => r.item === null)).toBe(true);
   });
 });
+
+describe('what Explore needs to list an entry (7 Dec)', () => {
+  const nh = (x: Record<string, unknown> = {}) =>
+    entry({
+      id: 'WAR-T09',
+      world: 'Warm-up',
+      template: 'Never have I ever',
+      title: 'Small things',
+      content: { cards: five((n) => ({ text: `Card ${n}` })) },
+      ...x,
+    });
+
+  it('an entry without a time still gets meta, a time line from its minutes and vibes', () => {
+    const c = convertEntry(nh(), ctx).item!.catalog as Record<string, unknown>;
+    expect(typeof c.meta).toBe('string');
+    expect(c.duration).toBe(`${String(c.minutes)} min`);
+    expect(c.vibes).toEqual([]);
+  });
+
+  it('an entry with a time keeps it', () => {
+    const c = convertEntry(nh({ time: '10–15 min' }), ctx).item!.catalog as Record<string, unknown>;
+    expect(c).toMatchObject({ duration: '10–15 min', minutes: 15 });
+  });
+});

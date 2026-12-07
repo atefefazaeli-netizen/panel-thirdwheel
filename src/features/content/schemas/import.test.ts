@@ -72,9 +72,24 @@ describe('data-entry ids and keys (owner, 2 Dec)', () => {
         duration: '15–20 min',
         minutes: 20,
         howItWorks: ['Read the card.', 'Swipe your answer.'],
+        meta: '',
+        vibes: [],
       },
       body: { deck: { type: 'V-NH', statements: [] }, intro: 'Five honest moments' },
     });
+  });
+
+  it('fills meta, duration and vibes when missing, so Explore lists the item (7 Dec)', () => {
+    const out = normaliseImportItem({
+      ...good,
+      catalog: { title: 'No time', where: ['home'], category: 'laughs', minutes: 5 },
+    }) as { catalog: Record<string, unknown> };
+    expect(out.catalog).toMatchObject({ meta: '', duration: '5 min', vibes: [] });
+    const kept = normaliseImportItem({
+      ...good,
+      catalog: { title: 'Has them', minutes: 5, meta: '10 questions', duration: 'Under 5 min', vibes: ['fun'] },
+    }) as { catalog: Record<string, unknown> };
+    expect(kept.catalog).toMatchObject({ meta: '10 questions', duration: 'Under 5 min', vibes: ['fun'] });
   });
 
   it('keeps what the item already says, and a panel id as it is', () => {
