@@ -631,8 +631,8 @@ export function PlacementStep({
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-semibold">Explore categories</p>
           <p className="text-xs text-muted-foreground">
-            On every tab the item is on: one category in its world and one in All worlds. The first picked on a tab is
-            its main category there.
+            On every tab the item is on, the categories of its world and of All worlds it belongs in. The first on a tab
+            is its main one there.
           </p>
           {children}
         </div>

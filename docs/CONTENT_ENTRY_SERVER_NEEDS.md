@@ -608,9 +608,11 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   lines would otherwise stop the import.
 
 **Panel, built against the mock (7 Dec, branch `feature/explore-categories`, not merged):**
-- **Owner, 7 Dec:** the panel only adds the categories and the linking; the data-entry team enters
-  and links the content by hand. No import of the content pack (`category_list` and `categories`
-  lines are not read).
+- **Owner, 7 Dec (final):** the content pack decides how many categories there are and how content is
+  split between them; the panel only makes it possible. Any number of categories per tab and world;
+  an item links to as many as it needs on each tab it is on, in its own world and in All worlds; the
+  first on a tab is its main one. No count rule. The pack's `category_list` has 98 categories,
+  including Feel closer in All worlds.
 - **Content › Categories** (nav, read: `content.read`, changes: `content.edit`): tabs Quiz, Play, Do;
   a world picker (All worlds first; worlds without a tile say so); add (name 1 to 32, unique in its
   tab and world, any letter case); rename; move up and down; Active switch; delete only when empty,
@@ -619,9 +621,15 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   see its items, link to each, and Remove one (saves that item's draft without it).
 - **On every item** (step 3 of New item, and the Catalog tab › Explore categories): per tab the item
   is on, a list for its own world and one for All worlds (switched-off ones are hidden unless already
-  linked). The first ticked on a tab is its main one there ("Make main" moves another first). Missing
-  or wrong picks are listed, not blocking: "Quiz: pick one All worlds category.", "… a category of
-  another world." On Do, Nights in is a Do game's own world.
+  linked), any number ticked. The first ticked on a tab is its main one there ("Make main" moves
+  another first). A tab with none says the item shows in no titled row there (a note). A category of
+  another tab or world is listed as wrong. On Do, Nights in is a Do game's own world.
+- **Import:** the pack's `category_list` (tab, scope, name, order; any letter case) is created first:
+  missing ones in the order given, then each tab and world is put in that order (others keep their
+  place after). Each item is linked to every line in its `categories` ("Tab › World › Category"), in
+  the order given. A line that matches no category in the list or on Categories stops the import and
+  is reported, never created. A line for a tab the item isn't on, or another world, is that item's
+  problem. File version v1 and v2.
 - **Content list:** a Placement column ("Quiz › Laughs › Guess my answer · …") and an Explore category filter.
 - **Contract the panel uses (to confirm with the server):**
   - `GET admin/content/categories` → `{ items: [{ id, tab, scope, name, order, active, itemCount, liveCount }] }`

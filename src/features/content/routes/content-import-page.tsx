@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { FormFieldTextarea, JsonEditor, PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
@@ -24,6 +25,8 @@ import { errorMessage } from '@/lib/api';
 import { parseJson } from '@/lib/json';
 import { contentApi } from '../api/content-api';
 import {
+  contentKeys,
+  useCategories,
   useCodeMatches,
   useContentInterests,
   useContentLimits,
@@ -32,6 +35,7 @@ import {
   useUploadContentImage,
 } from '../api/queries';
 import type { ContentImportItem, ContentImportItemResult, ContentImportResult } from '../api/types';
+import { findCategory, lineOf, type ExploreCategory } from '../lib/categories';
 import { CONTENT_IMAGE, photoPath } from '../lib/content-image';
 import { decide, DECISION_LABEL, isUnchanged, type ImportDecision } from '../lib/import-plan';
 import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
@@ -83,6 +87,8 @@ function ImportScreen() {
   const upload = useUploadContentImage();
   const limits = useContentLimits();
   const interests = useContentInterests();
+  const cats = useCategories();
+  const qc = useQueryClient();
   /** Pictures chosen with the file, by lowercase file name ("war-q08.png"). */
   const [images, setImages] = React.useState<Map<string, File>>(new Map());
   /** Rows whose existing draft the person chose to replace. */
@@ -102,14 +108,47 @@ function ImportScreen() {
   const parsed = React.useMemo(() => {
     if (!text.trim()) return null;
     const json = parseJson(text);
-    return json.ok ? parseImport(json.value, { spec: limits.data, interests: interests.data }) : null;
-  }, [text, limits.data, interests.data]);
+    return json.ok
+      ? parseImport(json.value, { spec: limits.data, interests: interests.data, categories: cats.data })
+      : null;
+  }, [text, limits.data, interests.data, cats.data]);
+  const pack = parsed?.ok ? parsed.dataEntry : undefined;
+  const blocking = pack?.blocking ?? [];
+  const newCategories = (pack?.categoryList ?? []).filter((l) => !findCategory(cats.data ?? [], l));
   const rows: ImportRow[] = parsed?.ok ? parsed.rows : [];
   const valid = rows.filter((r) => r.item);
   // Owner, 2 Dec: an item whose code already exists updates that item (its id), never a duplicate.
   const matches = useCodeMatches(valid.map((r) => r.code).filter((c): c is string => !!c));
   const existingId = (r: ImportRow) => (r.code ? matches.data?.[r.code] : undefined);
-  const outgoing = (r: ImportRow): ContentImportItem => ({ ...r.item!, id: existingId(r) ?? r.item!.id });
+  /** The item as sent: its id, and its category lines as ids (those that exist yet). */
+  const outgoing = (r: ImportRow, list: readonly ExploreCategory[] = cats.data ?? []): ContentImportItem => {
+    const item = { ...r.item!, id: existingId(r) ?? r.item!.id };
+    if (!r.categoryLines?.length) return item;
+    const ids = r.categoryLines.map((l) => findCategory(list, l)?.id).filter((x): x is string => !!x);
+    return ids.length ? { ...item, catalog: { ...item.catalog, categories: ids } } : item;
+  };
+  /**
+   * Owner, 7 Dec: the pack's category_list goes in first, in the order given. Creates the missing ones,
+   * then puts each tab and world in the list's order (categories not in the list keep their place after).
+   */
+  const loadCategories = async (): Promise<readonly ExploreCategory[]> => {
+    const list = pack?.categoryList ?? [];
+    if (!list.length) return cats.data ?? [];
+    let now = (await contentApi.categories()).items;
+    for (const l of list)
+      if (!findCategory(now, l))
+        now = [...now, await contentApi.createCategory({ tab: l.tab, scope: l.scope, name: l.name })];
+    for (const key of new Set(list.map((l) => `${l.tab}|${l.scope}`))) {
+      const [tab, scope] = key.split('|') as [ExploreCategory['tab'], string];
+      const inScope = now.filter((c) => c.tab === tab && c.scope === scope).sort((a, b) => a.order - b.order);
+      const listed = list.filter((l) => l.tab === tab && l.scope === scope).map((l) => findCategory(now, l)!.id);
+      const ids = [...listed, ...inScope.map((c) => c.id).filter((id) => !listed.includes(id))];
+      if (ids.join() !== inScope.map((c) => c.id).join())
+        now = (await contentApi.orderCategories(tab, scope, ids)).items;
+    }
+    void qc.invalidateQueries({ queryKey: contentKeys.categories() });
+    return now;
+  };
   const imageFor = (r: ImportRow) => (r.image ? images.get(r.image.toLowerCase()) : undefined);
   const server = checked && checked.text === text ? checked.byIndex : null;
   const decisionOf = (r: ImportRow): ImportDecision => {
@@ -120,7 +159,7 @@ function ImportScreen() {
 
   const runCheck = async () => {
     try {
-      const items = valid.map(outgoing);
+      const items = valid.map((r) => outgoing(r));
       const r = await check.mutateAsync(items);
       // An existing item the entry wouldn't change is skipped (the same file twice changes nothing).
       const unchanged = new Set<number>();
@@ -167,11 +206,12 @@ function ImportScreen() {
   const submit = form.handleSubmit(async ({ note }) => {
     setBusy(true);
     try {
+      const list = await loadCategories();
       // Pictures go up only now, for the items that are imported.
       const noImage: string[] = [];
       const items = await Promise.all(
         going.map(async (r) => {
-          const item = outgoing(r);
+          const item = outgoing(r, list);
           const file = imageFor(r);
           if (!file) return item;
           try {
@@ -261,6 +301,35 @@ function ImportScreen() {
                       <li key={n}>{n}</li>
                     ))}
                   </ul>
+                </AlertDescription>
+              </Alert>
+            )}
+            {blocking.length > 0 && (
+              <Alert variant="destructive">
+                <XCircleIcon />
+                <AlertTitle>The import stops here</AlertTitle>
+                <AlertDescription>
+                  <ul className="list-disc pl-4" aria-label="Import stops">
+                    {blocking.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
+            {(pack?.categoryList.length ?? 0) > 0 && blocking.length === 0 && (
+              <Alert>
+                <InfoIcon />
+                <AlertTitle>Categories from the file</AlertTitle>
+                <AlertDescription>
+                  {pack!.categoryList.length} in category_list:{' '}
+                  {newCategories.length
+                    ? `${newCategories.length} new, created on Import in the order given (${newCategories
+                        .slice(0, 3)
+                        .map(lineOf)
+                        .join('; ')}${newCategories.length > 3 ? '; …' : ''}).`
+                    : 'all already on Categories.'}{' '}
+                  Each item is linked to every line in its “categories”.
                 </AlertDescription>
               </Alert>
             )}
@@ -371,13 +440,16 @@ function ImportScreen() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={valid.length === 0 || check.isPending || matches.isFetching}
+                    disabled={valid.length === 0 || check.isPending || matches.isFetching || blocking.length > 0}
                     onClick={() => void runCheck()}
                   >
                     <SearchCheckIcon />
                     {check.isPending ? 'Checking…' : 'Check against the server'}
                   </Button>
-                  <Button type="submit" disabled={!server || going.length === 0 || busy || matches.isFetching}>
+                  <Button
+                    type="submit"
+                    disabled={!server || going.length === 0 || busy || matches.isFetching || blocking.length > 0}
+                  >
                     <UploadIcon />
                     {busy ? 'Importing…' : `Import ${going.length || ''} as drafts in review`}
                   </Button>

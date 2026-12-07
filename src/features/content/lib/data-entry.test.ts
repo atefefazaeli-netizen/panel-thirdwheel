@@ -490,7 +490,7 @@ describe('the data-entry file (owner, 2 Dec)', () => {
 
     const bad = convertDataEntry(
       {
-        version: 'v2',
+        version: 'v3',
         how_it_works: [{ template: 'Pick one', mode: 'Just me', steps: ['a'] }],
         items: [
           entry({
@@ -531,7 +531,7 @@ describe('the data-entry file (owner, 2 Dec)', () => {
       },
       ctx,
     );
-    expect(bad.fileNotes[0]).toMatch(/^File version “v2”/);
+    expect(bad.fileNotes[0]).toMatch(/^File version “v3”/);
     expect(bad.fileNotes[1]).toMatch(/^how_it_works: 1 steps per template and play mode are not imported/);
     expect(bad.rows.map((r) => r.problems[0])).toEqual([
       'id: “bad id” isn’t like WAR-Q01.',

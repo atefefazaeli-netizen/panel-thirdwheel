@@ -13,11 +13,12 @@ export interface StoredCategory {
   updatedAt: string;
 }
 
-/** The All worlds sections on Quiz, Play and Do (owner, 7 Dec). */
+/** The 9 All worlds sections on Quiz, Play and Do (owner, 7 Dec; Feel closer added the same day). */
 export const ALL_WORLDS_SECTIONS = [
   'Easy start',
   'How well do you know me?',
   'Never told you this',
+  'Feel closer',
   'Story time',
   'Make them blush',
   'Make it up',

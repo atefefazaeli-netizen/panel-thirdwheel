@@ -181,8 +181,8 @@ export function CatalogTab({
           <CardHeader>
             <CardTitle>Explore categories</CardTitle>
             <CardDescription>
-              The titled rows this item shows under, on every tab it is on: one in its world and one in All worlds. The
-              first picked on a tab is its main category there.
+              The titled rows this item shows under, on every tab it is on: in its world and in All worlds. The first on
+              a tab is its main one there.
             </CardDescription>
           </CardHeader>
           <CardContent>

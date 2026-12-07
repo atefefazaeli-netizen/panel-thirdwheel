@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
-import { itemWorlds, placementProblems, type ExploreCategory } from '../lib/categories';
+import { itemWorlds, mainOn, placementProblems, tabsWithoutCategory, type ExploreCategory } from '../lib/categories';
 
 const cat = (id: string, tab: ExploreCategory['tab'], scope: string, name: string): ExploreCategory => ({
   id,
@@ -29,20 +29,23 @@ describe('Explore categories: rules', () => {
     });
   });
 
-  it('every tab needs an All worlds and an own-world category, never another world’s', () => {
+  it('any number of categories, as the pack says; never another tab’s or world’s', () => {
     const all = [
       cat('a', 'quiz', 'all', 'Easy start'),
       cat('b', 'quiz', 'laughs', 'Guess my answer'),
       cat('c', 'quiz', 'know-me', 'A little about me'),
+      cat('d', 'quiz', 'laughs', 'Never have I ever'),
+      cat('e', 'quiz', 'laughs', 'Hot takes'),
+      cat('f', 'quiz', 'all', 'Feel closer'),
+      cat('g', 'play', 'all', 'Who wins?'),
     ];
-    expect(placementProblems('quiz', { category: 'laughs', categories: ['a', 'b'] }, all)).toEqual([]);
-    expect(placementProblems('quiz', { category: 'laughs', categories: ['c'] }, all)).toEqual([
+    expect(placementProblems('quiz', { category: 'laughs', categories: ['b', 'd', 'e', 'a', 'f'] }, all)).toEqual([]);
+    expect(mainOn('quiz', ['d', 'b', 'a'], all)).toBe('d');
+    expect(placementProblems('quiz', { category: 'laughs', categories: ['c', 'g'] }, all)).toEqual([
       'Quiz › Know Me › A little about me: a category of another world.',
-      'Quiz: pick one All worlds category.',
-      'Quiz: pick one Laughs category.',
+      'Play › All worlds › Who wins?: the item isn’t on Play.',
     ]);
-    // Warm-up has no tile: All worlds is enough.
-    expect(placementProblems('quiz', { category: 'warm-up', categories: ['a'] }, all)).toEqual([]);
+    expect(tabsWithoutCategory('quiz', { category: 'laughs' }, all)).toEqual(['quiz']);
   });
 });
 
@@ -95,11 +98,19 @@ describe('Explore categories: linking an item', () => {
     const user = userEvent.setup();
     const { unmount } = renderRoute('/content/guess-my-order?tab=catalog', { roles: ['content_editor'] });
     const quiz = await screen.findByTestId('categories-field');
-    expect(within(quiz).getByText('Quiz: pick one All worlds category.')).toBeInTheDocument();
+    expect(
+      within(quiz).getByText('No category on Quiz yet: the item shows in no titled row there.'),
+    ).toBeInTheDocument();
     await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › Laughs › Guess my answer' }));
     await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Easy start' }));
-    expect(within(quiz).queryByLabelText('Category problems')).not.toBeInTheDocument();
+    expect(within(quiz).queryByText(/No category on Quiz yet/)).not.toBeInTheDocument();
     expect(within(quiz).getByText('Main on Quiz')).toBeInTheDocument();
+    // As many as the pack says: a second Laughs category and a second All worlds one.
+    await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › Laughs › Hot takes' }));
+    await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Feel closer' }));
+    expect(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Easy start' })).toBeChecked();
+    await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › Laughs › Hot takes' }));
+    await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Feel closer' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     const guess = byName('quiz', 'laughs', 'Guess my answer').id;
     const easy = byName('quiz', 'all', 'Easy start').id;

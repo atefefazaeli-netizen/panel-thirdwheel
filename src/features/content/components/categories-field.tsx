@@ -1,6 +1,6 @@
-// Explore categories on an item (owner, 7 Dec): on every tab the item is on, the categories of its own
-// world and of All worlds. The first picked on a tab is its main category there. Stored as ids in
-// `catalog.categories`; a change goes live on approval like any other.
+// Explore categories on an item (owner, 7 Dec): on every tab the item is on, any number of categories of
+// its own world and of All worlds, as the content pack says. The first on a tab is its main one there.
+// Stored as ids in `catalog.categories`; a change goes live on approval like any other.
 import { Link } from '@tanstack/react-router';
 import { StarIcon } from 'lucide-react';
 import { useFormContext, useWatch } from 'react-hook-form';
@@ -12,7 +12,9 @@ import { useCategories } from '../api/queries';
 import {
   ALL_WORLDS,
   itemWorlds,
+  mainOn,
   placementProblems,
+  tabsWithoutCategory,
   scopeLabel,
   scopeOf,
   TAB_NAME,
@@ -36,14 +38,8 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
     (a, b) => ['quiz', 'play', 'do'].indexOf(a) - ['quiz', 'play', 'do'].indexOf(b),
   );
   const write = (next: string[]) => setValue('catalog.categories', next, { shouldDirty: true, shouldValidate: true });
-  const toggle = (id: string, on: boolean) => write(on ? [...ids, id] : ids.filter((x) => x !== id));
-  const makeMain = (c: ExploreCategory) => {
-    const firstOfTab = ids.findIndex((id) => all.find((x) => x.id === id)?.tab === c.tab);
-    const rest = ids.filter((x) => x !== c.id);
-    rest.splice(Math.max(0, Math.min(firstOfTab, rest.length)), 0, c.id);
-    write(rest);
-  };
-  const mainOf = (tab: Tab) => ids.find((id) => all.find((x) => x.id === id)?.tab === tab);
+  const toggle = (c: ExploreCategory, on: boolean) => write(on ? [...ids, c.id] : ids.filter((x) => x !== c.id));
+  const makeMain = (c: ExploreCategory) => write([c.id, ...ids.filter((x) => x !== c.id)]);
 
   if (list.error instanceof ApiError && list.error.status === 404)
     return (
@@ -84,14 +80,14 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
           <div role="group" aria-label={label} className="flex flex-col gap-1">
             {options.map((c) => {
               const on = ids.includes(c.id);
-              const main = mainOf(tab) === c.id;
+              const main = mainOn(tab, ids, all) === c.id;
               return (
                 <div key={c.id} className="flex items-center gap-2 text-sm">
                   <Checkbox
                     id={`cat-pick-${c.id}`}
                     checked={on}
                     disabled={disabled}
-                    onCheckedChange={(v) => toggle(c.id, v === true)}
+                    onCheckedChange={(v) => toggle(c, v === true)}
                     aria-label={`${label} › ${c.name}`}
                   />
                   <label htmlFor={`cat-pick-${c.id}`} className="cursor-pointer">
@@ -134,6 +130,11 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
             {worlds[tab]!.filter((w) => scopeOf(tab, w)?.tile).map((w) => group(tab, w))}
             {group(tab, ALL_WORLDS)}
           </div>
+          {tabsWithoutCategory(pillar, catalog, all).includes(tab) && (
+            <p className="text-xs text-muted-foreground">
+              No category on {TAB_NAME[tab]} yet: the item shows in no titled row there.
+            </p>
+          )}
         </div>
       ))}
       {problems.length > 0 && (

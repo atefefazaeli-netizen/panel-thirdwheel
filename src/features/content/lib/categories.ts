@@ -80,6 +80,31 @@ export const TAB_NAME: Record<Tab, string> = { quiz: 'Quiz', play: 'Play', do: '
 export const lineOf = (c: Pick<ExploreCategory, 'tab' | 'scope' | 'name'>) =>
   [TAB_NAME[c.tab], scopeLabel(c.tab, c.scope), c.name].join(LINE_SEP);
 
+export interface CategoryLine {
+  tab: Tab;
+  scope: string;
+  name: string;
+}
+
+/** Reads "Tab › Scope › Category" (any letter case; › or >), as the content pack writes it. */
+export function parseLine(line: string): CategoryLine | string {
+  const parts = line.split(/\s*[›>]\s*/).map((x) => x.trim());
+  if (parts.length !== 3 || parts.some((x) => !x)) return `“${line}” isn’t written Tab › World › Category.`;
+  const [t, sc, name] = parts as [string, string, string];
+  const tab = (Object.keys(TAB_NAME) as Tab[]).find((k) => sameName(TAB_NAME[k], t));
+  if (!tab) return `“${line}”: “${t}” isn’t Quiz, Play or Do.`;
+  const scope = SCOPES[tab].find((x) => sameName(x.label, sc) || sameName(x.id, sc));
+  if (!scope) return `“${line}”: “${sc}” isn’t a ${TAB_NAME[tab]} world or All worlds.`;
+  return { tab, scope: scope.id, name };
+}
+
+export const sameLine = (a: CategoryLine, b: CategoryLine) =>
+  a.tab === b.tab && a.scope === b.scope && sameName(a.name, b.name);
+
+/** The category a line names, or null. */
+export const findCategory = (all: readonly ExploreCategory[], l: CategoryLine): ExploreCategory | null =>
+  all.find((c) => sameLine(c, l)) ?? null;
+
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 const strOf = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -110,9 +135,8 @@ export const categoryIdsOf = (catalog: Json | null | undefined): string[] =>
   Array.isArray(catalog?.categories) ? catalog.categories.filter((x): x is string => typeof x === 'string') : [];
 
 /**
- * Where an item's categories fall short (owner's rules, 7 Dec): on every tab it is on, one All worlds
- * category, and one in its world unless the world has no tile; never a category of another tab or
- * world. Messages say what to do.
+ * What's wrong with an item's categories (owner, 7 Dec): the content pack decides how many and which,
+ * so there is no count rule. A category must be on a tab the item is on, in its own world or All worlds.
  */
 export function placementProblems(
   pillar: Tab,
@@ -120,25 +144,26 @@ export function placementProblems(
   all: readonly ExploreCategory[],
 ): string[] {
   const worlds = itemWorlds(pillar, catalog);
-  const ids = categoryIdsOf(catalog);
-  const picked = ids.map((id) => all.find((c) => c.id === id) ?? null);
   const out: string[] = [];
-  ids.forEach((id, i) => {
-    const c = picked[i];
+  for (const id of categoryIdsOf(catalog)) {
+    const c = all.find((x) => x.id === id);
     if (!c) out.push(`A category was deleted (${id}): pick another.`);
     else if (!worlds[c.tab]) out.push(`${lineOf(c)}: the item isn’t on ${TAB_NAME[c.tab]}.`);
     else if (c.scope !== ALL_WORLDS && !worlds[c.tab]!.includes(c.scope))
       out.push(`${lineOf(c)}: a category of another world.`);
-  });
-  for (const tab of Object.keys(worlds) as Tab[]) {
-    const mine = picked.filter((c): c is ExploreCategory => !!c && c.tab === tab);
-    if (!mine.some((c) => c.scope === ALL_WORLDS)) out.push(`${TAB_NAME[tab]}: pick one All worlds category.`);
-    const tiled = worlds[tab]!.filter((w) => scopeOf(tab, w)?.tile);
-    if (tiled.length && !mine.some((c) => tiled.includes(c.scope)))
-      out.push(`${TAB_NAME[tab]}: pick one ${tiled.map((w) => scopeLabel(tab, w)).join(' or ')} category.`);
   }
   return out;
 }
+
+/** Tabs the item is on with no category yet: it shows in no titled row there (a note, not a rule). */
+export const tabsWithoutCategory = (pillar: Tab, catalog: Json | null | undefined, all: readonly ExploreCategory[]) =>
+  (Object.keys(itemWorlds(pillar, catalog)) as Tab[]).filter(
+    (tab) => !categoryIdsOf(catalog).some((id) => all.find((c) => c.id === id)?.tab === tab),
+  );
+
+/** The item's main category on a tab: the first one linked there. */
+export const mainOn = (tab: Tab, ids: readonly string[], all: readonly ExploreCategory[]) =>
+  ids.find((id) => all.find((c) => c.id === id)?.tab === tab);
 
 /** "Quiz › Laughs › Guess my answer · Quiz › All worlds › Easy start", for the list's Placement column. */
 export const placementText = (ids: readonly string[], all: readonly ExploreCategory[]) =>
