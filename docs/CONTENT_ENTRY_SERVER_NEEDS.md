@@ -606,3 +606,31 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
 - **Re-entry (owner, 7 Dec):** everything is re-entered from `Thirdwheel_DataEntry_v2.zip` once the
   Categories screen, the Placement block and the Slots fields are live, since every item's category
   lines would otherwise stop the import.
+
+**Panel, built against the mock (7 Dec, branch `feature/explore-categories`, not merged):**
+- **Owner, 7 Dec:** the panel only adds the categories and the linking; the data-entry team enters
+  and links the content by hand. No import of the content pack (`category_list` and `categories`
+  lines are not read).
+- **Content › Categories** (nav, read: `content.read`, changes: `content.edit`): tabs Quiz, Play, Do;
+  a world picker (All worlds first; worlds without a tile say so); add (name 1 to 32, unique in its
+  tab and world, any letter case); rename; move up and down; Active switch; delete only when empty,
+  else "switch it off" instead. Each row: item count and its state in the app ("Empty, hidden in app",
+  "Nothing live yet, hidden in app", "Switched off, hidden in app", or "Shows (N live)"). Open a row to
+  see its items, link to each, and Remove one (saves that item's draft without it).
+- **On every item** (step 3 of New item, and the Catalog tab › Explore categories): per tab the item
+  is on, a list for its own world and one for All worlds (switched-off ones are hidden unless already
+  linked). The first ticked on a tab is its main one there ("Make main" moves another first). Missing
+  or wrong picks are listed, not blocking: "Quiz: pick one All worlds category.", "… a category of
+  another world." On Do, Nights in is a Do game's own world.
+- **Content list:** a Placement column ("Quiz › Laughs › Guess my answer · …") and an Explore category filter.
+- **Contract the panel uses (to confirm with the server):**
+  - `GET admin/content/categories` → `{ items: [{ id, tab, scope, name, order, active, itemCount, liveCount }] }`
+    (`scope`: a world id or `all`; `itemCount`: items linked in draft or live; `liveCount`: live, not unpublished).
+  - `POST admin/content/categories` `{ tab, scope, name }` → 201 the category; 409 `CATEGORY_NAME_TAKEN`; 400 for a bad tab, scope or name.
+  - `PATCH admin/content/categories/:id` `{ name?, active? }` → the category.
+  - `PUT admin/content/categories/order` `{ tab, scope, ids }` (every category of that tab and scope, once) → `{ items }`.
+  - `DELETE admin/content/categories/:id` → 204; 409 `CATEGORY_NOT_EMPTY` when items are linked.
+  - Items: `catalog.categories: string[]` (ids, at most 24, each once; first of a tab = main), saved
+    with the draft and live on approval. List: `GET admin/content?categoryId=` and `categories` on each row.
+  - A server without these answers 404: the screens say the categories wait for the server.
+

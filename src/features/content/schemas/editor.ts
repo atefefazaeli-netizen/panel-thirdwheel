@@ -150,6 +150,8 @@ export const catalogFormSchema = z.object({
   occasion: z.enum(RANK_TAGS.occasion).nullable(),
   /** The app's onboarding interests or whole groups (owner, 2 Dec): Explore ranks the item higher for couples who picked them. */
   interests: z.array(z.string().trim().min(1).max(40)).max(12, 'At most 12 interests.'),
+  /** Explore categories (owner, 7 Dec), by id; the first of a tab is the main one there. */
+  categories: z.array(z.string()).max(24, 'At most 24 categories.'),
   /** How it works (owner, 2 Dec): up to 3 one-line steps the detail page shows; empty = the template's own. */
   howItWorks: z
     .array(
@@ -372,6 +374,7 @@ const STEP_KEYS = ['title', 'body', 'minutes', 'swapAt', 'lead', 'swap'];
 const CATALOG_KEYS = [
   'occasion',
   'interests',
+  'categories',
   'howItWorks',
   'skin',
   'time',
@@ -507,6 +510,7 @@ export function snapshotToForm(
         ? (c.occasion as CatalogForm['occasion'])
         : null,
       interests: strs(c.interests),
+      categories: strs(c.categories),
       howItWorks: strs(c.howItWorks),
       skin: c.skin === 'light' ? 'light' : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
@@ -566,6 +570,8 @@ export function formToSnapshot(
   put(catalog, bc, 'sensitive', true, !c.sensitive);
   put(catalog, bc, 'occasion', c.occasion, !c.occasion);
   put(catalog, bc, 'interests', c.interests, c.interests.length === 0);
+  const cats = c.categories ?? [];
+  put(catalog, bc, 'categories', cats, cats.length === 0);
   const how = (c.howItWorks ?? []).map((x) => x.trim()).filter(Boolean);
   put(catalog, bc, 'howItWorks', how, how.length === 0);
   put(catalog, bc, 'skin', c.skin, !c.skin);

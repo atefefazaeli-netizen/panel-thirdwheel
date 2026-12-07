@@ -8,7 +8,8 @@ import { errorMessage } from '@/lib/api';
 import { cleanSearch } from '@/lib/search';
 import { useQueryClient } from '@tanstack/react-query';
 import { contentApi } from '../api/content-api';
-import { contentKeys, useContentFacets, useContentList } from '../api/queries';
+import { contentKeys, useCategories, useContentFacets, useContentList } from '../api/queries';
+import { lineOf } from '../lib/categories';
 import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
 import { contentColumns } from '../components/content-columns';
 import { RecipeOrderDialog } from '../components/recipe-order-dialog';
@@ -32,6 +33,7 @@ export function ContentListPage() {
     limit,
   });
   const facets = useContentFacets();
+  const cats = useCategories();
 
   const set = (patch: Partial<ContentSearch>, resetPage = true) =>
     navigate({
@@ -53,6 +55,13 @@ export function ContentListPage() {
       value: search.category ? [search.category] : [],
       onChange: (v) => set({ category: v[0] }),
       options: (facets.data?.categories ?? []).map((c) => ({ value: c, label: categoryLabel(c) })),
+    },
+    {
+      id: 'categoryId',
+      title: 'Explore category',
+      value: search.categoryId ? [search.categoryId] : [],
+      onChange: (v) => set({ categoryId: v[0] }),
+      options: (cats.data ?? []).map((c) => ({ value: c.id, label: lineOf(c) })),
     },
     {
       id: 'type',
@@ -126,6 +135,9 @@ export function ContentListPage() {
           <>
             <Button variant="link" size="sm" asChild>
               <Link to="/content/limits">Limits report</Link>
+            </Button>
+            <Button variant="link" size="sm" asChild>
+              <Link to="/content/categories">Categories</Link>
             </Button>
             <Button variant="link" size="sm" onClick={() => set({ q: 'TEST' })}>
               Test items

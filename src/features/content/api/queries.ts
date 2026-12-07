@@ -4,6 +4,8 @@ import { contentApi } from './content-api';
 import { ApiError } from '@/lib/api/errors';
 import { withoutDroppedAdvice } from '../lib/limits';
 import { RECIPE_QUERY } from '../lib/recipe-order';
+import type { ExploreCategory } from '../lib/categories';
+import type { Tab } from '../lib/entry';
 import type {
   ContentImportItem,
   ContentItem,
@@ -25,6 +27,7 @@ export const contentKeys = {
   versions: (id: string) => [...contentKeys.item(id), 'versions'] as const,
   version: (id: string, v: number) => [...contentKeys.item(id), 'versions', v] as const,
   changes: (id: string, page: number) => [...contentKeys.item(id), 'changes', page] as const,
+  categories: () => [...contentKeys.all, 'categories'] as const,
 };
 
 export const useContentList = (q: ContentListQuery) =>
@@ -217,3 +220,43 @@ export function useImportCheck() {
     meta: { silent: true },
   });
 }
+
+/**
+ * Explore categories (owner, 7 Dec), every tab and scope, in order. A server without them answers 404:
+ * the screens then say the categories wait for the server.
+ */
+export const useCategories = () =>
+  useQuery({
+    queryKey: contentKeys.categories(),
+    queryFn: async () => (await contentApi.categories()).items,
+    staleTime: 30_000,
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+  });
+
+function useCategoryWrite<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    meta: { silent: true },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: contentKeys.categories() });
+      void qc.invalidateQueries({ queryKey: contentKeys.lists() });
+    },
+  });
+}
+export const useCreateCategory = () =>
+  useCategoryWrite((v: { tab: Tab; scope: string; name: string }) => contentApi.createCategory(v));
+export const useUpdateCategory = () =>
+  useCategoryWrite((v: { id: string; name?: string; active?: boolean }) =>
+    contentApi.updateCategory(v.id, {
+      ...(v.name !== undefined ? { name: v.name } : {}),
+      ...(v.active !== undefined ? { active: v.active } : {}),
+    }),
+  );
+export const useOrderCategories = () =>
+  useCategoryWrite((v: { tab: Tab; scope: string; ids: string[] }) =>
+    contentApi.orderCategories(v.tab, v.scope, v.ids),
+  );
+export const useDeleteCategory = () => useCategoryWrite((id: string) => contentApi.deleteCategory(id));
+
+export type { ExploreCategory };

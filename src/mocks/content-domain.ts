@@ -307,6 +307,16 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   ) {
     out.push("catalog.interests: up to 12 of the app's interests or interest groups");
   }
+  // Owner, 7 Dec (requested of the server): the Explore categories the item is linked to, by id.
+  if (
+    c.categories !== undefined &&
+    (!Array.isArray(c.categories) ||
+      c.categories.length > 24 ||
+      new Set(c.categories).size !== c.categories.length ||
+      !c.categories.every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(x)))
+  ) {
+    out.push('catalog.categories: up to 24 category ids, each once');
+  }
   // Owner, 1 Dec (ADMIN_API.md › Content order): the content team's recipe order.
   if (
     c.order !== undefined &&

@@ -38,6 +38,15 @@ import { emitMockEvent } from '../events';
 import { guard, type MockActor } from '../session';
 import { apiError, badRequest, nowIso, p, paginate, readJson } from '../utils';
 import interestsData from '../data/content-interests.json';
+import { categoryId, type StoredCategory } from '../data/content-categories';
+import {
+  ALL_WORLDS,
+  categoryIdsOf,
+  categoryNameProblem,
+  scopeOf,
+  type ExploreCategory,
+} from '@/features/content/lib/categories';
+import { TABS, type Tab } from '@/features/content/lib/entry';
 
 const actorOf = (me: MockActor): Actor => ({
   id: me.userId,
@@ -67,9 +76,26 @@ function summary(i: StoredItem): ContentSummary {
     needsReview: !!i.provenance?.needsReview.length,
     held: !!heldMatchOf(c),
     limitBlocks: i.draft ? limitsOf(i).issues.filter((x) => x.blocksApprove).length : 0,
+    categories: categoryIdsOf(c),
     updatedAt: i.updatedAt,
   };
 }
+
+/** A category with its counts: items linked (draft or live), and live items the app can show. */
+function categoryView(cat: StoredCategory): ExploreCategory {
+  let itemCount = 0;
+  let liveCount = 0;
+  for (const i of db().content.items.values()) {
+    if (categoryIdsOf(currentSnapshot(i)?.catalog).includes(cat.id)) itemCount += 1;
+    if (!i.retired && i.live && categoryIdsOf(i.live.catalog).includes(cat.id)) liveCount += 1;
+  }
+  const { createdAt: _c, updatedAt: _u, ...rest } = cat;
+  return { ...rest, itemCount, liveCount };
+}
+const categoryList = () =>
+  [...db().content.categories.values()]
+    .sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab) || a.scope.localeCompare(b.scope) || a.order - b.order)
+    .map(categoryView);
 
 /** The API view: the stored item without the server-only revision field, plus computed fields. */
 const view = ({ liveRevision: _r, ...rest }: StoredItem): ContentItem => ({
@@ -220,6 +246,7 @@ export const contentHandlers = [
           if (q.get('type') && s.type !== q.get('type')) return false;
           if (q.get('only') && s.only !== q.get('only')) return false;
           if (q.get('sub') && s.sub !== q.get('sub')) return false;
+          if (q.get('categoryId') && !s.categories?.includes(q.get('categoryId')!)) return false;
           if (q.get('needsReview') && String(s.needsReview) !== q.get('needsReview')) return false;
           if (state === 'retired' && !i.retired) return false;
           if (state === 'live' && (i.retired || i.liveVersion === 0)) return false;
@@ -241,6 +268,112 @@ export const contentHandlers = [
         )
         .map(summary);
       return HttpResponse.json(paginate(rows, url));
+    }),
+  ),
+
+  // Explore categories (owner, 7 Dec), requested of the server: the mock stands in until it ships.
+  http.get(p('admin/content/categories'), ({ request }) =>
+    guard(request, 'content.read', () => HttpResponse.json({ items: categoryList() })),
+  ),
+  http.post(p('admin/content/categories'), ({ request }) =>
+    guard(request, 'content.edit', async (me) => {
+      const body = await readJson<{ tab?: unknown; scope?: unknown; name?: unknown }>(request);
+      const tab = TABS.find((t) => t === body.tab);
+      if (!tab) return badRequest('tab: quiz, play or do');
+      const scope = typeof body.scope === 'string' ? body.scope : '';
+      if (!scopeOf(tab, scope)) return badRequest(`scope: a ${tab} world or "${ALL_WORLDS}"`);
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const all = categoryList();
+      const problem = categoryNameProblem(name, tab, scope, all);
+      if (problem)
+        return problem.includes('already has')
+          ? apiError(409, problem, 'CATEGORY_NAME_TAKEN')
+          : badRequest(`name: ${problem}`);
+      const at = nowIso();
+      const order = all.filter((c) => c.tab === tab && c.scope === scope).length;
+      const cat: StoredCategory = {
+        id: categoryId(),
+        tab,
+        scope,
+        name,
+        order,
+        active: true,
+        createdAt: at,
+        updatedAt: at,
+      };
+      db().content.categories.set(cat.id, cat);
+      recordAudit(me, 'content.category_create', `category:${cat.id}`, { tab, scope, name });
+      return HttpResponse.json(categoryView(cat), { status: 201 });
+    }),
+  ),
+  http.put(p('admin/content/categories/order'), ({ request }) =>
+    guard(request, 'content.edit', async (me) => {
+      const body = await readJson<{ tab?: unknown; scope?: unknown; ids?: unknown }>(request);
+      const tab = TABS.find((t) => t === body.tab) as Tab | undefined;
+      const scope = typeof body.scope === 'string' ? body.scope : '';
+      const mine = [...db().content.categories.values()].filter((c) => c.tab === tab && c.scope === scope);
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      if (
+        !tab ||
+        ids.length !== mine.length ||
+        new Set(ids).size !== ids.length ||
+        !mine.every((c) => ids.includes(c.id))
+      )
+        return badRequest('ids: every category of this tab and scope, once each');
+      const at = nowIso();
+      ids.forEach((id, order) => {
+        const c = db().content.categories.get(id)!;
+        db().content.categories.set(id, { ...c, order, updatedAt: at });
+      });
+      recordAudit(me, 'content.category_order', `categories:${tab}:${scope}`, { ids });
+      return HttpResponse.json({ items: categoryList() });
+    }),
+  ),
+  http.patch(p('admin/content/categories/:id'), ({ request, params }) =>
+    guard(request, 'content.edit', async (me) => {
+      const cat = db().content.categories.get(String(params.id));
+      if (!cat) return apiError(404, 'No such category.', 'CATEGORY_NOT_FOUND');
+      const body = await readJson<{ name?: unknown; active?: unknown }>(request);
+      const next = { ...cat, updatedAt: nowIso() };
+      if (body.name !== undefined) {
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const problem = categoryNameProblem(name, cat.tab, cat.scope, categoryList(), cat.id);
+        if (problem)
+          return problem.includes('already has')
+            ? apiError(409, problem, 'CATEGORY_NAME_TAKEN')
+            : badRequest(`name: ${problem}`);
+        next.name = name;
+      }
+      if (body.active !== undefined) {
+        if (typeof body.active !== 'boolean') return badRequest('active: true or false');
+        next.active = body.active;
+      }
+      db().content.categories.set(cat.id, next);
+      recordAudit(me, 'content.category_update', `category:${cat.id}`, {
+        ...(body.name !== undefined ? { name: next.name } : {}),
+        ...(body.active !== undefined ? { active: next.active } : {}),
+      });
+      return HttpResponse.json(categoryView(next));
+    }),
+  ),
+  http.delete(p('admin/content/categories/:id'), ({ request, params }) =>
+    guard(request, 'content.edit', (me) => {
+      const cat = db().content.categories.get(String(params.id));
+      if (!cat) return apiError(404, 'No such category.', 'CATEGORY_NOT_FOUND');
+      const { itemCount } = categoryView(cat);
+      if (itemCount)
+        return apiError(
+          409,
+          `“${cat.name}” has ${itemCount} item${itemCount === 1 ? '' : 's'}: remove them from it first, or switch it off.`,
+          'CATEGORY_NOT_EMPTY',
+        );
+      db().content.categories.delete(cat.id);
+      const rest = [...db().content.categories.values()]
+        .filter((c) => c.tab === cat.tab && c.scope === cat.scope)
+        .sort((a, b) => a.order - b.order);
+      rest.forEach((c, order) => db().content.categories.set(c.id, { ...c, order }));
+      recordAudit(me, 'content.category_delete', `category:${cat.id}`, { name: cat.name });
+      return new HttpResponse(null, { status: 204 });
     }),
   ),
 

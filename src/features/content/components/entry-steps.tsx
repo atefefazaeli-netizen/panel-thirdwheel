@@ -447,6 +447,7 @@ export function PlacementStep({
   onChange,
   where,
   onWhere,
+  children,
 }: {
   et: EntryTemplate;
   skin: Skin;
@@ -454,6 +455,8 @@ export function PlacementStep({
   onChange: (p: PlacementChoice) => void;
   where: WhereValue[];
   onWhere: (w: WhereValue[]) => void;
+  /** Explore categories (owner, 7 Dec), under the tabs and worlds they follow. */
+  children?: React.ReactNode;
 }) {
   const home = storedHome(et);
   // The home tab and every tab that starts switched on (Card deck: Play) start open.
@@ -624,6 +627,16 @@ export function PlacementStep({
         </div>
         <p className="text-xs text-muted-foreground">Only the places this template can be played are offered.</p>
       </div>
+      {children && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold">Explore categories</p>
+          <p className="text-xs text-muted-foreground">
+            On every tab the item is on: one category in its world and one in All worlds. The first picked on a tab is
+            its main category there.
+          </p>
+          {children}
+        </div>
+      )}
     </Step>
   );
 }

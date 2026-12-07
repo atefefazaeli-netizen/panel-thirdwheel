@@ -191,6 +191,8 @@ export interface ContentSummary {
   held: boolean;
   /** Content limits that would refuse approving the current draft (0 without a draft). */
   limitBlocks?: number;
+  /** Explore category ids of the same snapshot as the title (owner, 7 Dec). Absent until the server sends it. */
+  categories?: string[];
   updatedAt: string;
 }
 
@@ -296,6 +298,8 @@ export interface ContentListQuery {
   only?: string;
   /** Exact catalog.sub (requested from the server, 1 Dec). */
   sub?: string;
+  /** Items linked to this Explore category (owner, 7 Dec). */
+  categoryId?: string;
   needsReview?: 'true' | 'false';
   page?: number;
   limit?: number;

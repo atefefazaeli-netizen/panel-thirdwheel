@@ -1,0 +1,148 @@
+// Explore categories on an item (owner, 7 Dec): on every tab the item is on, the categories of its own
+// world and of All worlds. The first picked on a tab is its main category there. Stored as ids in
+// `catalog.categories`; a change goes live on approval like any other.
+import { Link } from '@tanstack/react-router';
+import { StarIcon } from 'lucide-react';
+import { useFormContext, useWatch } from 'react-hook-form';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ApiError } from '@/lib/api/errors';
+import { useCategories } from '../api/queries';
+import {
+  ALL_WORLDS,
+  itemWorlds,
+  placementProblems,
+  scopeLabel,
+  scopeOf,
+  TAB_NAME,
+  type ExploreCategory,
+} from '../lib/categories';
+import type { Tab } from '../lib/entry';
+import type { EditorValues } from '../schemas/editor';
+
+export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; disabled?: boolean }) {
+  const { control, setValue } = useFormContext<EditorValues>();
+  const [category, alsoPillars, alsoIn, only, picked] = useWatch({
+    control,
+    name: ['catalog.category', 'catalog.alsoPillars', 'catalog.alsoIn', 'catalog.only', 'catalog.categories'],
+  });
+  const list = useCategories();
+  const all = list.data ?? [];
+  const ids = picked ?? [];
+  const catalog = { category, alsoPillars, alsoIn, only, categories: ids };
+  const worlds = itemWorlds(pillar, catalog);
+  const tabs = (Object.keys(worlds) as Tab[]).sort(
+    (a, b) => ['quiz', 'play', 'do'].indexOf(a) - ['quiz', 'play', 'do'].indexOf(b),
+  );
+  const write = (next: string[]) => setValue('catalog.categories', next, { shouldDirty: true, shouldValidate: true });
+  const toggle = (id: string, on: boolean) => write(on ? [...ids, id] : ids.filter((x) => x !== id));
+  const makeMain = (c: ExploreCategory) => {
+    const firstOfTab = ids.findIndex((id) => all.find((x) => x.id === id)?.tab === c.tab);
+    const rest = ids.filter((x) => x !== c.id);
+    rest.splice(Math.max(0, Math.min(firstOfTab, rest.length)), 0, c.id);
+    write(rest);
+  };
+  const mainOf = (tab: Tab) => ids.find((id) => all.find((x) => x.id === id)?.tab === tab);
+
+  if (list.error instanceof ApiError && list.error.status === 404)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Explore categories wait for the server update. Until then the item shows by its world, as today.
+      </p>
+    );
+  if (list.isPending) return <p className="text-sm text-muted-foreground">Loading the categories…</p>;
+  if (list.error) return <p className="text-sm text-destructive">Couldn’t load the categories.</p>;
+  if (!tabs.length)
+    return <p className="text-sm text-muted-foreground">Pick where the item shows first: its categories follow.</p>;
+
+  const problems = placementProblems(pillar, catalog, all);
+  const group = (tab: Tab, scope: string) => {
+    const options = all
+      .filter((c) => c.tab === tab && c.scope === scope && (c.active || ids.includes(c.id)))
+      .sort((a, b) => a.order - b.order);
+    const label = `${TAB_NAME[tab]} › ${scopeLabel(tab, scope)}`;
+    return (
+      <fieldset key={`${tab}-${scope}`} className="flex flex-col gap-1.5">
+        <legend className="mb-1 text-sm font-medium">
+          {scope === ALL_WORLDS ? 'All worlds' : `In ${scopeLabel(tab, scope)}`}
+        </legend>
+        {options.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No categories in {label} yet.{' '}
+            <Link
+              to="/content/categories"
+              search={{ tab, scope }}
+              className="underline underline-offset-2"
+              target="_blank"
+            >
+              Add them on Categories
+            </Link>
+            .
+          </p>
+        ) : (
+          <div role="group" aria-label={label} className="flex flex-col gap-1">
+            {options.map((c) => {
+              const on = ids.includes(c.id);
+              const main = mainOf(tab) === c.id;
+              return (
+                <div key={c.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    id={`cat-pick-${c.id}`}
+                    checked={on}
+                    disabled={disabled}
+                    onCheckedChange={(v) => toggle(c.id, v === true)}
+                    aria-label={`${label} › ${c.name}`}
+                  />
+                  <label htmlFor={`cat-pick-${c.id}`} className="cursor-pointer">
+                    {c.name}
+                  </label>
+                  {!c.active && (
+                    <Badge variant="outline" className="text-muted-foreground">
+                      Switched off
+                    </Badge>
+                  )}
+                  {main && <Badge variant="secondary">Main on {TAB_NAME[tab]}</Badge>}
+                  {on && !main && !disabled && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => makeMain(c)}
+                      aria-label={`Make ${c.name} the main category on ${TAB_NAME[tab]}`}
+                    >
+                      <StarIcon />
+                      Make main
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="categories-field">
+      {tabs.map((tab) => (
+        <div key={tab} className="flex flex-col gap-3 rounded-lg border p-3">
+          <p className="text-sm font-semibold">{TAB_NAME[tab]}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {worlds[tab]!.filter((w) => scopeOf(tab, w)?.tile).map((w) => group(tab, w))}
+            {group(tab, ALL_WORLDS)}
+          </div>
+        </div>
+      ))}
+      {problems.length > 0 && (
+        <ul aria-label="Category problems" className="list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

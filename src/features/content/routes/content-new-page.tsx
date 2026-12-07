@@ -19,6 +19,7 @@ import { useCan } from '@/stores/session';
 import { contentApi } from '../api/content-api';
 import { contentKeys, useContentLimits, useCreateContent } from '../api/queries';
 import { AppPreview } from '../components/app-preview';
+import { CategoriesField } from '../components/categories-field';
 import { ContentImageField } from '../components/content-image-field';
 import {
   Fixed,
@@ -259,14 +260,9 @@ function EntryForm({
     <Form {...form}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <PlacementStep
-            et={et}
-            skin={skin}
-            value={placement}
-            onChange={setPlacement}
-            where={where}
-            onWhere={setWhere}
-          />
+          <PlacementStep et={et} skin={skin} value={placement} onChange={setPlacement} where={where} onWhere={setWhere}>
+            <CategoriesField pillar={pillar} />
+          </PlacementStep>
           <WhoStep
             et={et}
             skin={skin}

@@ -6,6 +6,8 @@ export const contentSearchSchema = z.object({
   q: optionalString,
   state: optionalEnum(['live', 'editing', 'in_review', 'changes_requested', 'retired']),
   category: optionalString,
+  /** An Explore category's id (owner, 7 Dec). */
+  categoryId: optionalString,
   type: optionalString,
   only: optionalEnum(['spicy', 'kids', 'ld', 'opt-in']),
   /** "true": only items whose live content needs clinical review (seeded provenance). */
@@ -20,6 +22,12 @@ export const reviewSearchSchema = z.object({
   id: optionalString,
   source: z.enum(REVIEW_SOURCES).optional().catch(undefined),
   ...pageSearch,
+});
+
+/** Categories screen (owner, 7 Dec): the tab and the world (scope) on show. */
+export const categoriesSearchSchema = z.object({
+  tab: optionalEnum(['quiz', 'play', 'do']),
+  scope: optionalString,
 });
 
 export const itemSearchSchema = z.object({
