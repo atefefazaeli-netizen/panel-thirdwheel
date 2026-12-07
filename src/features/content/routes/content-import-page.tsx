@@ -85,6 +85,8 @@ function ImportScreen() {
   const run = useImportContent();
   const check = useImportCheck();
   const upload = useUploadContentImage();
+  const [progress, setProgress] = React.useState<string | null>(null);
+  const [noPicture, setNoPicture] = React.useState<string[]>([]);
   const limits = useContentLimits();
   const interests = useContentInterests();
   const cats = useCategories();
@@ -143,8 +145,11 @@ function ImportScreen() {
       const inScope = now.filter((c) => c.tab === tab && c.scope === scope).sort((a, b) => a.order - b.order);
       const listed = list.filter((l) => l.tab === tab && l.scope === scope).map((l) => findCategory(now, l)!.id);
       const ids = [...listed, ...inScope.map((c) => c.id).filter((id) => !listed.includes(id))];
-      if (ids.join() !== inScope.map((c) => c.id).join())
-        now = (await contentApi.orderCategories(tab, scope, ids)).items;
+      // The server answers with this tab and scope only: keep the others.
+      if (ids.join() !== inScope.map((c) => c.id).join()) {
+        const ordered = (await contentApi.orderCategories(tab, scope, ids)).items;
+        now = [...now.filter((c) => !(c.tab === tab && c.scope === scope)), ...ordered];
+      }
     }
     void qc.invalidateQueries({ queryKey: contentKeys.categories() });
     return now;
@@ -167,7 +172,8 @@ function ImportScreen() {
         r.results.map(async (res, i) => {
           if (res.status !== 'updated') return;
           try {
-            if (isUnchanged(items[i]!, await contentApi.get(res.id), !!imageFor(valid[i]!))) unchanged.add(i);
+            if (isUnchanged(items[i]!, await contentApi.get(res.id, { waitOnRateLimit: true }), !!imageFor(valid[i]!)))
+              unchanged.add(i);
           } catch {
             // Can't read it: treat it as changed, so nothing is skipped silently.
           }
@@ -207,22 +213,30 @@ function ImportScreen() {
     setBusy(true);
     try {
       const list = await loadCategories();
-      // Pictures go up only now, for the items that are imported.
+      // Pictures go up only now, for the items that are imported, one at a time: the server takes
+      // 30 a minute, so a long file waits its turn instead of losing pictures.
       const noImage: string[] = [];
-      const items = await Promise.all(
-        going.map(async (r) => {
-          const item = outgoing(r, list);
-          const file = imageFor(r);
-          if (!file) return item;
-          try {
-            const photo = photoPath(await upload.mutateAsync(file));
-            return photo ? { ...item, catalog: { ...item.catalog, photo } } : item;
-          } catch {
-            noImage.push(r.code ?? r.id);
-            return item;
-          }
-        }),
-      );
+      const items: ContentImportItem[] = [];
+      const withFile = going.filter((r) => imageFor(r)).length;
+      let sent = 0;
+      for (const r of going) {
+        const item = outgoing(r, list);
+        const file = imageFor(r);
+        if (!file) {
+          items.push(item);
+          continue;
+        }
+        setProgress(`Uploading pictures: ${++sent} of ${withFile}…`);
+        try {
+          const photo = photoPath(await upload.mutateAsync(file));
+          items.push(photo ? { ...item, catalog: { ...item.catalog, photo } } : item);
+        } catch {
+          noImage.push(r.code ?? r.id);
+          items.push(item);
+        }
+      }
+      setProgress('Importing…');
+      setNoPicture(noImage);
       const r = await run.mutateAsync({ items, note: note || undefined });
       setResult(r);
       setChecked(null);
@@ -232,6 +246,7 @@ function ImportScreen() {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   });
 
@@ -451,7 +466,7 @@ function ImportScreen() {
                     disabled={!server || going.length === 0 || busy || matches.isFetching || blocking.length > 0}
                   >
                     <UploadIcon />
-                    {busy ? 'Importing…' : `Import ${going.length || ''} as drafts in review`}
+                    {busy ? (progress ?? 'Importing…') : `Import ${going.length || ''} as drafts in review`}
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -473,6 +488,12 @@ function ImportScreen() {
                     <StatusBadge status="pending" label={`${result.updated.length} updated`} />
                     <StatusBadge status="failed" label={`${result.rejected.length} rejected`} />
                   </div>
+                  {noPicture.length > 0 && (
+                    <p className="mt-2 text-sm text-destructive">
+                      Imported without its picture (the upload failed): {noPicture.join(', ')}. Add it on the item, or
+                      choose the pictures and import the file again: those items update.
+                    </p>
+                  )}
                   <ul className="mt-2 flex flex-col gap-1" aria-label="Import results">
                     {result.results.map((r, i) => (
                       <li key={`${r.id}-${i}`} className="flex flex-wrap items-baseline gap-2">

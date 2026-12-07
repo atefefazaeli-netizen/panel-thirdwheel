@@ -60,11 +60,14 @@ export const useCodeMatches = (codes: readonly string[]) =>
     enabled: codes.length > 0,
     staleTime: 0,
     queryFn: async () => {
+      // The whole list, 100 a page, matched here: a few reads for a 195-item file instead of one per
+      // code, which the server's rate limit (120 a minute) would slow to minutes.
+      const want = new Set(codes);
       const out: Record<string, string> = {};
-      for (const code of new Set(codes)) {
-        const res = await contentApi.list({ q: code, limit: 20, page: 1 });
-        const hit = res.items.find((r) => r.code === code);
-        if (hit) out[code] = hit.id;
+      for (let page = 1; ; page++) {
+        const res = await contentApi.list({ limit: 100, page }, { waitOnRateLimit: true });
+        for (const r of res.items) if (r.code && want.has(r.code)) out[r.code] = r.id;
+        if (page >= res.meta.totalPages || res.items.length === 0 || Object.keys(out).length === want.size) break;
       }
       return out;
     },

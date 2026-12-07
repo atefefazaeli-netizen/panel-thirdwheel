@@ -31,6 +31,27 @@ export interface RequestOptions {
   /** `blob` for files (support screenshots). */
   responseType?: 'json' | 'blob';
   timeoutMs?: number;
+  /**
+   * On 429, wait as long as the server says (`retryAt` or `Retry-After`, else a short backoff) and
+   * send the same request again, up to 4 times and about a minute each. For long runs such as the
+   * data-entry import, where the server's rate limits are expected. A 429 is refused before the
+   * route runs, and writes keep their Idempotency-Key, so a retry never applies a change twice.
+   */
+  waitOnRateLimit?: boolean;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** How long a 429 asks to wait, in ms (500 ms to 65 s). */
+function rateLimitWait(r: RawResult, attempt: number): number {
+  const retryAt = (r.body as ApiErrorBody | undefined)?.retryAt;
+  const at = typeof retryAt === 'number' ? retryAt : retryAt ? Date.parse(retryAt) : NaN;
+  const ms = Number.isFinite(at)
+    ? at - Date.now()
+    : r.retryAfter != null && Number.isFinite(r.retryAfter)
+      ? r.retryAfter * 1000
+      : 2000 * 2 ** attempt;
+  return Math.min(65_000, Math.max(500, ms));
 }
 
 /** `GET staff/auth/session` (STAFF_API.md §2). */
@@ -236,6 +257,10 @@ export async function request<T>(method: Method, path: string, opts: RequestOpti
     MUTATING.has(method) && opts.idempotencyKey !== false ? opts.idempotencyKey || newIdempotencyKey() : null;
 
   let r = await send(method, path, opts, idemKey);
+  for (let attempt = 0; opts.waitOnRateLimit && r.status === 429 && attempt < 4; attempt++) {
+    await sleep(rateLimitWait(r, attempt));
+    r = await send(method, path, opts, idemKey);
+  }
 
   if (auth && r.status === 401) {
     // The cookie expired or was revoked, or another tab signed out: ask the API once for all callers.

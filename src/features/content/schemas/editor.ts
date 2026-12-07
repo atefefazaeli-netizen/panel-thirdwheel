@@ -56,7 +56,7 @@ export const AUDIENCE_HELP =
   'Who can see it. Two women or Two men shows only to couples whose genders both match; All couples shows to everyone.';
 /** Owner, 30 Nov: the Warm-up world (Quiz and Play) lists items through `catalog.alsoIn`. */
 export const WARM_UP = 'warm-up';
-export const WARM_UP_HELP = 'Shows in Warm-up for couples together under 6 months. It stays in its own world too.';
+export const WARM_UP_HELP = 'Shows in Warm-up for couples together 0 to 1 year. It stays in its own world too.';
 export const PLAY_VALUES = ['one-phone', 'two-phones'] as const;
 export const HOW_YOU_PLAY = ['One phone', 'Two phones'] as const;
 

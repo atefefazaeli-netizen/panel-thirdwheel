@@ -422,7 +422,7 @@ describe('content entry flow (owner, 27 Nov)', () => {
     renderRoute('/content/new?template=pick-one&skin=light', { roles: ['content_editor'] });
     const warm = await screen.findByRole('switch', { name: 'Also in Warm-up' });
     expect(
-      screen.getByText('Shows in Warm-up for couples together under 6 months. It stays in its own world too.'),
+      screen.getByText('Shows in Warm-up for couples together 0 to 1 year. It stays in its own world too.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Would You Rather' }));
     await user.click(warm);

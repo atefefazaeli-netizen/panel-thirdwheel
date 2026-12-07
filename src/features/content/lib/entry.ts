@@ -130,7 +130,7 @@ export const PLAY_WORLDS: readonly World[] = QUIZ_WORLDS.filter((w) => w.id !== 
 }));
 
 /**
- * Owner, 30 Nov: Warm-up, first on Quiz and Play, only for couples together under 6 months. An item
+ * Owner, 30 Nov: Warm-up, first on Quiz and Play, only for couples together 0 to 1 year (owner, 7 Dec; was under 6 months). An item
  * joins it through `catalog.alsoIn` and stays in its own world too (the "Also in Warm-up" switch).
  */
 export const WARM_UP_WORLD: World = { id: 'warm-up', label: 'Warm-up', cats: [] };
@@ -401,7 +401,7 @@ export function placementProblems(t: EntryTemplate, skin: Skin, p: PlacementChoi
   }
   if (!cat.category && !playOnly(t, p))
     out.push(
-      `Where it shows: tick at least one ${homeWorlds(t, skin).some((w) => w.cats.length) ? 'category' : 'world'} on ${TAB_LABEL[storedHome(t)]}.`,
+      `Where it shows: tick at least one ${homeWorlds(t, skin).some((w) => w.cats.length) ? 'world or category' : 'world'} on ${TAB_LABEL[storedHome(t)]}.`,
     );
   if (spicyGame(t, skin) && p.extra.play && p.extra.play.world !== SPICY_WORLD.id)
     out.push('Where it shows: on Play, a Spicy game sits in the Spicy world.');

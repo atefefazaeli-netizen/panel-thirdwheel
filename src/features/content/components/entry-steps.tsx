@@ -395,10 +395,18 @@ function WorldBlock({
       </Chip>
     );
   }
+  // Owner, 7 Dec: Explore categories are the rows now, so the world alone is enough (as the v2 import
+  // does); the world's older sub rows stay optional.
+  const inWorld = value.worlds.includes(world.id);
+  const toggleWorld = () =>
+    onChange({ ...value, worlds: inWorld ? value.worlds.filter((w) => w !== world.id) : [...value.worlds, world.id] });
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs font-semibold">{world.label}</p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${world.label} categories`}>
+        <Chip on={inWorld} onClick={toggleWorld}>
+          {world.label}, world only
+        </Chip>
         {world.cats.map((cat) => (
           <Chip key={cat.key} on={value.cats.includes(cat.key)} onClick={() => toggleCat(cat.key)}>
             {cat.label}

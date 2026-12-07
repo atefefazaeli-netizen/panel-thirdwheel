@@ -105,7 +105,7 @@ describe('Explore categories: the screen', () => {
 
     await user.type(screen.getByLabelText('New category in Nights in'), 'Quiet nights');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
-    await waitFor(() => expect(byName('do', 'nights-in', 'Quiet nights').order).toBe(4));
+    await waitFor(() => expect(byName('do', 'nights-in', 'Quiet nights').order).toBe(5));
 
     // Same name twice in one world is refused.
     await user.type(screen.getByLabelText('New category in Nights in'), 'quiet NIGHTS');
@@ -113,7 +113,7 @@ describe('Explore categories: the screen', () => {
     expect(await screen.findByText('Nights in on Do already has “quiet NIGHTS”.')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'Move Quiet nights up' }));
-    await waitFor(() => expect(byName('do', 'nights-in', 'Quiet nights').order).toBe(3));
+    await waitFor(() => expect(byName('do', 'nights-in', 'Quiet nights').order).toBe(4));
 
     await user.click(screen.getByRole('button', { name: 'Rename Quiet nights' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -225,4 +225,90 @@ describe('Explore categories: linking an item', () => {
       byName('do', 'all', 'Who wins?').id,
     ]);
   });
+});
+
+// Server 1d6af56b (owner, 7 Dec): Warm-up items show in their categories to couples 0 to 1 year;
+// Do has a Spicy scope; at most 24 links per item.
+describe('Explore categories: Warm-up, Do › Spicy, 24 links', () => {
+  it('the scopes match the server’s CATEGORY_SCOPES, Warm-up with its note', async () => {
+    const { SCOPES } = await import('../lib/categories');
+    expect(SCOPES.do.map((x) => x.id)).toEqual([
+      'all',
+      'nights-in',
+      'eat-drink',
+      'spicy',
+      'events',
+      'outdoors',
+      'move',
+      'make',
+      'relax',
+      'getaways',
+      'send',
+      'family',
+    ]);
+    for (const tab of ['quiz', 'play'] as const) {
+      const warm = SCOPES[tab].find((x) => x.id === 'warm-up')!;
+      expect(warm).toMatchObject({ tile: true, note: 'Shows only to couples together 0 to 1 year.' });
+    }
+    expect(SCOPES.quiz.find((x) => x.id === 'clear-air')!.tile).toBe(false);
+    expect(SCOPES.play.some((x) => x.id === 'shelf')).toBe(false);
+  });
+
+  it('the Categories screen says who sees Warm-up, and Do › Spicy takes a category', async () => {
+    const user = userEvent.setup();
+    renderRoute('/content/categories?tab=quiz&scope=warm-up', { roles: ['content_editor'] });
+    expect(await screen.findByText('Shows only to couples together 0 to 1 year.')).toBeInTheDocument();
+    expect(screen.queryByText(/never show in a category/)).not.toBeInTheDocument();
+    await expect(
+      contentApi.createCategory({ tab: 'do', scope: 'spicy', name: 'After dark out' }),
+    ).resolves.toMatchObject({
+      tab: 'do',
+      scope: 'spicy',
+    });
+    await user.selectOptions(screen.getByLabelText('World'), 'clear-air');
+    expect(
+      await screen.findByText('Connect again items never show in a category, not even in All worlds.'),
+    ).toBeInTheDocument();
+  });
+
+  it('a Warm-up quiz offers Quiz › Warm-up; ticking stops at 24', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 25 }, (_, i) => `Warm ${i + 1}`);
+    many.forEach((name, order) => {
+      const id = `c${(0xf00 + order).toString(16).padStart(12, '0')}`;
+      const at = new Date().toISOString();
+      db().content.categories.set(id, {
+        id,
+        tab: 'quiz',
+        scope: 'warm-up',
+        name,
+        order,
+        active: true,
+        createdAt: at,
+        updatedAt: at,
+      });
+    });
+    const item = db().content.items.get('guess-my-order')!;
+    const draft = item.draft?.snapshot ?? item.live!;
+    db().content.items.set(item.id, {
+      ...item,
+      live: { ...item.live!, catalog: { ...item.live!.catalog, category: 'warm-up', alsoIn: [], alsoPillars: [] } },
+      draft: item.draft
+        ? {
+            ...item.draft,
+            snapshot: { ...draft, catalog: { ...draft.catalog, category: 'warm-up', alsoIn: [], alsoPillars: [] } },
+          }
+        : null,
+    });
+    renderRoute('/content/guess-my-order?tab=catalog', { roles: ['content_editor'] });
+    const field = await screen.findByTestId('categories-field');
+    expect(within(field).getByText('In Warm-up')).toBeInTheDocument();
+    for (const name of many.slice(0, 24))
+      await user.click(within(field).getByRole('checkbox', { name: `Quiz › Warm-up › ${name}` }));
+    expect(within(field).getByRole('checkbox', { name: 'Quiz › Warm-up › Warm 25' })).toBeDisabled();
+    expect(within(field).getByRole('checkbox', { name: 'Quiz › All worlds › Easy start' })).toBeDisabled();
+    expect(
+      within(field).getByText('24 categories, the most an item can have: untick one to pick another.'),
+    ).toBeInTheDocument();
+  }, 30_000);
 });

@@ -33,6 +33,7 @@ describe('Release 1 data entry: sample test items, tags, removing test items', (
     await user.click(
       await screen.findByRole('button', { name: `Load the sample test items (${SAMPLE_TEST_ITEMS.length})` }),
     );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check against the server' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Check against the server' }));
     const table = await screen.findByRole('table', { name: 'Import preview' });
     expect(await within(table).findAllByText('New item')).toHaveLength(SAMPLE_TEST_ITEMS.length);
