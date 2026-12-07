@@ -141,3 +141,116 @@ describe('Import: categories from the pack (owner, 7 Dec)', () => {
     expect(named('quiz', 'laughs', 'Inside jokes')).toBeUndefined();
   });
 });
+
+// Data entry, 7 Dec: the v2 pack has no `category` on a quiz, Warm-up games and reels as plain lists.
+describe('Import: the v2 pack as it is (data entry, 7 Dec)', () => {
+  const V2_LIST = [
+    { tab: 'Quiz', scope: 'Laughs', name: 'Inside jokes', order: 1 },
+    { tab: 'Quiz', scope: 'Spicy', name: 'After dark', order: 1 },
+    { tab: 'Quiz', scope: 'All worlds', name: 'Feel closer', order: 1 },
+    { tab: 'Play', scope: 'Warm-up', name: 'First steps', order: 1 },
+    { tab: 'Play', scope: 'All worlds', name: 'Easy start', order: 1 },
+  ];
+  const v2quiz = (id: string, world: string, skin: string, categories: string[]) => {
+    const { category: _old, ...q } = quiz(id, categories);
+    return { ...q, world, skin };
+  };
+  const slots = (id: string, world: string, reels: unknown, categories: string[]) => ({
+    id,
+    type: 'game',
+    world,
+    template: 'Slots',
+    skin: 'normal',
+    tabs: ['play'],
+    title: `Slots ${id}`,
+    description: 'A line under the title.',
+    time: '10 min',
+    show_to: { couple_types: ['woman_man', 'two_women', 'two_men'] },
+    content: { reels, reel_labels: ['Who', 'What', 'How long'], result_line: '{1} {2} for {3}' },
+    categories,
+  });
+  const four = (x: string) => ['1', '2', '3', '4'].map((n) => `${x}${n}`);
+
+  it('a quiz sits in its `world` and takes its world’s categories, with no old subcategory', () => {
+    const r = convertDataEntry(
+      pack(
+        [
+          v2quiz('LAU-T60', 'Laughs', 'normal', ['Quiz › Laughs › Inside jokes', 'Quiz › All worlds › Feel closer']),
+          v2quiz('SPI-T61', 'Spicy', 'spicy', ['Quiz › Spicy › After dark']),
+        ],
+        V2_LIST,
+      ),
+      ctx(),
+    );
+    expect(r.blocking).toEqual([]);
+    const [laughs, spicy] = r.rows;
+    expect(laughs!.problems).toEqual([]);
+    expect(laughs!.item!.catalog).toMatchObject({ category: 'laughs' });
+    expect(laughs!.item!.catalog).not.toHaveProperty('sub');
+    expect(laughs!.categoryLines).toHaveLength(2);
+    expect(spicy!.problems).toEqual([]);
+    expect(spicy!.item!.catalog).toMatchObject({ category: 'spicy' });
+  });
+
+  it('a Warm-up game sits on Play in Warm-up and takes Play › Warm-up and Play › All worlds', () => {
+    const reels = [four('m'), four('w'), four('f')];
+    const r = convertDataEntry(
+      pack(
+        [slots('WAR-T62', 'Warm-up', reels, ['Play › Warm-up › First steps', 'Play › All worlds › Easy start'])],
+        V2_LIST,
+      ),
+      ctx(),
+    );
+    const [row] = r.rows;
+    expect(row!.problems).toEqual([]);
+    expect(row!.item).toMatchObject({ pillar: 'play' });
+    expect(row!.item!.catalog).toMatchObject({ category: 'warm-up' });
+    expect(row!.categoryLines).toHaveLength(2);
+  });
+
+  it('Slots reels as plain lists keep their words; { label, words } too; an empty reel stops the item', () => {
+    const plain = convertDataEntry(
+      pack([slots('LAU-T63', 'Laughs', [four('m'), four('w'), four('f')], [])], V2_LIST),
+      ctx(),
+    ).rows[0]!;
+    expect(plain.problems).toEqual([]);
+    const deck = plain.item!.body!.deck as { reels: { label: string; words: string[] }[] };
+    expect(deck.reels).toEqual([
+      { label: 'Who', words: four('m') },
+      { label: 'What', words: four('w') },
+      { label: 'How long', words: four('f') },
+    ]);
+
+    const { reel_labels: _l, ...noLabels } = slots('LAU-T64', 'Laughs', [], []).content;
+    const labelled = convertDataEntry(
+      pack(
+        [
+          {
+            ...slots('LAU-T64', 'Laughs', [], []),
+            content: {
+              ...noLabels,
+              reels: [
+                { label: 'Who', words: four('m') },
+                { label: 'Where', words: four('w') },
+                { label: 'For', words: four('f') },
+              ],
+            },
+          },
+        ],
+        V2_LIST,
+      ),
+      ctx(),
+    ).rows[0]!;
+    expect(labelled.problems).toEqual([]);
+    expect((labelled.item!.body!.deck as { reels: { label: string }[] }).reels.map((x) => x.label)).toEqual([
+      'Who',
+      'Where',
+      'For',
+    ]);
+
+    const empty = convertDataEntry(pack([slots('LAU-T65', 'Laughs', [four('m'), [], four('f')], [])], V2_LIST), ctx())
+      .rows[0]!;
+    expect(empty.problems).toContain('reels: the where reel (reel 2) has no words.');
+    expect(empty.item).toBeNull();
+  });
+});

@@ -638,6 +638,18 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   the order given. A line that matches no category in the list or on Categories stops the import and
   is reported, never created. A line for a tab the item isn't on, or another world, is that item's
   problem. File version v1 and v2.
+- **Import fixes from the first v2 run (data entry, 7 Dec; panel v0.12.1):**
+  - A quiz sits in its `world`; its rows are its `categories` lines. The old per-world subcategory
+    (`category`, e.g. "Guess My Answer") is no longer required; an older file's one is still read when
+    it names a row of that world, else reported as not imported. (103 quizzes were held on this.)
+  - Games can sit in Warm-up: stored on Play in Warm-up (`catalog.category: "warm-up"`, or the
+    `alsoPillars` Play entry), so Play › Warm-up and Play › All worlds categories fit. Connect again
+    still has no games. (7 games were held on this.)
+  - Slots `reels` are read as `{ move, where, for }`, as three plain lists in reel order (the v2 pack),
+    or as three `{ label, words }`. A reel with no words stops that item; before, plain lists were
+    saved with 0 words.
+  - Still open: 17 ids that exist as archived records on another tab or template (server
+    `PILLAR_MISMATCH`: an existing record's tab and type never change). Needs a server change.
 - **Content list:** a Placement column ("Quiz › Laughs › Guess my answer · …") and an Explore category filter.
 - **Contract the panel uses (to confirm with the server):**
   - `GET admin/content/categories` → `{ items: [{ id, tab, scope, name, order, active, itemCount, liveCount }] }`
