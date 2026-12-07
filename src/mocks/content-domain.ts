@@ -156,7 +156,36 @@ export interface Transition {
   change: ContentChange;
   version?: StoredVersion;
   publishes?: 'published' | 'rolled_back' | 'unpublished' | 'restored';
+  /** Import: the tab and type a record that wasn't live had before this import moved it. */
+  movedFrom?: { pillar: ContentPillar; kind: string };
 }
+
+/** Live in the app now: approved at least once and not unpublished. */
+export const isLive = (i: Pick<StoredItem, 'liveVersion' | 'retired'>) => i.liveVersion > 0 && !i.retired;
+
+/**
+ * Server `561eda46` (7 Dec): a record that isn't live (unpublished or never approved) can be deleted;
+ * its id and code are free again at once. The change log keeps a `deleted` entry under the id.
+ */
+export function deleteItem(item: StoredItem, actor: Actor, now: string): Pick<Transition, 'change'> {
+  if (isLive(item)) fail('CONTENT_LIVE', 'This item is live in the app. Unpublish it first, then delete it.', 409);
+  return {
+    change: entry('deleted', actor, now, null, {
+      version: item.liveVersion,
+      ...(item.draft ? { state: item.draft.state } : {}),
+      deleted: { code: item.code, pillar: item.pillar, kind: item.kind },
+    }),
+  };
+}
+
+/** A snapshot of another tab or type than the item has now: the item moved on import after it went live. */
+const snapshotMoved = (i: Pick<StoredItem, 'pillar' | 'kind'>, s: ContentSnapshot | null) => {
+  const c = s?.catalog as Record<string, unknown> | undefined;
+  return (
+    !!c &&
+    ((typeof c.pillar === 'string' && c.pillar !== i.pillar) || (typeof c.kind === 'string' && c.kind !== i.kind))
+  );
+};
 
 export class ContentRuleError extends Error {
   readonly code: string;
@@ -701,6 +730,12 @@ export function restoreItem(item: StoredItem, actor: Actor, now: string): Transi
   if (!item.retired) fail('NOT_RETIRED', 'This item is not unpublished.', 409);
   if (!item.live || item.liveVersion < 1)
     fail('NOT_PUBLISHED', 'This item was never approved, so there is nothing to restore.', 409);
+  if (snapshotMoved(item, item.live))
+    fail(
+      'PILLAR_MISMATCH',
+      `${item.id} moved to ${item.pillar} ${item.kind} after it was unpublished. Approve a draft in its new type to bring it back.`,
+      409,
+    );
   return {
     item: touch(item, now, { retired: false }),
     change: entry('restored', actor, now, null, { version: item.liveVersion }),
@@ -717,6 +752,8 @@ export function rollbackTo(
 ): Transition {
   if (target.itemId !== item.id) fail('VERSION_NOT_FOUND', 'No such version.', 404);
   if (target.version === item.liveVersion) fail('ALREADY_LIVE', 'That version is live now.', 409);
+  if (snapshotMoved(item, target.snapshot))
+    fail('PILLAR_MISMATCH', `That version is from before ${item.id} moved to ${item.pillar} ${item.kind}.`, 409);
   const version = item.liveVersion + 1;
   const n = cleanNote(note);
   const meta: NonNullable<ContentChange['meta']> = {
@@ -771,11 +808,21 @@ export function importDraft(
 ): Transition {
   const snapshot = { catalog: input.catalog, body: input.body ?? {} };
   if (!item) return createItem({ ...input, snapshot }, actor, now, source, 'in_review', cleanNote(note));
-  if (item.pillar !== input.pillar || item.kind !== input.kind)
-    fail('PILLAR_MISMATCH', `${item.id} is a ${item.pillar} ${item.kind}.`, 409);
-  const next = checkedSnapshot(item, snapshot);
+  const moves = item.pillar !== input.pillar || item.kind !== input.kind;
+  // Server `561eda46` (option a, 7 Dec): a record that isn't live (unpublished or never
+  // approved) takes the import's tab and type; the old ones go in the change log. A live one doesn't.
+  if (moves && isLive(item))
+    fail(
+      'PILLAR_MISMATCH',
+      `${item.id} is a live ${item.pillar} ${item.kind}. Unpublish it first to change its tab or type.`,
+      409,
+    );
+  const movedFrom = moves ? { pillar: item.pillar, kind: item.kind } : null;
+  const target = moves ? { ...item, pillar: input.pillar, kind: input.kind } : item;
+  const next = checkedSnapshot(target, snapshot);
   return {
-    item: touch(item, now, {
+    ...(movedFrom ? { movedFrom } : {}),
+    item: touch(target, now, {
       draft: {
         snapshot: next,
         state: 'in_review',
@@ -790,6 +837,7 @@ export function importDraft(
     change: entry('imported', actor, now, cleanNote(note), {
       summary: diffSummary(item.draft?.snapshot ?? item.live, next),
       state: 'in_review',
+      ...(movedFrom ? { movedFrom } : {}),
     }),
   };
 }

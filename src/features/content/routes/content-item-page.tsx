@@ -21,6 +21,7 @@ import {
   useContentLimits,
   useDiscardDraft,
   useRequestChanges,
+  useDeleteContent,
   useRestoreContent,
   useRollbackContent,
   useSaveDraft,
@@ -103,8 +104,9 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
   const changes = useRequestChanges(item.id);
   const unpublish = useUnpublishContent(item.id);
   const restore = useRestoreContent(item.id);
+  const remove = useDeleteContent();
   const rollback = useRollbackContent(item.id);
-  const busy = [save, discard, submit, approve, changes, unpublish, restore, rollback].some((m) => m.isPending);
+  const busy = [save, discard, submit, approve, changes, unpublish, restore, rollback, remove].some((m) => m.isPending);
 
   const readOnly = !canEdit;
   const wf = workflowFor(item, [...permissions], { dirty: isDirty, valid: isValid, busy, stale });
@@ -144,6 +146,26 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
       const refused = approveRefusal(e);
       if (refused) {
         setRefusal(refused);
+        return;
+      }
+      toast.error(errorMessage(e));
+      throw e;
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  /** Deletes the item (not live), then leaves for the list. A conflict shows the banner as for any write. */
+  const onDelete = async () => {
+    setWriting(true);
+    try {
+      await remove.mutateAsync({ id: item.id, rev: baseRev });
+      toast.success(`Deleted ${item.code ?? item.id}`);
+      await navigate({ to: '/content' });
+      qc.removeQueries({ queryKey: contentKeys.item(item.id) });
+    } catch (e) {
+      if (isConflict(e)) {
+        markConflict();
         return;
       }
       toast.error(errorMessage(e));
@@ -227,6 +249,7 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
         onRequestChanges={(note) => act((rev) => changes.mutateAsync({ rev, note }), 'Sent back with your note')}
         onUnpublish={() => act((rev) => unpublish.mutateAsync({ rev }), 'Unpublished')}
         onRestore={() => act((rev) => restore.mutateAsync({ rev }), 'Restored')}
+        onDelete={onDelete}
       />
       {stale && <ConflictBanner localJson={localJson} onReload={() => void reload()} reloading={reloading} />}
       {item.heldMatch && <HeldBanner match={item.heldMatch} />}

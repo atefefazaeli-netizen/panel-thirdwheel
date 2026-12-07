@@ -701,3 +701,43 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   (refused until the removal is approved), unpublish and restore. Unpublish needs `{ expectedRev }`:
   without it the server answers 400.
 
+## 24. Delete content and move old records on import (data entry, 7 Dec)
+
+Data entry's v0.13.0 run: 175 of 195 items pass. 19 are refused because an archived record with the
+same id has another tab or type (`PILLAR_MISMATCH`), and WAR-G03 because its file says "Film TV and
+music" (the interest is "Film, TV and music": fix the file). There is no way to delete an item, so 35
+empty rows and 171 archived records stay in the list.
+
+**Server, built (7 Dec, app/server `561eda46`, not deployed):**
+- **Delete:** `DELETE admin/content/:id?expectedRev=` → 204, permission `content.delete` (Owner and
+  Content editor). Only a record that isn't live (unpublished, or never approved); 409 `CONTENT_LIVE`
+  for a live one. The draft goes too; the change log and versions stay so the app's past play history
+  still resolves; the id and code are free again at once; audited.
+- **Move on import (option a):** an import of a record that isn't live takes the file's tab and type.
+  The result, dry run included, carries `movedFrom: { pillar, kind }`; the change log entry carries
+  `meta.movedFrom`. A live record still answers 409 `PILLAR_MISMATCH`.
+
+**Panel, built on `feature/content-delete-moved` (held until the server ships):**
+- Item page: Delete for a record that isn't live, confirmed by typing its code (else its id). Hidden on
+  live items and with unsaved edits disabled. Leaves for the list after.
+- Content list: select rows, "Delete N not live" deletes those one at a time, confirmed by typing
+  "delete N"; live rows are left and counted. Results in a toast.
+- Import check and report: "Moves from Do › Do at home to Play › Live game: the old record isn't live,
+  so it takes this file's tab and type" (report: "Moved from …"). A move is never skipped as "nothing
+  new". The item's change log shows "Moved from …".
+- Until the server sends `content.delete`, no one sees Delete; until it sends `movedFrom`, nothing
+  reads "Moves from" and the 19 stay rejected as today.
+- Matched to `561eda46`: the change log's `deleted` entry reads "Deleted: WAR-G08, Play › Live game"
+  (a new record with the same id shows it in its history); restore and rollback of a snapshot from
+  before a move are refused (409 `PILLAR_MISMATCH`, shown as the server's message).
+- **Joint run against a local copy of server `561eda46` (7 Dec), all passed:** an editor deletes a
+  never-approved item from its page after typing the code (the button stays off until it matches;
+  the item is 404 after); a live item shows no Delete and the server answers 409 `CONTENT_LIVE`; a
+  reviewer sees no Delete and gets 403; a stale rev is 409 `CONTENT_CONFLICT`, no rev 400; the list
+  deletes 2 of 3 ticked rows and keeps the live one; an import check of the unpublished WAR-Q01 as a
+  Do card reads "Moves from Quiz › Your turn to Do › Do at home" and the live CON-Q02 is refused
+  ("Unpublish it first…"); the import moves it (draft in review, change log `movedFrom`), its History
+  shows "Moved from", and Restore shows the server's refusal; deleted and imported again, it is a new
+  record whose History shows "Deleted: WAR-Q01, Do › Do at home". A deleted id's change log answers
+  404 until the id is used again.
+

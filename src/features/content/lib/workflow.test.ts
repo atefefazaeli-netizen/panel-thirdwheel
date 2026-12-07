@@ -135,4 +135,24 @@ describe('content workflow buttons', () => {
     expect(workflowStatus(item(null, { retired: true }))).toBe('Live v1 (unpublished, hidden from the app). No draft.');
     expect(workflowStatus(item('editing', { liveVersion: 0 }))).toBe('Never published. Draft in progress.');
   });
+
+  it('content.delete (proposed with the server, 7 Dec): only on an item that isn’t live, never with unsaved edits', () => {
+    const editor = role('content_editor');
+    expect(editor).toContain('content.delete');
+    expect(role('content_reviewer')).not.toContain('content.delete');
+    // Live: no Delete (unpublish first).
+    expect(workflowFor(item(null), editor, { dirty: false }).delete.visible).toBe(false);
+    // Unpublished, or never approved: Delete.
+    expect(workflowFor(item(null, { retired: true }), editor, { dirty: false }).delete).toEqual({
+      visible: true,
+      enabled: true,
+    });
+    expect(workflowFor(item('editing', { liveVersion: 0 }), editor, { dirty: false }).delete.enabled).toBe(true);
+    expect(workflowFor(item('editing', { liveVersion: 0 }), editor, { dirty: true }).delete).toMatchObject({
+      enabled: false,
+      reason: 'Unsaved edits: save or discard them first',
+    });
+    // Without the permission (a server that doesn't send it yet): never shown.
+    expect(workflowFor(item(null, { retired: true }), WRITER, { dirty: false }).delete.visible).toBe(false);
+  });
 });

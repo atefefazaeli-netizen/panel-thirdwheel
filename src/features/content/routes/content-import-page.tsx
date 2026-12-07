@@ -38,7 +38,7 @@ import type { ContentImportItem, ContentImportItemResult, ContentImportResult } 
 import { findCategory, lineOf, type ExploreCategory } from '../lib/categories';
 import { CONTENT_IMAGE, photoPath } from '../lib/content-image';
 import { decide, DECISION_LABEL, isUnchanged, type ImportDecision } from '../lib/import-plan';
-import { KIND_LABEL, STATE_LABEL } from '../lib/labels';
+import { KIND_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
 import { isDroppedAdviceLine } from '../lib/limits';
 import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
 import { parseImport, type ImportRow } from '../schemas/import';
@@ -170,7 +170,8 @@ function ImportScreen() {
       const unchanged = new Set<number>();
       await Promise.all(
         r.results.map(async (res, i) => {
-          if (res.status !== 'updated') return;
+          // A move to another tab or type is a change even when every field reads the same.
+          if (res.status !== 'updated' || res.movedFrom) return;
           try {
             if (isUnchanged(items[i]!, await contentApi.get(res.id, { waitOnRateLimit: true }), !!imageFor(valid[i]!)))
               unchanged.add(i);
@@ -418,7 +419,10 @@ function ImportScreen() {
                           )}
                         </TableCell>
                         <TableCell className="whitespace-normal">
-                          <ServerCell result={r.item && server ? server[valid.indexOf(r)] : undefined} />
+                          <ServerCell
+                            result={r.item && server ? server[valid.indexOf(r)] : undefined}
+                            to={{ pillar: r.pillar, kind: r.kind }}
+                          />
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           {r.item && (
@@ -568,7 +572,16 @@ function PlanCell({
 }
 
 /** One item's server outcome: new, replaces a draft, rejected (with the server's details), held. */
-function ServerCell({ result, done }: { result: ContentImportItemResult | undefined; done?: boolean }) {
+function ServerCell({
+  result,
+  done,
+  to,
+}: {
+  result: ContentImportItemResult | undefined;
+  done?: boolean;
+  /** The file's tab and type for this row (the check names where a moved record goes). */
+  to?: { pillar: string; kind: string };
+}) {
   if (!result) return <span className="text-xs text-muted-foreground">Not checked</span>;
   const held = result.held?.length ? (
     <span className="flex items-start gap-1 text-xs text-destructive">
@@ -604,6 +617,12 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
           Found by its code {result.matchedCode} (sent as {result.askedId})
         </span>
       )}
+      {result.movedFrom && (
+        <span className="text-xs text-warning" aria-label="Moved">
+          {done ? 'Moved' : 'Moves'} from {placeLabel(result.movedFrom)}
+          {to ? ` to ${placeLabel(to)}` : ''}: the old record isn’t live, so it takes this file’s tab and type
+        </span>
+      )}
       {held}
       {limitLines.length ? (
         <span className="flex flex-col text-xs text-destructive" aria-label="Content limits">
@@ -618,3 +637,7 @@ function ServerCell({ result, done }: { result: ContentImportItemResult | undefi
     </span>
   );
 }
+
+/** "Do › Do at home". */
+const placeLabel = (p: { pillar: string; kind: string }) =>
+  `${PILLAR_LABEL[p.pillar as keyof typeof PILLAR_LABEL] ?? p.pillar} › ${KIND_LABEL[p.kind] ?? p.kind}`;
