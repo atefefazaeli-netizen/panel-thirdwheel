@@ -561,7 +561,7 @@ uses `{move}, {where}, for {for}.` when it's missing.
 **Ask:** data entry adds, renames, reorders and switches off the categories (titled rows) on Explore,
 and places every quiz and game in them. Not built yet: it needs the server's categories model first.
 
-- **Category:** name (at most 28, unique within tab + scope), tab (Quiz, Play or Do), scope (one world,
+- **Category:** name (at most 32, owner 7 Dec, was 28; unique within tab + scope), tab (Quiz, Play or Do), scope (one world,
   or All worlds), order (drag and drop), active. All worlds categories show when no world is selected.
 - **Categories screen:** filter by tab and scope; name, item count and the active switch; reorder;
   add, rename; a category's items, and remove one. Delete only when empty, else Switch off. A category
@@ -578,5 +578,7 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
 - **Import:** `category_list` (each tab, scope, name, order) loads first. Each item's `categories`
   lists lines "Tab › Scope › Category" (e.g. "Quiz › Laughs › Guess my answer"); the item is linked
   to every line. An unknown line stops the import and is reported, never created.
-- **Open with the owner:** how the Do tab fits (the brief's scopes are the quiz worlds; Do has its own
-  worlds), and whether today's categories carry over for live items.
+- **Owner, 7 Dec:** on the Do tab the scopes are Do's own worlds (Nights in, Eat & drink, Events…),
+  not the quiz worlds. Today's categories are **not** carried over: every item is deleted and
+  re-entered from the new content pack, which places them all. Approved for the server in the
+  app/server chat (categories and the Slots rules); the panel builds once the contract is in.
