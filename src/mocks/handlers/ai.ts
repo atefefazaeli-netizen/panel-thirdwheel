@@ -1,7 +1,7 @@
 // ADMIN_API.md › AI engine (admin; clinician read-only).
 import { delay, http, HttpResponse } from 'msw';
 import type { AiSettingsInput } from '@/features/ai-engine/api/types';
-import { AI_MODES, DEFAULT_MODE_TASKS, DEFAULT_QUIZ_STYLE, ENV_DEFAULTS, LOCKED, runtimeOf } from '../data/ai';
+import { AI_MODES, RETIRED_AI_MODES, DEFAULT_MODE_TASKS, DEFAULT_QUIZ_STYLE, ENV_DEFAULTS, LOCKED, runtimeOf } from '../data/ai';
 import { db, recordAudit } from '../db';
 import { guard } from '../session';
 import { apiError, badRequest, nowIso, p, paginate, readJson } from '../utils';
@@ -42,7 +42,7 @@ function normalize(input: Partial<AiSettingsInput>): AiSettingsInput {
   if (t !== null && (typeof t !== 'number' || t < 0 || t > 2))
     throw bad('openai.temperature must be between 0 and 2, or null');
   const modesIn = input.prompts?.modes ?? {};
-  const unknown = Object.keys(modesIn).filter((k) => !AI_MODES.includes(k));
+  const unknown = Object.keys(modesIn).filter((k) => !AI_MODES.includes(k) && !RETIRED_AI_MODES.includes(k));
   if (unknown.length) throw bad(`Unknown Third Ear mode: ${unknown.join(', ')}`);
   const text = (v: unknown, field: string) => {
     if (v == null) return null;

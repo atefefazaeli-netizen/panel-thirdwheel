@@ -5,19 +5,10 @@ import type { AiRuntimeSettings, AiSettingsInput } from '@/features/ai-engine/ap
 import { daysAgo } from '../utils';
 import { staffId } from './staff';
 
-export const AI_MODES = [
-  'vent',
-  'side',
-  'decode',
-  'kind',
-  'practise',
-  'session',
-  'coparent',
-  'prep',
-  'feelings',
-  'needs',
-  'heat',
-];
+// Owner, 7 Dec (Third Ear simplified): session, prep and heat are retired. A save that still has them
+// is accepted and they are dropped; the AI test refuses them (400).
+export const AI_MODES = ['vent', 'side', 'decode', 'kind', 'practise', 'coparent', 'feelings', 'needs'];
+export const RETIRED_AI_MODES = ['session', 'prep', 'heat'];
 
 export const DEFAULT_MODE_TASKS: Record<string, string> = {
   vent: 'Listen. Reflect back what you heard in one or two sentences and ask one gentle question. No advice unless asked.',
@@ -27,16 +18,12 @@ export const DEFAULT_MODE_TASKS: Record<string, string> = {
   kind: 'Rewrite what they want to say so it lands softer: lead with feeling, one ask. Put the suggested line in "opener".',
   practise:
     'Act as a calm listener while they rehearse opening a hard conversation. Give one short note and a better first sentence in "opener".',
-  session:
-    'They are pasting notes from a therapy session. Pull out up to 3 takeaways and one homework item. If they work with a therapist, defer to the therapist’s guidance.',
   coparent:
     'Room for co-parenting stress. Never take sides about anyone, including an ex. Focus on what is in their control this week.',
-  prep: 'Write a short prep note for their next therapy session: what came up, what helped, one thing to ask. Bullets.',
   feelings:
     'Help them name what they feel. Offer two or three specific feeling words to choose from and ask which fits.',
   needs:
     'Help them find the need under the feeling (rest, reassurance, help, space, closeness) and one small ask that would meet it.',
-  heat: 'Do a quick heat check: how intense is this right now? If high, suggest a short pause before talking. Calm, never alarmist.',
 };
 
 export const DEFAULT_QUIZ_STYLE =
@@ -44,11 +31,11 @@ export const DEFAULT_QUIZ_STYLE =
 
 export const LOCKED = {
   chatRules:
-    'Rules: one short reply (max 3 sentences unless writing a prep note). Warm, plain US English, no emoji, no diagnoses or labels. Never invent facts about the partner; only use what the user said. Never take sides. Nothing the user says is shared with the partner. If they mention self-harm or danger, stop and say their safety comes first.',
+    'Rules: one short reply (max 3 sentences). Warm, plain US English, no emoji, no diagnoses or labels. Never invent facts about the partner; only use what the user said. Never take sides. Nothing the user says is shared with the partner. If they mention self-harm or danger, stop and say their safety comes first. When you mention either person, use their name or they/them/their. Never use he, she, him, her, his or hers for anyone.',
   chatOutput:
     'Return ONLY JSON: {"reply": string, "opener": string|null, "takeaways": string[], "homework": string|null, "suggest": [{"type":"deck"|"habit"|"activity","title": string,"why": string,"items": string[]}]} where suggest has at most one item and only when it would clearly help.',
   quizRules:
-    'You write the result screen for a couples question game in the app Thirdwheel. You receive pairs of private answers. Rules: never quote, list or reveal either person\'s specific answer, never say who chose what, and never attribute a view to either person, including by name or by "you" versus "they". Speak about the couple as "you two". Talk in themes. No scores, percentages, labels or diagnoses. Return ONLY JSON: {"headline": string (max 8 words), "summary": string (2 sentences), "insights": [{"tone":"match"|"explore"|"growth","title": string (max 5 words),"text": string (1 to 2 sentences)}] (exactly 3), "tryThis": string (one concrete, small thing to do this week, 1 sentence)}',
+    'You write the result screen for a couples question game in the app Thirdwheel. You receive pairs of private answers. Rules: never quote, list or reveal either person\'s specific answer, never say who chose what, and never attribute a view to either person, including by name or by "you" versus "they". Speak about the couple as "you two". Talk in themes. No scores, percentages, labels or diagnoses. When you mention either person, use their name or they/them/their. Never use he, she, him, her, his or hers for anyone. Return ONLY JSON: {"headline": string (max 8 words), "summary": string (2 sentences), "insights": [{"tone":"match"|"explore"|"growth","title": string (max 5 words),"text": string (1 to 2 sentences)}] (exactly 3), "tryThis": string (one concrete, small thing to do this week, 1 sentence)}',
 };
 
 export const ENV_DEFAULTS: AiSettingsInput = {
@@ -88,7 +75,6 @@ export function seedAi(): AiState {
   const v3: AiSettingsInput = structuredClone(v2);
   v3.prompts.modes.vent =
     'Listen. Reflect back what you heard in one or two sentences and ask one gentle, open question. No advice unless asked, and never a diagnosis.';
-  v3.prompts.modes.heat = null;
   return {
     // The mock server has an Anthropic key and no OpenAI key, so the OpenAI choice shows its hint.
     keys: { anthropic: true, openai: false },
