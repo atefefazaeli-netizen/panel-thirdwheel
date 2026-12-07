@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { renderRoute } from '@/test/utils';
+import { linkProblems } from '@/mocks/content-domain';
+import { errorMessage } from '@/lib/api';
+import { ApiError } from '@/lib/api/errors';
+import { contentApi } from '../api/content-api';
 import { itemWorlds, mainOn, placementProblems, tabsWithoutCategory, type ExploreCategory } from '../lib/categories';
 
 const cat = (id: string, tab: ExploreCategory['tab'], scope: string, name: string): ExploreCategory => ({
@@ -47,6 +51,49 @@ describe('Explore categories: rules', () => {
     ]);
     expect(tabsWithoutCategory('quiz', { category: 'laughs' }, all)).toEqual(['quiz']);
   });
+
+  it('reads the item’s worlds as the server does (itemPlaces, app/server 1c203545)', () => {
+    // Spicy comes from the world, not from `only`; Warm-up (alsoIn) stays on the home tab.
+    expect(
+      itemWorlds('quiz', {
+        category: 'laughs',
+        only: 'spicy',
+        alsoIn: ['warm-up'],
+        alsoPillars: [{ pillar: 'play', category: '' }],
+      }),
+    ).toEqual({ quiz: ['laughs', 'warm-up'], play: [] });
+    // A Do game board makes Nights in its world on Do.
+    expect(
+      itemWorlds('play', { category: 'laughs', alsoPillars: [{ pillar: 'do' }] }, { deck: { type: 'draw-it' } }),
+    ).toEqual({
+      play: ['laughs'],
+      do: ['nights-in'],
+    });
+  });
+
+  it('the mock refuses a link like the server: unknown id, wrong world', () => {
+    const byId = new Map([
+      ['c1', { id: 'c1', tab: 'do', scope: 'outdoors', name: 'Walks' }],
+      ['c2', { id: 'c2', tab: 'do', scope: 'all', name: 'Who wins?' }],
+    ]);
+    expect(linkProblems('do', { catalog: { category: 'eat-drink', categories: ['c2', 'c1', 'cx'] } }, byId)).toEqual([
+      'catalog.categories[1]: “Walks” is on do › outdoors; this item is on do › eat-drink',
+      'catalog.categories[2]: no category cx',
+    ]);
+  });
+
+  it('INVALID_CATEGORY says what is wrong', () => {
+    const e = new ApiError('http', {
+      status: 400,
+      body: {
+        statusCode: 400,
+        message: 'This category is not valid.',
+        code: 'INVALID_CATEGORY',
+        details: ['name: 1 to 32 characters, one line'],
+      },
+    });
+    expect(errorMessage(e)).toBe('This category is not valid. name: 1 to 32 characters, one line.');
+  });
 });
 
 describe('Explore categories: the screen', () => {
@@ -80,6 +127,12 @@ describe('Explore categories: the screen', () => {
     await waitFor(() => expect(byName('do', 'nights-in', 'Cosy nights').active).toBe(false));
     expect(await screen.findByText('Switched off, hidden in app')).toBeInTheDocument();
 
+    // The server says 400 INVALID_CATEGORY for a bad name; the mock does too.
+    await expect(contentApi.createCategory({ tab: 'do', scope: 'nowhere', name: 'X' })).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_CATEGORY',
+    });
+
     await user.click(screen.getByRole('button', { name: 'Delete Cosy nights' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete category' }));
     await waitFor(() => expect(byName('do', 'nights-in', 'Cosy nights')).toBeUndefined());
@@ -111,6 +164,7 @@ describe('Explore categories: linking an item', () => {
     expect(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Easy start' })).toBeChecked();
     await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › Laughs › Hot takes' }));
     await user.click(within(quiz).getByRole('checkbox', { name: 'Quiz › All worlds › Feel closer' }));
+    expect(within(quiz).queryByText('The server refuses to save these: untick them.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     const guess = byName('quiz', 'laughs', 'Guess my answer').id;
     const easy = byName('quiz', 'all', 'Easy start').id;

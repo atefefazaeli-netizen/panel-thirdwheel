@@ -39,7 +39,8 @@ const SEED: [Tab, string, string[]][] = [
 ];
 
 let n = 0;
-export const categoryId = () => `cat_${(++n).toString(36).padStart(4, '0')}`;
+// Like the server: "c" + 12 hex, made by the server, never changes.
+export const categoryId = () => `c${(++n).toString(16).padStart(12, '0')}`;
 
 export function seedCategories(at: string): Map<string, StoredCategory> {
   n = 0;

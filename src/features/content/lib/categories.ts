@@ -109,25 +109,43 @@ type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 const strOf = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** The boards a game plays on Do (server DO_GAME_SCREENS, app/server 1c203545). */
+export const DO_GAME_SCREENS: readonly string[] = [
+  'spin-and-play',
+  'date-slots',
+  'scratch-and-do',
+  'pick-a-card',
+  'beat-the-clock',
+  'draw-it',
+  'rock-paper-scissors',
+  'act-it-out',
+];
+
 /**
- * The tabs an item is on and its own world on each: its home tab (`pillar` + `catalog.category`),
- * `catalog.alsoPillars` and Warm-up (`catalog.alsoIn`). On Do, Nights in is a Do game's own world,
- * whatever its quiz world (owner, 7 Dec).
+ * The tabs an item is on and its own worlds on each, exactly as the server reads them (`itemPlaces`,
+ * app/server 1c203545): its home tab (`pillar`) with `catalog.category` and every `catalog.alsoIn`
+ * world, and each `catalog.alsoPillars` entry's tab and category. A tab with no world is still a tab
+ * the item is on (All worlds fits). On Do, Nights in counts as a Do game's own world (`catalog.screen`
+ * or `body.deck.type` a Do game board, owner 7 Dec).
  */
-export function itemWorlds(pillar: Tab, catalog: Json | null | undefined): Partial<Record<Tab, string[]>> {
+export function itemWorlds(
+  pillar: Tab,
+  catalog: Json | null | undefined,
+  body?: Json | null,
+): Partial<Record<Tab, string[]>> {
   const out: Partial<Record<Tab, string[]>> = {};
-  const add = (tab: Tab, world: string) => {
-    if (!world) return;
+  const add = (tab: unknown, world: unknown) => {
+    if (tab !== 'quiz' && tab !== 'play' && tab !== 'do') return;
     const list = (out[tab] ??= []);
-    if (!list.includes(world)) list.push(world);
+    if (typeof world === 'string' && world && !list.includes(world)) list.push(world);
   };
   const c = catalog ?? {};
-  add(pillar, strOf(c.category));
-  if (pillar !== 'do' && strOf(c.only) === 'spicy' && strOf(c.category) !== SPICY_WORLD.id) add(pillar, SPICY_WORLD.id);
-  for (const a of Array.isArray(c.alsoPillars) ? c.alsoPillars : [])
-    if (isObj(a) && (a.pillar === 'quiz' || a.pillar === 'play' || a.pillar === 'do')) add(a.pillar, strOf(a.category));
-  if (Array.isArray(c.alsoIn) && c.alsoIn.includes(WARM_UP_WORLD.id))
-    for (const t of ['quiz', 'play'] as const) if (out[t]) add(t, WARM_UP_WORLD.id);
+  add(pillar, c.category);
+  if (Array.isArray(c.alsoIn)) for (const w of c.alsoIn) add(pillar, w);
+  if (Array.isArray(c.alsoPillars)) for (const a of c.alsoPillars) if (isObj(a)) add(a.pillar, a.category);
+  const deck = isObj(body?.deck) ? body.deck.type : undefined;
+  const game = DO_GAME_SCREENS.includes(strOf(c.screen)) || DO_GAME_SCREENS.includes(strOf(deck));
+  if (game && out.do) add('do', NIGHTS_IN_GAMES.world);
   return out;
 }
 
@@ -142,8 +160,9 @@ export function placementProblems(
   pillar: Tab,
   catalog: Json | null | undefined,
   all: readonly ExploreCategory[],
+  body?: Json | null,
 ): string[] {
-  const worlds = itemWorlds(pillar, catalog);
+  const worlds = itemWorlds(pillar, catalog, body);
   const out: string[] = [];
   for (const id of categoryIdsOf(catalog)) {
     const c = all.find((x) => x.id === id);
@@ -156,8 +175,13 @@ export function placementProblems(
 }
 
 /** Tabs the item is on with no category yet: it shows in no titled row there (a note, not a rule). */
-export const tabsWithoutCategory = (pillar: Tab, catalog: Json | null | undefined, all: readonly ExploreCategory[]) =>
-  (Object.keys(itemWorlds(pillar, catalog)) as Tab[]).filter(
+export const tabsWithoutCategory = (
+  pillar: Tab,
+  catalog: Json | null | undefined,
+  all: readonly ExploreCategory[],
+  body?: Json | null,
+) =>
+  (Object.keys(itemWorlds(pillar, catalog, body)) as Tab[]).filter(
     (tab) => !categoryIdsOf(catalog).some((id) => all.find((c) => c.id === id)?.tab === tab),
   );
 

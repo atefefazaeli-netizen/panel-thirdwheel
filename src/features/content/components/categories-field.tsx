@@ -23,17 +23,31 @@ import {
 import type { Tab } from '../lib/entry';
 import type { EditorValues } from '../schemas/editor';
 
+/** The deck's `type` from the editor's deck JSON, or '' (a Do game board makes Nights in its world on Do). */
+function deckTypeOf(text: string | undefined): string {
+  const m = /"type"\s*:\s*"([^"]*)"/.exec(text ?? '');
+  return m?.[1] ?? '';
+}
+
 export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; disabled?: boolean }) {
   const { control, setValue } = useFormContext<EditorValues>();
-  const [category, alsoPillars, alsoIn, only, picked] = useWatch({
+  const [category, alsoPillars, alsoIn, only, picked, deckText] = useWatch({
     control,
-    name: ['catalog.category', 'catalog.alsoPillars', 'catalog.alsoIn', 'catalog.only', 'catalog.categories'],
+    name: [
+      'catalog.category',
+      'catalog.alsoPillars',
+      'catalog.alsoIn',
+      'catalog.only',
+      'catalog.categories',
+      'body.deckText',
+    ],
   });
   const list = useCategories();
   const all = list.data ?? [];
   const ids = picked ?? [];
   const catalog = { category, alsoPillars, alsoIn, only, categories: ids };
-  const worlds = itemWorlds(pillar, catalog);
+  const body = { deck: { type: deckTypeOf(deckText) } };
+  const worlds = itemWorlds(pillar, catalog, body);
   const tabs = (Object.keys(worlds) as Tab[]).sort(
     (a, b) => ['quiz', 'play', 'do'].indexOf(a) - ['quiz', 'play', 'do'].indexOf(b),
   );
@@ -52,7 +66,7 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
   if (!tabs.length)
     return <p className="text-sm text-muted-foreground">Pick where the item shows first: its categories follow.</p>;
 
-  const problems = placementProblems(pillar, catalog, all);
+  const problems = placementProblems(pillar, catalog, all, body);
   const group = (tab: Tab, scope: string) => {
     const options = all
       .filter((c) => c.tab === tab && c.scope === scope && (c.active || ids.includes(c.id)))
@@ -130,7 +144,7 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
             {worlds[tab]!.filter((w) => scopeOf(tab, w)?.tile).map((w) => group(tab, w))}
             {group(tab, ALL_WORLDS)}
           </div>
-          {tabsWithoutCategory(pillar, catalog, all).includes(tab) && (
+          {tabsWithoutCategory(pillar, catalog, all, body).includes(tab) && (
             <p className="text-xs text-muted-foreground">
               No category on {TAB_NAME[tab]} yet: the item shows in no titled row there.
             </p>
@@ -138,11 +152,14 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
         </div>
       ))}
       {problems.length > 0 && (
-        <ul aria-label="Category problems" className="list-disc pl-5 text-sm text-amber-700 dark:text-amber-400">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-1 text-sm text-destructive">
+          <p>The server refuses to save these: untick them.</p>
+          <ul aria-label="Category problems" className="list-disc pl-5">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -181,6 +181,9 @@ export function errorMessage(e: unknown): string {
   if (e instanceof ApiError && (e.code === 'ACCOUNT_LOCKED' || e.status === 423)) return lockedMessage(e);
   if (e instanceof ApiError && (e.code === 'RATE_LIMITED' || e.status === 429)) return rateLimitMessage(e);
   if (e instanceof ApiError && e.code === 'WEBHOOK_URL_INVALID') return `${CODE_COPY.WEBHOOK_URL_INVALID} ${e.message}`;
+  // Explore categories (server 1c203545): 400 INVALID_CATEGORY says what in `details`.
+  if (e instanceof ApiError && e.code === 'INVALID_CATEGORY' && Array.isArray(e.details) && e.details.length)
+    return `${e.message} ${e.details.map(String).join('; ')}.`;
   if (e instanceof ApiError) return (e.code && CODE_COPY[e.code]) || e.message;
   if (e instanceof Error) return e.message;
   return 'Something went wrong.';

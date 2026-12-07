@@ -26,6 +26,7 @@ import {
   rollbackTo,
   saveDraft,
   SEEDED_LABEL,
+  setCategoryLookup,
   submitDraft,
   unpublishItem,
   type Actor,
@@ -47,6 +48,9 @@ import {
   type ExploreCategory,
 } from '@/features/content/lib/categories';
 import { TABS, type Tab } from '@/features/content/lib/entry';
+
+// The server checks every `catalog.categories` link against the categories that exist.
+setCategoryLookup(() => db().content.categories);
 
 const actorOf = (me: MockActor): Actor => ({
   id: me.userId,
@@ -279,16 +283,22 @@ export const contentHandlers = [
     guard(request, 'content.edit', async (me) => {
       const body = await readJson<{ tab?: unknown; scope?: unknown; name?: unknown }>(request);
       const tab = TABS.find((t) => t === body.tab);
-      if (!tab) return badRequest('tab: quiz, play or do');
+      if (!tab)
+        return badRequest('This category is not valid.', 'INVALID_CATEGORY', {
+          details: ['tab: one of quiz, play, do'],
+        });
       const scope = typeof body.scope === 'string' ? body.scope : '';
-      if (!scopeOf(tab, scope)) return badRequest(`scope: a ${tab} world or "${ALL_WORLDS}"`);
+      if (!scopeOf(tab, scope))
+        return badRequest('This category is not valid.', 'INVALID_CATEGORY', {
+          details: [`scope: a ${tab} world or "${ALL_WORLDS}"`],
+        });
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       const all = categoryList();
       const problem = categoryNameProblem(name, tab, scope, all);
       if (problem)
         return problem.includes('already has')
           ? apiError(409, problem, 'CATEGORY_NAME_TAKEN')
-          : badRequest(`name: ${problem}`);
+          : badRequest('This category is not valid.', 'INVALID_CATEGORY', { details: [`name: ${problem}`] });
       const at = nowIso();
       const order = all.filter((c) => c.tab === tab && c.scope === scope).length;
       const cat: StoredCategory = {
@@ -319,7 +329,9 @@ export const contentHandlers = [
         new Set(ids).size !== ids.length ||
         !mine.every((c) => ids.includes(c.id))
       )
-        return badRequest('ids: every category of this tab and scope, once each');
+        return badRequest('This category order is not valid.', 'INVALID_CATEGORY', {
+          details: ['ids: every category of this tab and scope, once each'],
+        });
       const at = nowIso();
       ids.forEach((id, order) => {
         const c = db().content.categories.get(id)!;
@@ -341,11 +353,12 @@ export const contentHandlers = [
         if (problem)
           return problem.includes('already has')
             ? apiError(409, problem, 'CATEGORY_NAME_TAKEN')
-            : badRequest(`name: ${problem}`);
+            : badRequest('This category is not valid.', 'INVALID_CATEGORY', { details: [`name: ${problem}`] });
         next.name = name;
       }
       if (body.active !== undefined) {
-        if (typeof body.active !== 'boolean') return badRequest('active: true or false');
+        if (typeof body.active !== 'boolean')
+          return badRequest('This category is not valid.', 'INVALID_CATEGORY', { details: ['active: true or false'] });
         next.active = body.active;
       }
       db().content.categories.set(cat.id, next);

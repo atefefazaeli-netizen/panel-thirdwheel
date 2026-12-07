@@ -403,10 +403,10 @@ const ITEM_KEYS = [
  * as the pack says; the first on a tab is its main one. A line must be on a tab the item is on, in its
  * own world or All worlds (on Do, Nights in is a Do game's own world).
  */
-function categoryLinesOf(v: unknown, pillar: Tab, catalog: Json, problems: string[]): CategoryLine[] {
+function categoryLinesOf(v: unknown, pillar: Tab, catalog: Json, body: Json, problems: string[]): CategoryLine[] {
   if (v === undefined || v === null) return [];
   const raw = Array.isArray(v) ? v.map(str).filter(Boolean) : [str(v)].filter(Boolean);
-  const worlds = itemWorlds(pillar, catalog);
+  const worlds = itemWorlds(pillar, catalog, body);
   const out: CategoryLine[] = [];
   for (const l of raw) {
     const parsed = parseLine(l);
@@ -414,7 +414,9 @@ function categoryLinesOf(v: unknown, pillar: Tab, catalog: Json, problems: strin
     else if (!worlds[parsed.tab]) problems.push(`categories: “${l}”: the item isn’t on ${TAB_NAME[parsed.tab]}.`);
     else if (parsed.scope !== ALL_SCOPE && !worlds[parsed.tab]!.includes(parsed.scope))
       problems.push(
-        `categories: “${l}” is a category of another world (the item is in ${worlds[parsed.tab]!.map((w) => scopeLabel(parsed.tab, w)).join(' and ')}).`,
+        worlds[parsed.tab]!.length
+          ? `categories: “${l}” is a category of another world (the item is in ${worlds[parsed.tab]!.map((w) => scopeLabel(parsed.tab, w)).join(' and ')}).`
+          : `categories: “${l}” is a category of another world (the item has no world on ${TAB_NAME[parsed.tab]}: only All worlds fits).`,
       );
     else if (!out.some((x) => sameLine(x, parsed))) out.push(parsed);
   }
@@ -590,7 +592,7 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   if (storedHome(et) !== recipe.pillar)
     problems.push(`${et.name}: saved on ${recipe.pillar}, guide home ${storedHome(et)}.`);
   const pillar = homeFor(et, placement);
-  row.categoryLines = categoryLinesOf(e.categories, pillar, catalog, problems);
+  row.categoryLines = categoryLinesOf(e.categories, pillar, catalog, built.body, problems);
 
   for (const k of Object.keys(e))
     if (!ITEM_KEYS.includes(k) && e[k] != null && e[k] !== '')

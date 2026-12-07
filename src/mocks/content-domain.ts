@@ -24,6 +24,7 @@ import {
   type ItemLimits,
   type LimitIssue,
 } from '@/features/content/lib/limits';
+import { ALL_WORLDS, categoryIdsOf, itemWorlds } from '@/features/content/lib/categories';
 import interestsData from './data/content-interests.json';
 import limitsSpec from './data/content-limits.json';
 import provenanceData from './data/content-provenance.json';
@@ -376,11 +377,49 @@ export function validateSnapshot(snapshot: unknown, kind: string): string[] {
   return out.slice(0, 20);
 }
 
+/** The Explore categories that exist, by id (handlers/content.ts registers the mock db's). */
+type CategoryRef = { id: string; tab: string; scope: string; name: string };
+let categoryLookup: () => ReadonlyMap<string, CategoryRef> | null = () => null;
+export const setCategoryLookup = (fn: () => ReadonlyMap<string, CategoryRef>) => {
+  categoryLookup = fn;
+};
+
+/**
+ * Port of the server's `linkProblems` (content/domain/categories.ts, app/server 1c203545): each id in
+ * `catalog.categories` exists and fits the item's tab and world (or is All worlds).
+ */
+export function linkProblems(
+  pillar: ContentPillar,
+  snapshot: { catalog?: Record<string, unknown>; body?: Record<string, unknown> } | null | undefined,
+  byId: ReadonlyMap<string, CategoryRef>,
+): string[] {
+  const catalog = snapshot?.catalog;
+  const ids = categoryIdsOf(catalog);
+  if (!ids.length) return [];
+  const places = itemWorlds(pillar, catalog, snapshot?.body);
+  const where = Object.entries(places)
+    .map(([tab, worlds]) => `${tab} › ${worlds!.join(', ') || 'no world'}`)
+    .join('; ');
+  const out: string[] = [];
+  ids.forEach((id, i) => {
+    const c = byId.get(id);
+    const worlds = c ? places[c.tab as ContentPillar] : undefined;
+    if (!c) out.push(`catalog.categories[${i}]: no category ${id}`);
+    else if (!worlds || (c.scope !== ALL_WORLDS && !worlds.includes(c.scope)))
+      out.push(
+        `catalog.categories[${i}]: “${c.name}” is on ${c.tab} › ${c.scope}; this item is on ${where || 'no tab'}`,
+      );
+  });
+  return out;
+}
+
 export function checkedSnapshot(
   item: Pick<StoredItem, 'id' | 'code' | 'pillar' | 'kind'>,
   snapshot: unknown,
 ): ContentSnapshot {
   const problems = validateSnapshot(snapshot, item.kind);
+  const byId = categoryLookup();
+  if (!problems.length && byId) problems.push(...linkProblems(item.pillar, snapshot as ContentSnapshot, byId));
   if (problems.length) fail('INVALID_CONTENT', 'This content is not valid.', 400, problems);
   const s = snapshot as ContentSnapshot;
   const catalog: ContentSnapshot['catalog'] = { ...s.catalog, id: item.id, kind: item.kind, pillar: item.pillar };
@@ -548,6 +587,10 @@ export function approveDraft(
   if (!isClinician(actor)) fail('CLINICIAN_ONLY', 'Only a clinician can approve content.', 403);
   const d = item.draft;
   if (!d || d.state !== 'in_review') return fail('NOT_IN_REVIEW', 'Only a draft in review can be approved.', 409);
+  // Owner, 7 Dec: a category deleted or moved out of the item's world since the save is refused here too.
+  const byId = categoryLookup();
+  const links = byId ? linkProblems(item.pillar, d.snapshot, byId) : [];
+  if (links.length) fail('INVALID_CONTENT', 'This content is not valid.', 400, links);
   // v2.5.0: a new-board deck under MIN_DECK_CARDS can't go live (backend content.ts approveDraft).
   const size = deckSize(d.snapshot.body);
   if (size !== null && size < MIN_DECK_CARDS)

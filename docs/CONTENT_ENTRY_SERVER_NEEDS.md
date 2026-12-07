@@ -649,4 +649,17 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   - Items: `catalog.categories: string[]` (ids, at most 24, each once; first of a tab = main), saved
     with the draft and live on approval. List: `GET admin/content?categoryId=` and `categories` on each row.
   - A server without these answers 404: the screens say the categories wait for the server.
+- **Server, built (7 Dec, app/server `1c203545`, not deployed):** the contract above, confirmed. The
+  panel now matches it exactly:
+  - Ids are the server's (`c` + 12 hex); the panel treats them as opaque.
+  - 400 `INVALID_CATEGORY` with `details` (`tab: …`, `scope: …`, `name: 1 to 32 characters, one line`,
+    `ids: …`); the panel shows the message and the details.
+  - The fit rule is the server's `itemPlaces`: the home tab with `catalog.category` and every
+    `catalog.alsoIn` world, each `alsoPillars` tab with its category; a tab with no world still takes
+    All worlds; on Do, Nights in is a Do game's world (`catalog.screen` or `body.deck.type` a Do game
+    board). Spicy comes from the world, not from `only`; Warm-up stays on the home tab.
+  - A link that doesn't fit, or to a deleted category, is 400 `INVALID_CONTENT` on create, draft save,
+    import and approve (`catalog.categories[2]: no category cx`, `catalog.categories[0]: “Walks” is on
+    do › outdoors; this item is on do › eat-drink`). The item's field lists such links in red ("The
+    server refuses to save these: untick them") and the editor lists the server's details.
 
