@@ -252,8 +252,7 @@ describe('Import: update by id or code (owner, 2 Dec)', () => {
         {
           id: 'LAU-T02',
           type: 'quiz',
-          world: 'Laughs',
-          category: 'Not a category',
+          world: 'Not a world',
           template: 'Pick one',
           skin: 'normal',
           title: 'TEST · Broken',
@@ -270,7 +269,7 @@ describe('Import: update by id or code (owner, 2 Dec)', () => {
       within(screen.getByRole('list', { name: 'File notes' })).getByText(/^how_it_works: 1 steps/),
     ).toBeInTheDocument();
     const table = await screen.findByRole('table', { name: 'Import preview' });
-    expect(within(table).getByText('category: “Not a category” isn’t in Laughs.')).toBeInTheDocument();
+    expect(within(table).getByText('world: “Not a world” isn’t one of the app’s worlds.')).toBeInTheDocument();
     expect(
       within(table).getByText('Picture LAU-T01.png: not chosen (add it with Choose pictures, or later on the item)'),
     ).toBeInTheDocument();

@@ -287,10 +287,22 @@ function buildBody(template: string, deckType: string | undefined, c: Json, skin
       });
       break;
     case 'date-slots': {
-      const reels = isObj(c.reels) ? c.reels : {};
       const known = ['move', 'where', 'for'];
+      // The reels come as { move, where, for }, or (the v2 pack) as three plain lists in reel order,
+      // or as three { label, words } (owner, 7 Dec data entry: plain lists were saved empty).
+      let reels: Json = {};
+      let ownLabels: string[] = [];
+      if (isObj(c.reels)) reels = c.reels;
+      else if (Array.isArray(c.reels)) {
+        if (c.reels.length !== 3) problems.push(`reels: three reels (move, where, for), not ${c.reels.length}.`);
+        c.reels.slice(0, 3).forEach((r, i) => {
+          reels[known[i]!] = isObj(r) ? (r.words ?? r.options) : r;
+          ownLabels[i] = isObj(r) ? str(r.label) : '';
+        });
+        if (!ownLabels.every(Boolean)) ownLabels = [];
+      } else if (c.reels !== undefined) problems.push('reels: three lists of words, one per reel.');
       // Owner, 7 Dec: each reel can have its own label (WHO / WHAT / HOW LONG), in reel order.
-      const labels = words(c.reel_labels);
+      const labels = c.reel_labels !== undefined ? words(c.reel_labels) : ownLabels;
       if (c.reel_labels !== undefined && (labels.length !== 3 || labels.some((l) => !l)))
         problems.push('reel_labels: three labels, one per reel (move, where, for order)');
       labels.forEach((l, i) => {
@@ -299,6 +311,10 @@ function buildBody(template: string, deckType: string | undefined, c: Json, skin
       });
       const own = labels.length === 3 && labels.every(Boolean);
       deck.reels = known.map((k, i) => ({ label: own ? labels[i]! : k.toUpperCase(), words: words(reels[k]) }));
+      // An empty reel is never imported quietly.
+      (deck.reels as { words: string[] }[]).forEach((r, i) => {
+        if (!r.words.filter(Boolean).length) problems.push(`reels: the ${known[i]} reel (reel ${i + 1}) has no words.`);
+      });
       for (const k of Object.keys(reels))
         if (!known.includes(k)) lost.push(`reels.${k} (Slots has three reels: move, where, for)`);
       // How the three picks join: {1} {2} {3}, or the app's {move} {where} {for}.
@@ -513,7 +529,8 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
     // Games sit in Do › Nights in, and on Play in their world (Spicy world: the light game, owner 2 Dec,
     // or the Spicy look with skin “spicy”, owner 3 Dec).
     if (catLabel) lost.push(`category: “${catLabel}” (games sit in a world, without categories)`);
-    if (world.id === WARM_UP_WORLD.id || world.id === 'clear-air') problems.push(`world: ${world.label} has no games.`);
+    // Connect again has no games. Warm-up has them on Play (the v2 pack; the server takes Play › Warm-up).
+    if (world.id === 'clear-air') problems.push(`world: ${world.label} has no games.`);
     // A Spicy game (owner, 3 Dec) sits in the Spicy world only.
     else if (skin === 'spicy' && world.id !== SPICY_WORLD.id)
       problems.push(`world: a Spicy game sits in the Spicy world, not ${world.label}.`);
@@ -530,13 +547,14 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
           ? `world: a Spicy quiz sits in the Spicy world, not ${world.label}.`
           : 'world: a quiz in the Spicy world needs skin “spicy”.',
       );
-    if (catLabel) {
-      const cat = catOf(world, catLabel);
-      if (cat) placement.cats = [cat.key];
-      else problems.push(`category: “${catLabel}” isn’t in ${world.label}.`);
-    } else if (world.cats.length)
-      problems.push(`category: ${world.label} needs one (${world.cats.map((x) => x.label).join(', ')}).`);
-    else placement.worlds = [world.id];
+    // v2 pack (owner, 7 Dec): the quiz sits in its `world`; its rows are the Explore `categories` lines.
+    // An older file's `category` (the world's sub row) is still read when it names one.
+    const cat = catLabel ? catOf(world, catLabel) : null;
+    if (cat) placement.cats = [cat.key];
+    else {
+      if (catLabel) lost.push(`category: “${catLabel}” (not a row of ${world.label}; use categories)`);
+      placement.worlds = [world.id];
+    }
     catalogPlace = placementCatalog(et, skin!, placement);
   }
 
