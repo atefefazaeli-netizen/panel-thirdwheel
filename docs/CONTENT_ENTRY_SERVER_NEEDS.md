@@ -730,4 +730,14 @@ empty rows and 171 archived records stay in the list.
 - Matched to `561eda46`: the change log's `deleted` entry reads "Deleted: WAR-G08, Play › Live game"
   (a new record with the same id shows it in its history); restore and rollback of a snapshot from
   before a move are refused (409 `PILLAR_MISMATCH`, shown as the server's message).
+- **Joint run against a local copy of server `561eda46` (7 Dec), all passed:** an editor deletes a
+  never-approved item from its page after typing the code (the button stays off until it matches;
+  the item is 404 after); a live item shows no Delete and the server answers 409 `CONTENT_LIVE`; a
+  reviewer sees no Delete and gets 403; a stale rev is 409 `CONTENT_CONFLICT`, no rev 400; the list
+  deletes 2 of 3 ticked rows and keeps the live one; an import check of the unpublished WAR-Q01 as a
+  Do card reads "Moves from Quiz › Your turn to Do › Do at home" and the live CON-Q02 is refused
+  ("Unpublish it first…"); the import moves it (draft in review, change log `movedFrom`), its History
+  shows "Moved from", and Restore shows the server's refusal; deleted and imported again, it is a new
+  record whose History shows "Deleted: WAR-Q01, Do › Do at home". A deleted id's change log answers
+  404 until the id is used again.
 
