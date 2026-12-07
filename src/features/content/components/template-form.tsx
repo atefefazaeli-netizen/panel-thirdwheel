@@ -561,6 +561,15 @@ function SlotsSentenceNode({ node, ctx }: { node: Extract<FormNode, { kind: 'tex
   };
   const id = `tf-${path}`;
   const problem = ctx.typing.get(path) ?? rawError(ctx.errors, path);
+  // The server's limit says the same thing in {move} {where} {for}: show the panel's own line instead,
+  // or the limit's in {1} {2} {3}.
+  const sentenceCtx: Ctx = {
+    ...ctx,
+    byPath: new Map(ctx.byPath).set(
+      path,
+      problem ? [] : (ctx.byPath.get(path) ?? []).map((i) => ({ ...i, message: sentenceToShown(i.message) })),
+    ),
+  };
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Label htmlFor={id}>{node.label}</Label>
@@ -581,7 +590,7 @@ function SlotsSentenceNode({ node, ctx }: { node: Extract<FormNode, { kind: 'tex
         <span className="text-muted-foreground">Example: </span>
         {slotsLine(value, [first(0), first(1), first(2)])}
       </p>
-      <Issues ctx={ctx} path={path} extra={problem} />
+      <Issues ctx={sentenceCtx} path={path} extra={problem} />
     </div>
   );
 }
