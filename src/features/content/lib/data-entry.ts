@@ -6,6 +6,7 @@
 //
 // Pure: no network. The import page adds the pictures (matched by file name) and the server check.
 
+import { sentenceProblem, sentenceToStored } from './slots';
 import type { ContentImportItem, InterestCatalog } from '../api/types';
 import {
   defaultWhere,
@@ -127,7 +128,7 @@ const READS: Record<string, string[]> = {
   'act-it-out': ['words_to_act', 'seconds'],
   'scratch-and-do': ['dares'],
   'spin-and-play': ['slices'],
-  'date-slots': ['reels'],
+  'date-slots': ['reels', 'reel_labels', 'result_line', 'sentence'],
   'beat-the-clock': ['seconds', 'challenges'],
   'draw-it': ['words'],
   'rock-paper-scissors': [],
@@ -266,9 +267,27 @@ function buildBody(template: string, deckType: string | undefined, c: Json, skin
     case 'date-slots': {
       const reels = isObj(c.reels) ? c.reels : {};
       const known = ['move', 'where', 'for'];
-      deck.reels = known.map((k) => ({ label: k.toUpperCase(), words: words(reels[k]) }));
+      // Owner, 7 Dec: each reel can have its own label (WHO / WHAT / HOW LONG), in reel order.
+      const labels = words(c.reel_labels);
+      if (c.reel_labels !== undefined && (labels.length !== 3 || labels.some((l) => !l)))
+        problems.push('reel_labels: three labels, one per reel (move, where, for order)');
+      labels.forEach((l, i) => {
+        if (l.length > 9)
+          problems.push(`reel_labels[${i}]: “${l}” is ${l.length} characters; at most 9 fit on the reel.`);
+      });
+      const own = labels.length === 3 && labels.every(Boolean);
+      deck.reels = known.map((k, i) => ({ label: own ? labels[i]! : k.toUpperCase(), words: words(reels[k]) }));
       for (const k of Object.keys(reels))
         if (!known.includes(k)) lost.push(`reels.${k} (Slots has three reels: move, where, for)`);
+      // How the three picks join: {1} {2} {3}, or the app's {move} {where} {for}.
+      // The content pack calls it result_line (owner, 7 Dec); sentence is the earlier name.
+      const lineKey = str(c.result_line) ? 'result_line' : 'sentence';
+      if (str(c[lineKey])) {
+        const stored = sentenceToStored(str(c[lineKey]));
+        const problem = sentenceProblem(stored);
+        if (problem) problems.push(`${lineKey}: ${problem.replace(/^Result sentence: /, '')}`);
+        else deck.template = stored;
+      }
       break;
     }
     case 'beat-the-clock':

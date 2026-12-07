@@ -3,6 +3,7 @@
 // values and non-empty, minutes 1..10080, card text 1..1000 and ≤ 100 cards, step title 1..200 and
 // body 1..1000 and ≤ 30 steps, type items need a deck with a `type`, Your turn and Card deck
 // quizzes need a card). Keys the form does not edit are carried through untouched.
+import { sentenceProblem } from '../lib/slots';
 import { z } from 'zod';
 import { parseJson } from '@/lib/json';
 import { isSpicy, recipeCatalog, type CreateRecipe } from '../lib/limits';
@@ -275,10 +276,25 @@ export function answerPairIssues(raw: Json): { path: (string | number)[]; messag
     if (!isObj(st)) return;
     const l = typeof st.left === 'string' ? st.left.trim() : '';
     const r = typeof st.right === 'string' ? st.right.trim() : '';
-    if (l && !r) out.push({ path: ['deck', 'statements', i, 'right'], message: 'Add the right answer too, or clear the left one.' });
-    if (r && !l) out.push({ path: ['deck', 'statements', i, 'left'], message: 'Add the left answer too, or clear the right one.' });
+    if (l && !r)
+      out.push({
+        path: ['deck', 'statements', i, 'right'],
+        message: 'Add the right answer too, or clear the left one.',
+      });
+    if (r && !l)
+      out.push({
+        path: ['deck', 'statements', i, 'left'],
+        message: 'Add the left answer too, or clear the right one.',
+      });
   });
   return out;
+}
+
+/** Slots' result sentence (owner, 7 Dec): {1}, {2} and {3} each at least once, nothing else in braces. */
+export function slotsSentenceIssues(raw: Json): { path: (string | number)[]; message: string }[] {
+  const t = isObj(raw.deck) && raw.deck.type === 'date-slots' ? raw.deck.template : undefined;
+  const problem = typeof t === 'string' ? sentenceProblem(t) : null;
+  return problem ? [{ path: ['deck', 'template'], message: problem }] : [];
 }
 
 export function rawIssues(raw: Json, kind: string): { path: (string | number)[]; message: string }[] {
@@ -305,7 +321,7 @@ export function rawIssues(raw: Json, kind: string): { path: (string | number)[];
   });
   if (kind.startsWith('type-') && !(isObj(raw.deck) && typeof raw.deck.type === 'string'))
     out.push({ path: ['deck'], message: 'Type items play a deck with a "type".' });
-  out.push(...answerPairIssues(raw));
+  out.push(...answerPairIssues(raw), ...slotsSentenceIssues(raw));
   const walk = (v: unknown, path: (string | number)[]) => {
     if (typeof v === 'string' && v.length > LIMITS.text)
       out.push({ path, message: `At most ${LIMITS.text} characters.` });
@@ -487,16 +503,21 @@ export function snapshotToForm(
       price: num(c.price),
       order: num(c.order),
       sensitive: c.sensitive === true,
-      occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion)) ? (c.occasion as CatalogForm['occasion']) : null,
+      occasion: (RANK_TAGS.occasion as readonly string[]).includes(str(c.occasion))
+        ? (c.occasion as CatalogForm['occasion'])
+        : null,
       interests: strs(c.interests),
       howItWorks: strs(c.howItWorks),
       skin: c.skin === 'light' ? 'light' : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
-      audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience)) ? (c.audience as CatalogForm['audience']) : null,
+      audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience))
+        ? (c.audience as CatalogForm['audience'])
+        : null,
       stages: COUPLE_STAGES.filter((x) => strs(c.stages).includes(x)),
       alsoIn: strs(c.alsoIn),
       alsoPillars: (Array.isArray(c.alsoPillars) ? c.alsoPillars : []).filter(isObj).map((x) => ({
-        pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as 'quiz' | 'play' | 'do',
+        pillar: (x.pillar === 'quiz' || x.pillar === 'play' || x.pillar === 'do' ? x.pillar : 'do') as
+          'quiz' | 'play' | 'do',
         category: str(x.category),
         sub: str(x.sub),
       })),
@@ -553,7 +574,11 @@ export function formToSnapshot(
   const stages = stagesValue(c.stages ?? []);
   put(catalog, bc, 'stages', stages, stages.length === 0);
   put(catalog, bc, 'alsoIn', c.alsoIn, !c.alsoIn?.length);
-  const also = (c.alsoPillars ?? []).map((x) => ({ pillar: x.pillar, category: x.category.trim(), ...(x.sub.trim() ? { sub: x.sub.trim() } : {}) }));
+  const also = (c.alsoPillars ?? []).map((x) => ({
+    pillar: x.pillar,
+    category: x.category.trim(),
+    ...(x.sub.trim() ? { sub: x.sub.trim() } : {}),
+  }));
   put(catalog, bc, 'alsoPillars', also, also.length === 0);
 
   if (v.template && v.raw) {
@@ -580,6 +605,12 @@ export function formToSnapshot(
               }
             return out;
           });
+      // Slots' result sentence: blank means the app's own, so it's left out.
+      if (typeof deck.template === 'string') {
+        const t = deck.template.trim();
+        if (t) deck.template = t;
+        else delete deck.template;
+      }
       raw = { ...raw, deck };
     }
     if (Array.isArray(raw.cards))

@@ -200,7 +200,7 @@ describe('the template form comes from the spec’s field paths', () => {
     ]);
   });
 
-  it('Slots: three reels, each a label and 4 to 8 words; Timer: each challenge with its rule, target and seconds', () => {
+  it('Slots: three reels, each a label and 4 to 8 words, and the result sentence; Timer: each challenge with its rule, target and seconds', () => {
     expect(shape(templateForm(t('date-slots').fields, {}))).toEqual([
       {
         list: 'body.deck.reels',
@@ -210,6 +210,7 @@ describe('the template form comes from the spec’s field paths', () => {
         ],
         fixedLength: false,
       },
+      { text: 'body.deck.template' },
       { number: 'body.deck.pulls' },
     ]);
     expect(shape(templateForm(t('beat-the-clock').fields, {}))).toEqual([

@@ -6,6 +6,7 @@ import { type EntryTemplate, type Skin } from '../lib/entry';
 import { useContentPhoto } from '../hooks/use-content-photo';
 import { MODE_LABEL, type TemplateLimits } from '../lib/limits';
 import type { EditorValues } from '../schemas/editor';
+import { slotsLine } from '../lib/slots';
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -221,6 +222,15 @@ function FirstScreen({ template, raw, spicy, title }: { template: string; raw: J
               return <Opt key={i}>{w || (isObj(r) ? text(r, ['label']) : `Reel ${i + 1}`)}</Opt>;
             })}
           </div>
+          <Dim>
+            {slotsLine(
+              typeof deck(raw).template === 'string' ? (deck(raw).template as string) : '',
+              [0, 1, 2].map((i) => {
+                const r = list[i];
+                return (isObj(r) && text(arr(r.words)[0])) || (isObj(r) && text(r, ['label'])) || `reel ${i + 1}`;
+              }) as [string, string, string],
+            )}
+          </Dim>
         </>
       );
     case 'beat-the-clock':
