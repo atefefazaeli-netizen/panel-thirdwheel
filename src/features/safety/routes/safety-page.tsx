@@ -78,7 +78,7 @@ export function SafetyPage() {
     <>
       <PageHeader
         title="Safety"
-        description="Crisis, safety and heat checks from the app and the server. Thirdwheel never stores what was typed: flags are metadata only."
+        description="Crisis, safety and heat checks from the app and the server. Heat checks now come only from older app builds. Thirdwheel never stores what was typed: flags are metadata only."
       />
       {summary.error ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
