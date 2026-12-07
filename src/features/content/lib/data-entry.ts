@@ -128,7 +128,7 @@ const READS: Record<string, string[]> = {
   'act-it-out': ['words_to_act', 'seconds'],
   'scratch-and-do': ['dares'],
   'spin-and-play': ['slices'],
-  'date-slots': ['reels', 'reel_labels', 'sentence'],
+  'date-slots': ['reels', 'reel_labels', 'result_line', 'sentence'],
   'beat-the-clock': ['seconds', 'challenges'],
   'draw-it': ['words'],
   'rock-paper-scissors': [],
@@ -271,15 +271,21 @@ function buildBody(template: string, deckType: string | undefined, c: Json, skin
       const labels = words(c.reel_labels);
       if (c.reel_labels !== undefined && (labels.length !== 3 || labels.some((l) => !l)))
         problems.push('reel_labels: three labels, one per reel (move, where, for order)');
+      labels.forEach((l, i) => {
+        if (l.length > 9)
+          problems.push(`reel_labels[${i}]: “${l}” is ${l.length} characters; at most 9 fit on the reel.`);
+      });
       const own = labels.length === 3 && labels.every(Boolean);
       deck.reels = known.map((k, i) => ({ label: own ? labels[i]! : k.toUpperCase(), words: words(reels[k]) }));
       for (const k of Object.keys(reels))
         if (!known.includes(k)) lost.push(`reels.${k} (Slots has three reels: move, where, for)`);
       // How the three picks join: {1} {2} {3}, or the app's {move} {where} {for}.
-      if (str(c.sentence)) {
-        const stored = sentenceToStored(str(c.sentence));
+      // The content pack calls it result_line (owner, 7 Dec); sentence is the earlier name.
+      const lineKey = str(c.result_line) ? 'result_line' : 'sentence';
+      if (str(c[lineKey])) {
+        const stored = sentenceToStored(str(c[lineKey]));
         const problem = sentenceProblem(stored);
-        if (problem) problems.push(`sentence: ${problem.replace(/^Result sentence: /, '')}`);
+        if (problem) problems.push(`${lineKey}: ${problem.replace(/^Result sentence: /, '')}`);
         else deck.template = stored;
       }
       break;

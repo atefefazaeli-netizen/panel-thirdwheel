@@ -323,6 +323,43 @@ describe('the data-entry file (owner, 2 Dec)', () => {
       'reel_labels: three labels, one per reel (move, where, for order)',
       "sentence: add {3}, so every reel's pick shows.",
     ]);
+
+    // The content pack's names (owner, 7 Dec): result_line, labels of at most 9, words of at most 18.
+    const pack = convertEntry(
+      entry({
+        id: 'FUT-T23',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Guess the Touch',
+        content: {
+          reels: { ...reels, for: ['w', 'x', 'y', 'a word far too long here'] },
+          reel_labels: ['TOUCH WITH', 'SPOT', 'RULE'],
+          result_line: 'Touch {2} with {1}. {3}.',
+        },
+      }),
+      ctx,
+    );
+    expect(pack.problems).toEqual(['reel_labels[0]: “TOUCH WITH” is 10 characters; at most 9 fit on the reel.']);
+    expect(pack.item).toBeNull();
+    const fixed = convertEntry(
+      entry({
+        id: 'FUT-T24',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Guess the Touch',
+        content: {
+          reels: { ...reels, for: ['w', 'x', 'y', 'a word far too long here'] },
+          reel_labels: ['TOUCH', 'SPOT', 'RULE'],
+          result_line: 'Touch {2} with {1}. {3}.',
+        },
+      }),
+      ctx,
+    );
+    expect(fixed.problems).toEqual([]);
+    expect((fixed.item!.body!.deck as { template: string }).template).toBe('Touch {where} with {move}. {for}.');
+    expect(fits(fixed).join(' ')).toMatch(/Reel word: at most 18 characters, has 24/);
   });
 
   it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {

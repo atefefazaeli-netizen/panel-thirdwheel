@@ -1016,12 +1016,28 @@
      "severity": "error"
     },
     {
+     "field": "body.deck.reels[].label",
+     "label": "Reel label",
+     "rule": "length",
+     "max": 9,
+     "figma": "Fits one line of the 88-wide reel (app measure, owner 7 Dec)",
+     "severity": "error"
+    },
+    {
      "field": "body.deck.reels[].words",
      "label": "words",
      "rule": "count",
      "min": 4,
      "max": 8,
      "figma": "4 to 8 words per reel; reels can differ (owner, 2 Dec)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.reels[].words[]",
+     "label": "Reel word",
+     "rule": "length",
+     "max": 18,
+     "figma": "per word, at most 18 characters (owner, 7 Dec)",
      "severity": "error"
     },
     {
