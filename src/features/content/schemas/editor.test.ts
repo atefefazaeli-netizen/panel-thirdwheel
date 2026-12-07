@@ -63,6 +63,13 @@ describe('editor codec', () => {
     expect(out.body.cards!.at(-1)).toEqual({ text: 'Another card' });
     expect(out.body.cards!.length).toBe(it0.body.cards!.length + 1);
   });
+
+  it('saving an item without meta, duration or vibes writes them, so Explore lists it (7 Dec)', () => {
+    const form = snapshotToForm({ catalog: { title: 'T', where: ['home'], category: 'laughs', minutes: 5 }, body: {} });
+    expect(formToSnapshot(form).catalog).toMatchObject({ meta: '', duration: '5 min', vibes: [] });
+    form.catalog.duration = 'Under 5 min';
+    expect(formToSnapshot(form).catalog.duration).toBe('Under 5 min');
+  });
 });
 
 describe('editor rules', () => {
