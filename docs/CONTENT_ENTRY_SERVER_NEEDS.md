@@ -555,3 +555,28 @@ uses `{move}, {where}, for {for}.` when it's missing.
 - Server (asked 7 Dec): list the field in the date-slots limits and check the tokens; length max 9 on
   `body.deck.reels[].label` and 18 on `body.deck.reels[].words[]`. Until it does,
   the panel's form doesn't show the field (the form comes from the server's limits).
+
+## 23. Explore categories managed in the panel (owner, 7 Dec: "Panel_Prompt_Categories")
+
+**Ask:** data entry adds, renames, reorders and switches off the categories (titled rows) on Explore,
+and places every quiz and game in them. Not built yet: it needs the server's categories model first.
+
+- **Category:** name (at most 28, unique within tab + scope), tab (Quiz, Play or Do), scope (one world,
+  or All worlds), order (drag and drop), active. All worlds categories show when no world is selected.
+- **Categories screen:** filter by tab and scope; name, item count and the active switch; reorder;
+  add, rename; a category's items, and remove one. Delete only when empty, else Switch off. A category
+  with 0 items reads **"Empty, hidden in app"**.
+- **Worlds:** section title (editable) and whether the world has a tile in the world row (Warm-up off,
+  Connect again off in Release 1).
+- **Item form, Placement:** per tab the item is in, "In its world" and "All worlds" pickers of active
+  categories; the first picked is the main one. Every tab needs one All worlds category, and one in
+  its world unless the world has no tile. Never a category from another world. Item list: a Placement
+  column ("Quiz › Laughs › Guess my answer · Quiz › All worlds › …") and a category filter.
+- **App:** the active categories for the tab and scope, in order, with the items this couple can see.
+  **A category with nothing to show for this couple (after audience, Spicy and any filter) is left
+  out.** Items of a world without a tile never show, not even in All worlds.
+- **Import:** `category_list` (each tab, scope, name, order) loads first. Each item's `categories`
+  lists lines "Tab › Scope › Category" (e.g. "Quiz › Laughs › Guess my answer"); the item is linked
+  to every line. An unknown line stops the import and is reported, never created.
+- **Open with the owner:** how the Do tab fits (the brief's scopes are the quiz worlds; Do has its own
+  worlds), and whether today's categories carry over for live items.
