@@ -180,8 +180,14 @@ describe('content entry flow: where it shows', () => {
     }
   });
 
-  it('a quiz needs a category; an extra Do tab is always Nights in › From our quiz answers', () => {
-    expect(placementProblems(byN(1), 'light', p({}))).toEqual(['Where it shows: tick at least one category on Quiz.']);
+  it('a quiz needs a world or category; an extra Do tab is always Nights in › From our quiz answers', () => {
+    expect(placementProblems(byN(1), 'light', p({}))).toEqual([
+      'Where it shows: tick at least one world or category on Quiz.',
+    ]);
+    // Owner, 7 Dec: the world alone, no older sub row (as the v2 import does).
+    expect(placementProblems(byN(1), 'light', p({ worlds: ['laughs'] }))).toEqual([]);
+    expect(placementCatalog(byN(1), 'light', p({ worlds: ['laughs'] }))).toMatchObject({ category: 'laughs' });
+    expect(placementCatalog(byN(1), 'light', p({ worlds: ['laughs'] }))).not.toHaveProperty('sub');
     expect(placementCatalog(byN(8), 'light', p({ extra: { play: { world: 'us' } } })).alsoPillars).toEqual([
       { pillar: 'play', category: 'us' },
     ]);

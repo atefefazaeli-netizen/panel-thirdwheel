@@ -10,6 +10,7 @@ import {
   ALL_WORLDS as ALL_SCOPE,
   CATEGORY_NAME_MAX,
   findCategory,
+  CATEGORY_LINKS_MAX,
   itemWorlds,
   lineOf,
   parseLine,
@@ -81,6 +82,8 @@ export interface DataEntryRow {
   image: string | null;
   /** Its `categories` lines (owner, 7 Dec), read; the import page links the item to each. */
   categoryLines: CategoryLine[];
+  /** Lines refused for their tab or world, with the problem given: an unknown one is reported as unknown. */
+  misplacedLines?: { line: CategoryLine; problem: string }[];
 }
 
 export interface DataEntryParse {
@@ -419,23 +422,37 @@ const ITEM_KEYS = [
  * as the pack says; the first on a tab is its main one. A line must be on a tab the item is on, in its
  * own world or All worlds (on Do, Nights in is a Do game's own world).
  */
-function categoryLinesOf(v: unknown, pillar: Tab, catalog: Json, body: Json, problems: string[]): CategoryLine[] {
+function categoryLinesOf(
+  v: unknown,
+  pillar: Tab,
+  catalog: Json,
+  body: Json,
+  problems: string[],
+  misplaced: { line: CategoryLine; problem: string }[] = [],
+): CategoryLine[] {
   if (v === undefined || v === null) return [];
   const raw = Array.isArray(v) ? v.map(str).filter(Boolean) : [str(v)].filter(Boolean);
   const worlds = itemWorlds(pillar, catalog, body);
   const out: CategoryLine[] = [];
   for (const l of raw) {
     const parsed = parseLine(l);
+    const refuse = (line: CategoryLine, problem: string) => {
+      problems.push(problem);
+      misplaced.push({ line, problem });
+    };
     if (typeof parsed === 'string') problems.push(`categories: ${parsed}`);
-    else if (!worlds[parsed.tab]) problems.push(`categories: “${l}”: the item isn’t on ${TAB_NAME[parsed.tab]}.`);
+    else if (!worlds[parsed.tab]) refuse(parsed, `categories: “${l}”: the item isn’t on ${TAB_NAME[parsed.tab]}.`);
     else if (parsed.scope !== ALL_SCOPE && !worlds[parsed.tab]!.includes(parsed.scope))
-      problems.push(
+      refuse(
+        parsed,
         worlds[parsed.tab]!.length
           ? `categories: “${l}” is a category of another world (the item is in ${worlds[parsed.tab]!.map((w) => scopeLabel(parsed.tab, w)).join(' and ')}).`
           : `categories: “${l}” is a category of another world (the item has no world on ${TAB_NAME[parsed.tab]}: only All worlds fits).`,
       );
     else if (!out.some((x) => sameLine(x, parsed))) out.push(parsed);
   }
+  if (out.length > CATEGORY_LINKS_MAX)
+    problems.push(`categories: ${out.length} lines; at most ${CATEGORY_LINKS_MAX} per item.`);
   return out;
 }
 
@@ -610,7 +627,9 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
   if (storedHome(et) !== recipe.pillar)
     problems.push(`${et.name}: saved on ${recipe.pillar}, guide home ${storedHome(et)}.`);
   const pillar = homeFor(et, placement);
-  row.categoryLines = categoryLinesOf(e.categories, pillar, catalog, built.body, problems);
+  const misplaced: { line: CategoryLine; problem: string }[] = [];
+  row.categoryLines = categoryLinesOf(e.categories, pillar, catalog, built.body, problems, misplaced);
+  if (misplaced.length) row.misplacedLines = misplaced;
 
   for (const k of Object.keys(e))
     if (!ITEM_KEYS.includes(k) && e[k] != null && e[k] !== '')
@@ -643,7 +662,7 @@ export function convertDataEntry(file: { items: unknown[] } & Json, ctx: DataEnt
   const categoryList = categoryListOf(file.category_list, blocking);
   const rows = file.items.map((i) => convertEntry(i, ctx));
   // Every line names a category of the list or one already on Categories: an unknown one is never created.
-  const uses = categoryList.length > 0 || rows.some((r) => r.categoryLines.length > 0);
+  const uses = categoryList.length > 0 || rows.some((r) => r.categoryLines.length > 0 || r.misplacedLines?.length);
   if (uses && !ctx.categories)
     blocking.push('This server doesn’t have Explore categories yet: the file’s categories can’t be imported.');
   else if (uses) {
@@ -653,6 +672,16 @@ export function convertDataEntry(file: { items: unknown[] } & Json, ctx: DataEnt
         if (!findCategory(ctx.categories!, l) && !categoryList.some((x) => sameLine(x, l))) {
           r.problems.push(`categories: “${lineOf(l)}” isn’t in category_list or on Categories.`);
           unknown.add(lineOf(l));
+        }
+    // A line refused for its tab or world that also names no category: say it's unknown (the real problem).
+    for (const r of rows)
+      for (const m of r.misplacedLines ?? [])
+        if (!findCategory(ctx.categories!, m.line) && !categoryList.some((x) => sameLine(x, m.line))) {
+          const at = r.problems.indexOf(m.problem);
+          const msg = `categories: “${lineOf(m.line)}” isn’t in category_list or on Categories.`;
+          if (at >= 0) r.problems[at] = msg;
+          else r.problems.push(msg);
+          unknown.add(lineOf(m.line));
         }
     if (unknown.size) blocking.push(`Lines that match no category (never created): ${[...unknown].join('; ')}.`);
   }

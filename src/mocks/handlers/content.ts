@@ -300,7 +300,8 @@ export const contentHandlers = [
           ? apiError(409, problem, 'CATEGORY_NAME_TAKEN')
           : badRequest('This category is not valid.', 'INVALID_CATEGORY', { details: [`name: ${problem}`] });
       const at = nowIso();
-      const order = all.filter((c) => c.tab === tab && c.scope === scope).length;
+      // Like the server: 1, 2, 3… within the tab and scope; a new one goes last.
+      const order = all.filter((c) => c.tab === tab && c.scope === scope).length + 1;
       const cat: StoredCategory = {
         id: categoryId(),
         tab,
@@ -333,12 +334,13 @@ export const contentHandlers = [
           details: ['ids: every category of this tab and scope, once each'],
         });
       const at = nowIso();
-      ids.forEach((id, order) => {
+      ids.forEach((id, i) => {
         const c = db().content.categories.get(id)!;
-        db().content.categories.set(id, { ...c, order, updatedAt: at });
+        db().content.categories.set(id, { ...c, order: i + 1, updatedAt: at });
       });
       recordAudit(me, 'content.category_order', `categories:${tab}:${scope}`, { ids });
-      return HttpResponse.json({ items: categoryList() });
+      // Like the server (content-categories.service reorder): only this tab and scope, in the new order.
+      return HttpResponse.json({ items: categoryList().filter((c) => c.tab === tab && c.scope === scope) });
     }),
   ),
   http.patch(p('admin/content/categories/:id'), ({ request, params }) =>
@@ -384,7 +386,7 @@ export const contentHandlers = [
       const rest = [...db().content.categories.values()]
         .filter((c) => c.tab === cat.tab && c.scope === cat.scope)
         .sort((a, b) => a.order - b.order);
-      rest.forEach((c, order) => db().content.categories.set(c.id, { ...c, order }));
+      rest.forEach((c, i) => db().content.categories.set(c.id, { ...c, order: i + 1 }));
       recordAudit(me, 'content.category_delete', `category:${cat.id}`, { name: cat.name });
       return new HttpResponse(null, { status: 204 });
     }),

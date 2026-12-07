@@ -180,6 +180,8 @@ describe('Import: update by id or code (owner, 2 Dec)', () => {
   };
 
   const check = async (user: User) => {
+    // The button waits for the lookup of existing codes.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check against the server' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Check against the server' }));
     await waitFor(() => expect(screen.queryByText('Check against the server first')).toBeNull());
   };

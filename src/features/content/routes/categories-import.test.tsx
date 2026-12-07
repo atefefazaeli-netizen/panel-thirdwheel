@@ -73,7 +73,11 @@ describe('Import: categories from the pack (owner, 7 Dec)', () => {
           quiz('LAU-T51', ['Quiz › Laughs › Not a category', 'Quiz › All worlds › Feel closer']),
           quiz('LAU-T52', ['Quiz › Know Me › A little about me', 'Play › All worlds › Who wins?', 'Laughs › x']),
         ],
-        LIST,
+        [
+          ...LIST,
+          { tab: 'Quiz', scope: 'Know Me', name: 'A little about me', order: 4 },
+          { tab: 'Play', scope: 'All worlds', name: 'Who wins?', order: 5 },
+        ],
       ),
       ctx(),
     );
@@ -85,6 +89,20 @@ describe('Import: categories from the pack (owner, 7 Dec)', () => {
       'categories: “Quiz › Know Me › A little about me” is a category of another world (the item is in Laughs).',
       'categories: “Play › All worlds › Who wins?”: the item isn’t on Play.',
       'categories: “Laughs › x” isn’t written Tab › World › Category.',
+    ]);
+  });
+
+  it('a line of another world that names no category is reported as unknown and stops the import (local server run, 7 Dec)', () => {
+    const r = convertDataEntry(
+      pack([quiz('LAU-T53', ['Quiz › Know Me › Not a real row', 'Play › All worlds › Not one either', 'Quiz › All worlds › Feel closer'])], LIST),
+      ctx(),
+    );
+    expect(r.blocking).toEqual([
+      'Lines that match no category (never created): Quiz › Know Me › Not a real row; Play › All worlds › Not one either.',
+    ]);
+    expect(r.rows[0]!.problems).toEqual([
+      'categories: “Quiz › Know Me › Not a real row” isn’t in category_list or on Categories.',
+      'categories: “Play › All worlds › Not one either” isn’t in category_list or on Categories.',
     ]);
   });
 
@@ -108,6 +126,7 @@ describe('Import: categories from the pack (owner, 7 Dec)', () => {
     expect(
       await screen.findByText(/3 in category_list: 1 new, created on Import in the order given/),
     ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check against the server' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Check against the server' }));
     await within(await screen.findByRole('table', { name: 'Import preview' })).findByText('New item');
     await user.click(screen.getByRole('button', { name: /as drafts in review/ }));
@@ -116,8 +135,8 @@ describe('Import: categories from the pack (owner, 7 Dec)', () => {
     const inside = named('quiz', 'laughs', 'Inside jokes')!;
     const guess = named('quiz', 'laughs', 'Guess my answer')!;
     const feel = named('quiz', 'all', 'Feel closer')!;
-    expect([inside.order, guess.order]).toEqual([0, 1]);
-    expect(named('quiz', 'laughs', 'Would you rather')!.order).toBe(2);
+    expect([inside.order, guess.order]).toEqual([1, 2]);
+    expect(named('quiz', 'laughs', 'Would you rather')!.order).toBe(3);
     await waitFor(() =>
       expect(db().content.items.get('lau-t53')!.draft!.snapshot.catalog.categories).toEqual([
         inside.id,
@@ -252,5 +271,33 @@ describe('Import: the v2 pack as it is (data entry, 7 Dec)', () => {
       .rows[0]!;
     expect(empty.problems).toContain('reels: the where reel (reel 2) has no words.');
     expect(empty.item).toBeNull();
+  });
+});
+
+describe('Import: Do › Spicy and 24 lines (server 1d6af56b)', () => {
+  it('a Do › Spicy line in category_list is read; more than 24 lines on one item is that item’s problem', () => {
+    const lines = Array.from({ length: 25 }, (_, i) => ({
+      tab: 'Quiz',
+      scope: 'Laughs',
+      name: `Row ${i + 1}`,
+      order: i + 1,
+    }));
+    const r = convertDataEntry(
+      pack(
+        [
+          {
+            ...quiz(
+              'LAU-T70',
+              lines.map((l) => `Quiz › Laughs › ${l.name}`),
+            ),
+          },
+        ],
+        [...lines, { tab: 'Do', scope: 'Spicy', name: 'After dark out', order: 1 }],
+      ),
+      ctx(),
+    );
+    expect(r.blocking).toEqual([]);
+    expect(r.categoryList.some((c) => c.tab === 'do' && c.scope === 'spicy')).toBe(true);
+    expect(r.rows[0]!.problems).toContain('categories: 25 lines; at most 24 per item.');
   });
 });
