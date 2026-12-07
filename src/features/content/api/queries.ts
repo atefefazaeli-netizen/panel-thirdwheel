@@ -208,6 +208,24 @@ export const useRollbackContent = (id: string) =>
     { silent: true },
   );
 
+/** Deletes one item: it leaves the item cache and every list. */
+export function useDeleteContent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; rev: number }) => contentApi.remove(v.id, v.rev),
+    meta: { silent: true },
+    onSuccess: (_r, v) => {
+      // An open item page leaves first (it removes the item itself), so it never refetches a 404.
+      const open = qc.getQueryCache().find({ queryKey: contentKeys.item(v.id), exact: true });
+      if (!open?.getObserversCount()) qc.removeQueries({ queryKey: contentKeys.item(v.id) });
+      void qc.invalidateQueries({ queryKey: contentKeys.lists() });
+      void qc.invalidateQueries({ queryKey: contentKeys.limitReport() });
+      void qc.invalidateQueries({ queryKey: contentKeys.categories() });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useImportContent() {
   const qc = useQueryClient();
   return useMutation({

@@ -72,6 +72,12 @@ export const contentApi = {
     api.post<ContentItem>(`admin/content/${enc(id)}/unpublish`, { expectedRev }),
   restore: (id: string, expectedRev: number) =>
     api.post<ContentItem>(`admin/content/${enc(id)}/restore`, { expectedRev }),
+  /**
+   * Proposed with the server (7 Dec): deletes a record that isn't live (unpublished or never approved).
+   * 204; 409 CONTENT_LIVE for a live one. Its id is free again at once.
+   */
+  remove: (id: string, expectedRev: number) =>
+    api.delete<void>(`admin/content/${enc(id)}`, undefined, { query: { expectedRev }, waitOnRateLimit: true }),
   versions: (id: string) => api.get<ContentVersion[]>(`admin/content/${enc(id)}/versions`),
   version: (id: string, version: number) =>
     api.get<ContentVersionDetail>(`admin/content/${enc(id)}/versions/${version}`),

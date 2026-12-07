@@ -701,3 +701,30 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   (refused until the removal is approved), unpublish and restore. Unpublish needs `{ expectedRev }`:
   without it the server answers 400.
 
+## 24. Delete content and move old records on import (data entry, 7 Dec)
+
+Data entry's v0.13.0 run: 175 of 195 items pass. 19 are refused because an archived record with the
+same id has another tab or type (`PILLAR_MISMATCH`), and WAR-G03 because its file says "Film TV and
+music" (the interest is "Film, TV and music": fix the file). There is no way to delete an item, so 35
+empty rows and 171 archived records stay in the list.
+
+**Asked of the server (both wait on the owner's go in the server chat):**
+- **Delete:** `DELETE admin/content/:id?expectedRev=` → 204, permission `content.delete` (Owner and
+  Content editor). Only a record that isn't live (unpublished, or never approved); 409 `CONTENT_LIVE`
+  for a live one. The draft goes too; the change log and versions stay so the app's past play history
+  still resolves; the id and code are free again at once; audited.
+- **Move on import (option a):** an import of a record that isn't live takes the file's tab and type.
+  The result, dry run included, carries `movedFrom: { pillar, kind }`; the change log entry carries
+  `meta.movedFrom`. A live record still answers 409 `PILLAR_MISMATCH`.
+
+**Panel, built on `feature/content-delete-moved` (held until the server ships):**
+- Item page: Delete for a record that isn't live, confirmed by typing its code (else its id). Hidden on
+  live items and with unsaved edits disabled. Leaves for the list after.
+- Content list: select rows, "Delete N not live" deletes those one at a time, confirmed by typing
+  "delete N"; live rows are left and counted. Results in a toast.
+- Import check and report: "Moves from Do › Do at home to Play › Live game: the old record isn't live,
+  so it takes this file's tab and type" (report: "Moved from …"). A move is never skipped as "nothing
+  new". The item's change log shows "Moved from …".
+- Until the server sends `content.delete`, no one sees Delete; until it sends `movedFrom`, nothing
+  reads "Moves from" and the 19 stay rejected as today.
+

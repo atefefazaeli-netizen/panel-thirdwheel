@@ -253,6 +253,8 @@ export interface ContentChange {
     acknowledgedHeld?: boolean;
     clearedReview?: string[];
     restoredReview?: string[];
+    /** Import moved a record that wasn't live to another tab or type (proposed with the server, 7 Dec). */
+    movedFrom?: { pillar: ContentPillar; kind: string };
   } | null;
 }
 
@@ -279,6 +281,11 @@ export interface ContentImportItemResult {
   /** Server, 2 Dec: the item was found by its code (`matchedCode`), not by the id sent (`askedId`). */
   matchedCode?: string;
   askedId?: string;
+  /**
+   * Proposed with the server (option a, 7 Dec): an existing record that isn't live took this import's
+   * tab and type; these are the ones it had. A live record still answers 409 PILLAR_MISMATCH.
+   */
+  movedFrom?: { pillar: ContentPillar; kind: string };
 }
 
 export interface ContentImportResult {

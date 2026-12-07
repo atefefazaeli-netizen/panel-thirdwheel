@@ -31,6 +31,8 @@ export const PERMISSION_CATALOG = {
   'content.submit': { group: 'Content', label: 'Submit drafts for review' },
   'content.approve': { group: 'Content', label: 'Approve and publish, or request changes (clinical review)' },
   'content.unpublish': { group: 'Content', label: 'Unpublish, restore and roll back live content' },
+  // Proposed with the server (7 Dec): until it sends this permission, no one sees Delete.
+  'content.delete': { group: 'Content', label: 'Delete content that isn’t live (unpublished or never approved)' },
   'catalog.manage': { group: 'Content', label: 'Edit the round 1 catalog, experiences and venue booking links' },
 
   'users.read': { group: 'Users', label: 'Search users and read account, profile, couple and plan details' },
@@ -127,8 +129,15 @@ export const BUILTIN_ROLES = [
   {
     key: 'content_editor',
     name: 'Content editor',
-    description: 'Writes drafts and sends them for review. Cannot publish.',
-    permissions: ['dashboard.read', 'content.read', 'content.edit', 'content.submit', 'catalog.manage'],
+    description: 'Writes drafts and sends them for review, deletes content that isn’t live. Cannot publish.',
+    permissions: [
+      'dashboard.read',
+      'content.read',
+      'content.edit',
+      'content.submit',
+      'content.delete',
+      'catalog.manage',
+    ],
   },
   {
     key: 'content_reviewer',

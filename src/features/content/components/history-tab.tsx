@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { useContentChanges, useContentVersion, useContentVersions } from '../api/queries';
 import { partLabel, SEEDED_LABEL } from '../lib/review';
+import { KIND_LABEL, PILLAR_LABEL } from '../lib/labels';
 import type { ContentItem, ContentVersion } from '../api/types';
 import { SnapshotView } from './snapshot-view';
 
@@ -175,7 +176,8 @@ export function HistoryTab({
                   {(c.meta?.selfApproved ||
                     c.meta?.acknowledgedHeld ||
                     c.meta?.clearedReview ||
-                    c.meta?.restoredReview) && (
+                    c.meta?.restoredReview ||
+                    c.meta?.movedFrom) && (
                     <div className="flex flex-wrap gap-1">
                       {c.meta.selfApproved && <StatusBadge status="self" tone="warning" label="Self-approved" />}
                       {c.meta.acknowledgedHeld && (
@@ -186,6 +188,13 @@ export function HistoryTab({
                           status="cleared"
                           tone="success"
                           label={`Cleared review: ${c.meta.clearedReview.map(partLabel).join(', ')}`}
+                        />
+                      )}
+                      {c.meta.movedFrom && (
+                        <StatusBadge
+                          status="moved"
+                          tone="warning"
+                          label={`Moved from ${PILLAR_LABEL[c.meta.movedFrom.pillar] ?? c.meta.movedFrom.pillar} › ${KIND_LABEL[c.meta.movedFrom.kind] ?? c.meta.movedFrom.kind}`}
                         />
                       )}
                       {c.meta.restoredReview && (

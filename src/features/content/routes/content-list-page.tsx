@@ -12,6 +12,7 @@ import { contentKeys, useCategories, useContentFacets, useContentList } from '..
 import { lineOf } from '../lib/categories';
 import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
 import { contentColumns } from '../components/content-columns';
+import { DeleteItems } from '../components/delete-items';
 import { RecipeOrderDialog } from '../components/recipe-order-dialog';
 import { RemoveTestItems } from '../components/remove-test-items';
 import { categoryLabel, ONLY_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
@@ -177,12 +178,15 @@ export function ContentListPage() {
         initialColumnVisibility={{ type: false, updatedAt: false }}
         selectable
         batchActions={({ rows, clear }) => (
-          <Can perm="content.submit">
-            <Button size="sm" variant="outline" className="h-8" onClick={() => void submitMany(rows, clear)}>
-              <SendIcon />
-              Submit drafts for review
-            </Button>
-          </Can>
+          <>
+            <Can perm="content.submit">
+              <Button size="sm" variant="outline" className="h-8" onClick={() => void submitMany(rows, clear)}>
+                <SendIcon />
+                Submit drafts for review
+              </Button>
+            </Can>
+            <DeleteItems rows={rows} clear={clear} />
+          </>
         )}
         toolbar={{
           search: {

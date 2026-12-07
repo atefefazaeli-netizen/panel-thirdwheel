@@ -156,6 +156,19 @@ export interface Transition {
   change: ContentChange;
   version?: StoredVersion;
   publishes?: 'published' | 'rolled_back' | 'unpublished' | 'restored';
+  /** Import: the tab and type a record that wasn't live had before this import moved it. */
+  movedFrom?: { pillar: ContentPillar; kind: string };
+}
+
+/** Live in the app now: approved at least once and not unpublished. */
+export const isLive = (i: Pick<StoredItem, 'liveVersion' | 'retired'>) => i.liveVersion > 0 && !i.retired;
+
+/**
+ * Proposed with the server (7 Dec): a record that isn't live (unpublished or never approved) can be
+ * deleted; its id is free again at once. The change log and versions stay for the app's history.
+ */
+export function checkDeletable(item: StoredItem): void {
+  if (isLive(item)) fail('CONTENT_LIVE', `${item.id} is live in the app: unpublish it first, then delete it.`, 409);
 }
 
 export class ContentRuleError extends Error {
@@ -771,11 +784,21 @@ export function importDraft(
 ): Transition {
   const snapshot = { catalog: input.catalog, body: input.body ?? {} };
   if (!item) return createItem({ ...input, snapshot }, actor, now, source, 'in_review', cleanNote(note));
-  if (item.pillar !== input.pillar || item.kind !== input.kind)
-    fail('PILLAR_MISMATCH', `${item.id} is a ${item.pillar} ${item.kind}.`, 409);
-  const next = checkedSnapshot(item, snapshot);
+  const moves = item.pillar !== input.pillar || item.kind !== input.kind;
+  // Proposed with the server (option a, 7 Dec): a record that isn't live (unpublished or never
+  // approved) takes the import's tab and type; the old ones go in the change log. A live one doesn't.
+  if (moves && isLive(item))
+    fail(
+      'PILLAR_MISMATCH',
+      `${item.id} is a live ${item.pillar} ${item.kind}: unpublish it first to change its tab or type.`,
+      409,
+    );
+  const movedFrom = moves ? { pillar: item.pillar, kind: item.kind } : null;
+  const target = moves ? { ...item, pillar: input.pillar, kind: input.kind } : item;
+  const next = checkedSnapshot(target, snapshot);
   return {
-    item: touch(item, now, {
+    ...(movedFrom ? { movedFrom } : {}),
+    item: touch(target, now, {
       draft: {
         snapshot: next,
         state: 'in_review',
@@ -790,6 +813,7 @@ export function importDraft(
     change: entry('imported', actor, now, cleanNote(note), {
       summary: diffSummary(item.draft?.snapshot ?? item.live, next),
       state: 'in_review',
+      ...(movedFrom ? { movedFrom } : {}),
     }),
   };
 }

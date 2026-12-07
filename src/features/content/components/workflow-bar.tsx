@@ -5,11 +5,12 @@ import {
   MessageSquareWarningIcon,
   SaveIcon,
   SendIcon,
+  Trash2Icon,
   Undo2Icon,
 } from 'lucide-react';
 import * as React from 'react';
 import { z } from 'zod';
-import { ConfirmDialog, FormDialog, FormFieldTextarea } from '@/components/shared';
+import { ConfirmDialog, DangerConfirmDialog, FormDialog, FormFieldTextarea } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { ContentItem } from '../api/types';
@@ -19,7 +20,7 @@ import { ApproveDialog } from './approve-dialog';
 const optionalNote = z.object({ note: z.string().trim().max(2000) });
 const requiredNote = z.object({ note: z.string().trim().min(1, 'Say what needs to change.').max(2000) });
 
-type Dialog = null | 'submit' | 'approve' | 'changes' | 'discard' | 'unpublish' | 'restore';
+type Dialog = null | 'submit' | 'approve' | 'changes' | 'discard' | 'unpublish' | 'restore' | 'delete';
 
 export interface WorkflowBarProps {
   item: ContentItem;
@@ -35,6 +36,7 @@ export interface WorkflowBarProps {
   onRequestChanges: (note: string) => Promise<unknown>;
   onUnpublish: () => Promise<unknown>;
   onRestore: () => Promise<unknown>;
+  onDelete: () => Promise<unknown>;
 }
 
 function Action({ state, children, ...props }: { state: ActionState } & React.ComponentProps<typeof Button>) {
@@ -57,7 +59,7 @@ function Action({ state, children, ...props }: { state: ActionState } & React.Co
   );
 }
 
-/** Save, discard, submit, approve, request changes, unpublish and restore, by role and state. */
+/** Save, discard, submit, approve, request changes, unpublish, restore and delete, by role and state. */
 export function WorkflowBar({
   item,
   userId,
@@ -71,6 +73,7 @@ export function WorkflowBar({
   onRequestChanges,
   onUnpublish,
   onRestore,
+  onDelete,
 }: WorkflowBarProps) {
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const close = (open: boolean) => !open && setDialog(null);
@@ -101,6 +104,10 @@ export function WorkflowBar({
         <Action state={wf.restore} variant="outline" onClick={() => setDialog('restore')}>
           <ArchiveRestoreIcon />
           Restore
+        </Action>
+        <Action state={wf.delete} variant="ghost" className="text-destructive" onClick={() => setDialog('delete')}>
+          <Trash2Icon />
+          Delete
         </Action>
         <Action state={wf.save} variant="outline" onClick={onSave}>
           <SaveIcon />
@@ -193,6 +200,31 @@ export function WorkflowBar({
         confirmLabel="Restore"
         onConfirm={onRestore}
       />
+      <DangerConfirmDialog
+        open={dialog === 'delete'}
+        onOpenChange={close}
+        title="Delete this item?"
+        description={deleteText(item)}
+        confirmText={item.code ?? item.id}
+        inputLabel={item.code ? 'Type the code to confirm:' : 'Type the id to confirm:'}
+        confirmLabel="Delete item"
+        cancelLabel="Keep it"
+        onConfirm={onDelete}
+      />
     </div>
   );
+}
+
+/** What a delete removes and keeps. */
+function deleteText(item: Pick<ContentItem, 'draft' | 'liveVersion'>): string {
+  return [
+    'It leaves the panel and its id and code are free again, so an import can bring it back on any tab or type.',
+    item.draft ? 'Its draft goes too.' : '',
+    item.liveVersion > 0
+      ? 'Its change log stays, and couples who played it keep their history.'
+      : 'Its change log stays.',
+    'This can’t be undone.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
