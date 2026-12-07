@@ -288,6 +288,43 @@ describe('the data-entry file (owner, 2 Dec)', () => {
     ]);
   });
 
+  it('Slots: reel_labels and sentence (owner, 7 Dec); a sentence missing a reel is a problem', () => {
+    const reels = { move: ['a', 'b', 'c', 'd'], where: ['1', '2', '3', '4'], for: ['w', 'x', 'y', 'z'] };
+    const own = convertEntry(
+      entry({
+        id: 'FUT-T21',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Who what how long',
+        content: { reels, reel_labels: ['Who', 'What', 'How long'], sentence: '{1} {2} for {3}' },
+      }),
+      ctx,
+    );
+    expect(own.problems).toEqual([]);
+    expect(own.lost).toEqual([]);
+    const deck = own.item!.body!.deck as { reels: { label: string }[]; template: string };
+    expect(deck.reels.map((r) => r.label)).toEqual(['Who', 'What', 'How long']);
+    expect(deck.template).toBe('{move} {where} for {for}');
+    expect(fits(own)).toEqual([]);
+
+    const bad = convertEntry(
+      entry({
+        id: 'FUT-T22',
+        type: 'game',
+        world: 'Us two',
+        template: 'Slots',
+        title: 'Two reels only',
+        content: { reels, reel_labels: ['Who', 'What'], sentence: '{1} and {2}' },
+      }),
+      ctx,
+    );
+    expect(bad.problems).toEqual([
+      'reel_labels: three labels, one per reel (move, where, for order)',
+      "sentence: add {3}, so every reel's pick shows.",
+    ]);
+  });
+
   it('Slots reels, Timer challenges, Draw & guess wrong answers and Act It Out words map across', () => {
     const slots = convertEntry(
       entry({

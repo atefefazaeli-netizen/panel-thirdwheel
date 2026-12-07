@@ -529,3 +529,25 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 
 **Release order:** server (stage validation and filter), then the app builds that filter by stage and open Play-home games, then the panel. Until then the panel branch `feature/stage-and-game-tabs` stays unmerged.
 
+
+## 22. Slots: reel labels and a result sentence per item (owner, 7 Dec)
+
+**Ask:** each Slots game can have its own three ideas (for example WHO / WHAT / HOW LONG), and its own
+sentence for how the three picks join into one line.
+
+**Reel labels:** nothing to build. `body.deck.reels[].label` is already a free text field in the panel,
+and the app shows it on each reel (uppercased, `SlotReel`). MOVE / WHERE / FOR are only Figma's labels.
+Asked the server (7 Dec) for a length max that fits the 88-wide reel.
+
+**Result sentence:** `body.deck.template`, optional, one line, at most 80 characters. The app already
+reads it (`slotsFrom`, `slotsPrompt`) with `{move}`, `{where}` and `{for}` for reels 1, 2 and 3, and
+uses `{move}, {where}, for {for}.` when it's missing.
+
+- Panel: a "Result sentence" field under the reels, typed with `{1}`, `{2}` and `{3}` and saved with
+  the app's tokens, so no app change is needed. The hint names each token by its reel's label, and an
+  example line uses each reel's first word. Blank is left out (the app's own sentence).
+- Panel check: each of `{1}`, `{2}`, `{3}` at least once, nothing else in braces, one line, 80 max.
+- Data-entry file: optional `reel_labels` (three, in move, where, for order) and `sentence`
+  (`"{1} {2} for {3}"`).
+- Server (asked 7 Dec): list the field in the date-slots limits and check the tokens. Until it does,
+  the panel's form doesn't show the field (the form comes from the server's limits).

@@ -81,6 +81,7 @@ import { detailsToFieldErrors } from '../lib/review';
 import { testId, testTitle } from '../lib/test-items';
 import {
   answerPairIssues,
+  slotsSentenceIssues,
   editorSchema,
   formToSnapshot,
   LIMITS,
@@ -470,7 +471,10 @@ function ReviewAndSave({
   const minutes = useWatch({ control, name: 'catalog.minutes' });
   const duration = useWatch({ control, name: 'catalog.duration' });
   const raw = useWatch({ control, name: 'raw' }) as Record<string, unknown>;
-  const pairs = answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`);
+  const pairs = [
+    ...answerPairIssues(raw ?? {}).map((i) => `Statement ${Number(i.path[2]) + 1}: ${i.message}`),
+    ...slotsSentenceIssues(raw ?? {}).map((i) => i.message),
+  ];
 
   const placeErrors = placementProblems(et, skin, placement);
   const blocking = issues.filter((i) => i.blocksApprove);

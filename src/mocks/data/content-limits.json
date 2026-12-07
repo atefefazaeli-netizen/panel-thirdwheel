@@ -1025,6 +1025,23 @@
      "severity": "error"
     },
     {
+     "field": "body.deck.template",
+     "label": "Result sentence",
+     "rule": "one-line",
+     "optional": true,
+     "figma": "How the three picks join into one line; blank: {move}, {where}, for {for}. (owner, 7 Dec)",
+     "severity": "error"
+    },
+    {
+     "field": "body.deck.template",
+     "label": "Result sentence",
+     "rule": "length",
+     "max": 80,
+     "optional": true,
+     "figma": "At most 80 characters",
+     "severity": "error"
+    },
+    {
      "field": "body.deck.pulls",
      "label": "Pulls per session",
      "rule": "setting",
