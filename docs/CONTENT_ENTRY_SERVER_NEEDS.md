@@ -140,6 +140,9 @@ the app's filter" until then.
   shows (the slug stays `clear-air`; Quiz only, no categories). Warm-up and Connect again are listed
   with the other worlds.
 - **Still open:** which categories each world shows, shared out by topic.
+- **Owner, 7 Dec: Warm-up shows to couples together 0 to 1 year, not under 6 months.** Asked of the
+  server (7 Dec). Every Warm-up item in the content pack carries `show_to.stages: ["new"]`, which the
+  import stores as stage `0-1`, so the same item stays hidden from longer couples under Easy start.
 
 ## 15. Content images: the contract (owner, 1 Dec)
 
@@ -425,7 +428,7 @@ Live content is never rewritten, because installed phone builds read the older s
 
 Content in the new Batch 1 shapes must not be approved or published before step 2. Importing and editing drafts before then is fine.
 
-**Warm-up (owner, 2 Dec):** WAR-Q01 and WAR-Q08 stay in Warm-up only, which shows to couples together under 6 months. A second world waits for the product owner's decision on longer couples.
+**Warm-up (owner, 2 Dec):** WAR-Q01 and WAR-Q08 stay in Warm-up only, which shows to couples together 0 to 1 year (owner, 7 Dec; was under 6 months). A second world waits for the product owner's decision on longer couples.
 
 **Mock data:** the Figma-board drafts in the panel's mock are converted the way the migrations would:
 - Pick a Card: 6 cards become 2 rounds of 3.
@@ -439,7 +442,7 @@ The app has a Spicy look for these three games (app commit f87def33). Only the l
 
 **How a Spicy game is stored** (the flag Spicy quizzes use):
 - `catalog.only: 'spicy'`.
-- `category: 'nights-in'` and `sub: 'From our quiz answers'` (Do, as for every game).
+- `category: 'nights-in'` and `sub: 'From our quiz answers'` (Do, as for every game). **Replaced by the categories (section 23, owner 7 Dec):** there is no "From our quiz answers" category; a Do game has one `Do › Nights in › <play style>` line and one `Do › All worlds › <section>` line.
 - `alsoPillars: [{ pillar: 'play', category: 'spicy' }]`: the Spicy world on Play, which a Spicy game needs.
 - No `skin` key. `skin: 'light'` still marks a light game in the Spicy world.
 
@@ -518,7 +521,7 @@ The owner reported these missing on her recipe drafts. The app's kitchen mode al
 
 **Games on Play, Do or both.** Every game (Card deck with Pick a Card and Act It Out, Scratch, Spin wheel, Slots, Timer challenge, Draw & guess, Rock paper scissors) has a "Show on Play" and a "Show on Do" switch in step 3. At least one is on.
 
-- Do on: stored as before, on Do (`pillar: 'do'`, `kind: 'do-home'`, Nights in › From your quizzes), with Play in `alsoPillars` when Play is on.
+- Do on: stored as before, on Do (`pillar: 'do'`, `kind: 'do-home'`, Nights in › From your quizzes; **replaced by the categories, section 23: no "From your quizzes", a Do game has one Nights in and one All worlds line**), with Play in `alsoPillars` when Play is on.
 - Play only: `pillar: 'play'`, `kind: 'type-play'` (the Play games' kind), `catalog.category` = the Play world (`spicy` for a Spicy game, or a light game placed in the Spicy world with `skin: 'light'`), no `sub`, no `alsoPillars`. The deck type and `screen` are as before, so the board is the same.
 - A Spicy game can now be Do only too; on Play it always sits in the Spicy world.
 - Data-entry file: an optional `tabs` on a game, `["play"]`, `["do"]` or both. Left out = both, as before.
@@ -582,3 +585,24 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
   not the quiz worlds. Today's categories are **not** carried over: every item is deleted and
   re-entered from the new content pack, which places them all. Approved for the server in the
   app/server chat (categories and the Slots rules); the panel builds once the contract is in.
+- **Do categories (owner, 7 Dec):** no "From our quiz answers" category. Do uses the same kind of
+  sections as Quiz and Play:
+  - Nights in selected: the play styles **Guess each other, Draw it, act it, Spin and dare, Head to head**.
+  - No world selected (All worlds): the Quiz and Play sections **Easy start, How well do you know me?,
+    Never told you this, Story time, Make them blush, Make it up, Who wins?, Up on your feet**.
+  - Every Do game, Spicy ones included, has one Nights in line and one All worlds line, e.g.
+    `Do › Nights in › Spin and dare` and `Do › All worlds › Who wins?`.
+  - On Do, Nights in counts as the item's own world, whatever its quiz world is: never rejected as
+    "a category from another world".
+  - The content pack's `category_list` lists all of these.
+- **Import answers (7 Dec):**
+  - Tabs: `"Quiz"`, `"Play"`, `"Do"` in any letter case, in `tabs`, `category_list` and `categories` lines.
+  - Time: the import never refuses an item without `time`. It sets `minutes` from the template's
+    default, leaves `duration` empty, and the meta line shows the count only ("10 questions"). The
+    preview lists it as filled in. Only the panel's own new-item form requires Time it takes.
+  - Images: each entry's `image` (`images/<id>.png`) matches a chosen picture by file name, any letter
+    case; PNG, JPEG or WebP up to 5 MB. Pictures go up only for the items that import. The zip is
+    unpacked first and the pictures chosen with Choose pictures. At most 200 items per import.
+- **Re-entry (owner, 7 Dec):** everything is re-entered from `Thirdwheel_DataEntry_v2.zip` once the
+  Categories screen, the Placement block and the Slots fields are live, since every item's category
+  lines would otherwise stop the import.
