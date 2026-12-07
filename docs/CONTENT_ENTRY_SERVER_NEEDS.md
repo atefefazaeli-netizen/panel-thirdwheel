@@ -674,4 +674,30 @@ and places every quiz and game in them. Not built yet: it needs the server's cat
     import and approve (`catalog.categories[2]: no category cx`, `catalog.categories[0]: “Walks” is on
     do › outdoors; this item is on do › eat-drink`). The item's field lists such links in red ("The
     server refuses to save these: untick them") and the editor lists the server's details.
+- **Server `1d6af56b` (7 Dec) and panel branch `feature/categories-warm-up`:**
+  - Warm-up has a tile on Quiz and Play, with the note "Shows only to couples together 0 to 1 year."
+    on the Categories screen and on every item's field. Clear-air still has no tile.
+  - Do › Spicy is a scope (after Eat & drink), as on the server.
+  - At most 24 categories per item: the field stops ticking at 24 ("untick one to pick another"),
+    the import reports an item with more lines.
+  - `PUT admin/content/categories/order` answers that tab and world's list only, with 1-based order.
+- **Found against a local copy of the server, fixed in the panel (7 Dec):**
+  - The import lost the other worlds' categories after putting one world in order (the server answers
+    that world only), so later lines read as unknown. It now keeps the rest.
+  - Pictures went up in parallel and hit the upload limit (30 a minute): 6 of 18 failed. They now go
+    up one at a time, wait when the server says "too many" (same Idempotency-Key, up to 4 tries), show
+    "Uploading pictures: X of N", and list any item imported without its picture.
+  - Matching a file's codes made one request per code (195 for a full pack, over the 120 a minute
+    limit). It now reads the content list page by page.
+  - A quiz can be placed on its world only (no category in it): a "world only" chip on New item.
+  - A line of another world that also names no category was reported as "another world". It now
+    reads "isn't in category_list or on Categories" and stops the import, like any unknown line.
+  - "Also in Warm-up" said "under 6 months"; it now says "0 to 1 year".
+- **Local run, all passed (7 Dec):** 195 items with pictures (6 "too many" answers waited out, every
+  picture up; about 6 minutes, set by the 30 pictures a minute limit), links and order matching the
+  pack; re-import of the same file skips every item and creates no category twice; the item field on
+  Quiz, Play, Do, Spicy and Warm-up items, Make main, a category deleted elsewhere, a world change;
+  approve, held content, a template limit (409 shown), live category states, Remove then Delete
+  (refused until the removal is approved), unpublish and restore. Unpublish needs `{ expectedRev }`:
+  without it the server answers 400.
 

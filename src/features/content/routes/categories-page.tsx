@@ -103,7 +103,7 @@ export function CategoriesPage() {
           <NativeSelect id="cat-scope" value={scope} onChange={(e) => set({ scope: e.target.value })}>
             {SCOPES[tab].map((s) => (
               <NativeSelectOption key={s.id} value={s.id}>
-                {s.label} ({count(s.id)}){s.tile ? '' : ', no tile'}
+                {s.label} ({count(s.id)}){s.tile ? '' : ', never shows'}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -114,10 +114,10 @@ export function CategoriesPage() {
       </div>
       {!scopeOf(tab, scope)?.tile && (
         <p className="text-sm text-muted-foreground">
-          {scopeLabel(tab, scope)} has no tile in the world row: its items never show in a category, not even in All
-          worlds.
+          {scopeLabel(tab, scope)} items never show in a category, not even in All worlds.
         </p>
       )}
+      {scopeOf(tab, scope)?.note && <p className="text-sm text-muted-foreground">{scopeOf(tab, scope)!.note}</p>}
       {list.isPending ? (
         <Skeleton className="h-40 w-full" />
       ) : list.error ? (
@@ -366,7 +366,7 @@ function DeleteCategory({ category: c }: { category: ExploreCategory }) {
     return (
       <ConfirmDialog
         title={`“${c.name}” has ${c.itemCount} item${c.itemCount === 1 ? '' : 's'}`}
-        description="Only an empty category can be deleted. Remove its items first (open it to see them), or switch it off: it then stays here and is hidden in the app."
+        description="Only an empty category can be deleted. Remove its items first (open it to see them), or switch it off: it then stays here and is hidden in the app. A live item counts until its draft without this category is approved."
         confirmLabel={c.active ? 'Switch it off' : 'Keep it'}
         onConfirm={() =>
           c.active
@@ -420,7 +420,9 @@ function CategoryItems({ category: c, canEdit }: { category: ExploreCategory; ca
     try {
       await unlinkCategory(id, c.id);
       void qc.invalidateQueries({ queryKey: contentKeys.all });
-      toast.success(`Took “${title}” out of ${c.name}. The change is a draft until it is approved.`);
+      toast.success(
+        `Took “${title}” out of ${c.name}. The change is a draft until it is approved: until then the app still shows it here and the category can’t be deleted.`,
+      );
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

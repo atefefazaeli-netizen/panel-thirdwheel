@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api/errors';
 import { useCategories } from '../api/queries';
 import {
   ALL_WORLDS,
+  CATEGORY_LINKS_MAX,
   itemWorlds,
   mainOn,
   placementProblems,
@@ -52,7 +53,9 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
     (a, b) => ['quiz', 'play', 'do'].indexOf(a) - ['quiz', 'play', 'do'].indexOf(b),
   );
   const write = (next: string[]) => setValue('catalog.categories', next, { shouldDirty: true, shouldValidate: true });
-  const toggle = (c: ExploreCategory, on: boolean) => write(on ? [...ids, c.id] : ids.filter((x) => x !== c.id));
+  const full = ids.length >= CATEGORY_LINKS_MAX;
+  const toggle = (c: ExploreCategory, on: boolean) =>
+    write(on ? (full ? ids : [...ids, c.id]) : ids.filter((x) => x !== c.id));
   const makeMain = (c: ExploreCategory) => write([c.id, ...ids.filter((x) => x !== c.id)]);
 
   if (list.error instanceof ApiError && list.error.status === 404)
@@ -77,6 +80,7 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
         <legend className="mb-1 text-sm font-medium">
           {scope === ALL_WORLDS ? 'All worlds' : `In ${scopeLabel(tab, scope)}`}
         </legend>
+        {scopeOf(tab, scope)?.note && <p className="text-xs text-muted-foreground">{scopeOf(tab, scope)!.note}</p>}
         {options.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             No categories in {label} yet.{' '}
@@ -100,7 +104,7 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
                   <Checkbox
                     id={`cat-pick-${c.id}`}
                     checked={on}
-                    disabled={disabled}
+                    disabled={disabled || (full && !on)}
                     onCheckedChange={(v) => toggle(c, v === true)}
                     aria-label={`${label} › ${c.name}`}
                   />
@@ -151,6 +155,11 @@ export function CategoriesField({ pillar, disabled = false }: { pillar: Tab; dis
           )}
         </div>
       ))}
+      {full && (
+        <p className="text-sm text-muted-foreground">
+          {CATEGORY_LINKS_MAX} categories, the most an item can have: untick one to pick another.
+        </p>
+      )}
       {problems.length > 0 && (
         <div className="flex flex-col gap-1 text-sm text-destructive">
           <p>The server refuses to save these: untick them.</p>

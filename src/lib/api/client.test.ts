@@ -61,6 +61,25 @@ describe('error mapping', () => {
     expect(errorMessage(c)).toBe('Too many requests. Wait a moment and try again.');
   });
 
+  it('waitOnRateLimit: a 429 waits as told and sends the same write again, same Idempotency-Key', async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post(p('busy'), ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return keys.length < 3
+          ? HttpResponse.json({ statusCode: 429, message: 'x' }, { status: 429, headers: { 'Retry-After': '0' } })
+          : HttpResponse.json({ ok: true }, { status: 201 });
+      }),
+    );
+    await expect(api.post('busy', {}, { auth: false, waitOnRateLimit: true })).resolves.toEqual({ ok: true });
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    // Without it, a 429 is an error at once.
+    keys.length = 0;
+    await expect(api.post('busy', {}, { auth: false })).rejects.toMatchObject({ status: 429 });
+    expect(keys).toHaveLength(1);
+  });
+
   it('423 ACCOUNT_LOCKED says until when', async () => {
     const at = new Date(Date.now() + 15 * 60_000).toISOString();
     server.use(

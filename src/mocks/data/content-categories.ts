@@ -48,7 +48,7 @@ export function seedCategories(at: string): Map<string, StoredCategory> {
   for (const [tab, scope, names] of SEED)
     names.forEach((name, order) => {
       const id = categoryId();
-      out.set(id, { id, tab, scope, name, order, active: true, createdAt: at, updatedAt: at });
+      out.set(id, { id, tab, scope, name, order: order + 1, active: true, createdAt: at, updatedAt: at });
     });
   return out;
 }

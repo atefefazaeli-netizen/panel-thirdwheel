@@ -36,12 +36,13 @@ export const contentApi = {
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return api.upload<ContentImage>('admin/content/media', form, { timeoutMs: 60_000 });
+    // 30 uploads a minute on the server: a busy minute waits instead of failing.
+    return api.upload<ContentImage>('admin/content/media', form, { timeoutMs: 60_000, waitOnRateLimit: true });
   },
   /** An uploaded image, live or not, for the panel's own preview. */
   image: (file: string) => api.blob(`admin/content/media/${file}`),
-  list: async (q: ContentListQuery): Promise<Paginated<ContentSummary>> =>
-    normalizePage(await api.get('admin/content', { query: { ...q } })),
+  list: async (q: ContentListQuery, opts: { waitOnRateLimit?: boolean } = {}): Promise<Paginated<ContentSummary>> =>
+    normalizePage(await api.get('admin/content', { query: { ...q }, ...opts })),
   facets: () => api.get<ContentFacets>('admin/content/facets'),
   /** The app's onboarding interests (catalog.interests values). 404 on a server without it. */
   interests: () => api.get<InterestCatalog>('admin/content/interests'),
@@ -49,7 +50,7 @@ export const contentApi = {
   limits: () => api.get<ContentLimitsSpec>('admin/content/limits'),
   /** Live content that breaks its template's limits (reported only). */
   limitReport: () => api.get<LimitReport>('admin/content/limits/report'),
-  get: (id: string) => api.get<ContentItem>(`admin/content/${enc(id)}`),
+  get: (id: string, opts: { waitOnRateLimit?: boolean } = {}) => api.get<ContentItem>(`admin/content/${enc(id)}`, opts),
   create: (input: CreateContentInput) => api.post<ContentItem>('admin/content', input),
   // Every write on an item carries the `rev` the editor last read (409 CONTENT_CONFLICT when it moved).
   saveDraft: (id: string, snapshot: ContentSnapshot, expectedRev: number) =>
@@ -79,20 +80,28 @@ export const contentApi = {
   changes: async (id: string, page = 1, limit = 20): Promise<Paginated<ContentChange>> =>
     normalizePage(await api.get(`admin/content/${enc(id)}/changes`, { query: { page, limit } })),
   // Explore categories (owner, 7 Dec). Requested of the server; the mock stands in until it ships.
-  categories: () => api.get<{ items: ExploreCategory[] }>('admin/content/categories'),
+  categories: () => api.get<{ items: ExploreCategory[] }>('admin/content/categories', { waitOnRateLimit: true }),
   createCategory: (input: { tab: Tab; scope: string; name: string }) =>
-    api.post<ExploreCategory>('admin/content/categories', input),
+    api.post<ExploreCategory>('admin/content/categories', input, { waitOnRateLimit: true }),
   updateCategory: (id: string, patch: { name?: string; active?: boolean }) =>
     api.patch<ExploreCategory>(`admin/content/categories/${enc(id)}`, patch),
   /** The full order of one tab and scope, first to last. */
   orderCategories: (tab: Tab, scope: string, ids: string[]) =>
-    api.put<{ items: ExploreCategory[] }>('admin/content/categories/order', { tab, scope, ids }),
+    api.put<{ items: ExploreCategory[] }>(
+      'admin/content/categories/order',
+      { tab, scope, ids },
+      { waitOnRateLimit: true },
+    ),
   /** Only an empty category (409 CATEGORY_NOT_EMPTY otherwise: switch it off instead). */
   deleteCategory: (id: string) => api.delete<void>(`admin/content/categories/${enc(id)}`),
   import: (items: ContentImportItem[], opts: { note?: string; dryRun?: boolean } = {}) =>
-    api.post<ContentImportResult>('admin/content/import', {
-      items,
-      ...(opts.note ? { note: opts.note } : {}),
-      ...(opts.dryRun ? { dryRun: true } : {}),
-    }),
+    api.post<ContentImportResult>(
+      'admin/content/import',
+      {
+        items,
+        ...(opts.note ? { note: opts.note } : {}),
+        ...(opts.dryRun ? { dryRun: true } : {}),
+      },
+      { waitOnRateLimit: true },
+    ),
 };

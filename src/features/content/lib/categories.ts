@@ -8,6 +8,8 @@ import { NIGHTS_IN_GAMES, OUT_WORLDS, PLAY_WORLDS, QUIZ_WORLDS, SPICY_WORLD, WAR
 
 export const ALL_WORLDS = 'all';
 export const CATEGORY_NAME_MAX = 32;
+/** Links per item (server CATEGORY_LINKS_MAX); more is 400 INVALID_CONTENT on save. */
+export const CATEGORY_LINKS_MAX = 24;
 export const LINE_SEP = ' › ';
 
 export interface ExploreCategory {
@@ -27,28 +29,45 @@ export interface ExploreCategory {
 export interface Scope {
   id: string;
   label: string;
-  /** The world has a tile in the world row; items of a world without one never show (owner, 7 Dec). */
+  /** Its items show in categories. Connect again: never (owner, 7 Dec). */
   tile: boolean;
+  /** Who sees it, when not everyone. */
+  note?: string;
 }
 
-const s = (id: string, label: string, tile = true): Scope => ({ id, label, tile });
+const s = (id: string, label: string, tile = true, note?: string): Scope => ({
+  id,
+  label,
+  tile,
+  ...(note ? { note } : {}),
+});
+/** Owner, 7 Dec (server 1d6af56b): Warm-up items show in their categories to couples together 0 to 1 year only. */
+const WARM_UP_NOTE = 'Shows only to couples together 0 to 1 year.';
 const ALL: Scope = s(ALL_WORLDS, 'All worlds');
 
 /** Scopes per tab, in the app's order. Do uses Do's own worlds (owner, 7 Dec), not the quiz worlds. */
 export const SCOPES: Record<Tab, readonly Scope[]> = {
   quiz: [
     ALL,
-    s(WARM_UP_WORLD.id, WARM_UP_WORLD.label, false),
+    s(WARM_UP_WORLD.id, WARM_UP_WORLD.label, true, WARM_UP_NOTE),
     ...QUIZ_WORLDS.map((w) => s(w.id, w.label, w.id !== 'clear-air')),
     s(SPICY_WORLD.id, SPICY_WORLD.label),
   ],
   play: [
     ALL,
-    s(WARM_UP_WORLD.id, WARM_UP_WORLD.label, false),
+    s(WARM_UP_WORLD.id, WARM_UP_WORLD.label, true, WARM_UP_NOTE),
     ...PLAY_WORLDS.map((w) => s(w.id, w.label)),
     s(SPICY_WORLD.id, SPICY_WORLD.label),
   ],
-  do: [ALL, s(NIGHTS_IN_GAMES.world, NIGHTS_IN_GAMES.worldLabel), ...OUT_WORLDS.map((w) => s(w.id, w.label))],
+  // In the server's order (CATEGORY_SCOPES.do): Spicy comes after Eat & drink. Play › Shelf has none:
+  // the app never shows categories on the Shelf tile.
+  do: [
+    ALL,
+    s(NIGHTS_IN_GAMES.world, NIGHTS_IN_GAMES.worldLabel),
+    ...OUT_WORLDS.flatMap((w) =>
+      w.id === 'eat-drink' ? [s(w.id, w.label), s(SPICY_WORLD.id, SPICY_WORLD.label)] : [s(w.id, w.label)],
+    ),
+  ],
 };
 
 export const scopeOf = (tab: Tab, id: string) => SCOPES[tab].find((x) => x.id === id);
@@ -164,6 +183,8 @@ export function placementProblems(
 ): string[] {
   const worlds = itemWorlds(pillar, catalog, body);
   const out: string[] = [];
+  const n = categoryIdsOf(catalog).length;
+  if (n > CATEGORY_LINKS_MAX) out.push(`${n} categories: at most ${CATEGORY_LINKS_MAX} per item.`);
   for (const id of categoryIdsOf(catalog)) {
     const c = all.find((x) => x.id === id);
     if (!c) out.push(`A category was deleted (${id}): pick another.`);

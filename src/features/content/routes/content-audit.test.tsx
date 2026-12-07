@@ -191,6 +191,7 @@ describe('content audit (mock API)', () => {
     );
     const table = await screen.findByRole('table', { name: 'Import preview' });
     expect(within(table).getByText('Listed twice in this import')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check against the server' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Check against the server' }));
     expect(await within(table).findByText('New item')).toBeInTheDocument();
     expect(within(table).getByText('Exists: becomes its draft in review')).toBeInTheDocument();
