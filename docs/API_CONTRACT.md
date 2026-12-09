@@ -610,3 +610,8 @@ Behaviour tests:
 - `AdminService.user()` (with every staff permission) asks only admin-view patterns and its JSON carries no private sentinel; safety reaches the panel as counts; `withheld` lists sections held back for missing permissions.
 - `SafetyFlagSchema` has no text/message/content/words/transcript path (staff notes only).
 No leaks found; nothing fixed.
+
+## Explore after Plans and done, How to play (owner D11 and D10, 9 Dec)
+
+- **`catalog.explore`** (optional): `'always'` or `'untilDone'`. The Explore row tab shows it as the checkbox "Always show in Explore". Checked = `always`: the item stays in Explore after Add to Plans and after it is finished (for example Rock Paper Scissors). Unchecked = `untilDone`, "Move to Past Plans after done": it leaves Explore once it is in Plans or finished, and opens from Plans and Past plans. Until someone ticks or unticks it, nothing is saved and the item keeps the default for its type: Play games and Do games on a game board are `always`, everything else is `untilDone`. The rule is `exploreStayDefault` in `schemas/editor.ts`, the same as the API's `@app/common` rule. The API refuses any other value (400 `INVALID_CONTENT`). API: backend `docs/ADMIN_API.md` › Batch 1.
+- **How to play:** `catalog.howItWorks` (the How it works field, 2 Dec) is the item's own How to play, now labelled "How to play (How it works)". Fill it in for any game whose template steps don't fit it. The current mismatches are listed in the app repo, `docs/owner/HOW_TO_PLAY_MISMATCHES.md`.

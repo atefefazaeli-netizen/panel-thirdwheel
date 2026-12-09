@@ -30,6 +30,7 @@ import {
   type EditorValues,
 } from '../schemas/editor';
 import type { TemplateLimits } from '../lib/limits';
+import { ExploreStayField } from './explore-stay-field';
 import { HowItWorksField } from './how-it-works-field';
 import { InterestsField } from './interests-field';
 import { MetaTimeField } from './meta-time-field';
@@ -144,6 +145,7 @@ export function CatalogTab({
           />
           <OrderField recipe={lockedSub === 'Cook together'} className="md:col-span-2" />
           <HowItWorksField className="md:col-span-6" />
+          <ExploreStayField pillar={pillar} kind={kind} className="md:col-span-6" />
           <FormFieldMultiSelect
             control={control}
             name="catalog.vibes"

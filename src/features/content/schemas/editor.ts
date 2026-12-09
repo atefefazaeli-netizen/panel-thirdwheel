@@ -116,6 +116,20 @@ export const RECIPE_ORDER_HELP =
   'Optional. Lower numbers show first in the Explore tab and when two recipes suit a couple equally. Empty = after the numbered recipes. The couple’s diet, things to avoid and preferences still come first.';
 
 /** How it works (owner, 2 Dec): at most 3 lines of 60 characters, shown as the detail page's 3 lines. */
+/** Owner D11 (9 Dec): what happens to an item in Explore once it is in Plans or done. */
+export const EXPLORE_STAYS = ['always', 'untilDone'] as const;
+export type ExploreStay = (typeof EXPLORE_STAYS)[number];
+/** Do games on a game board: replayed, scores in Our league (same list as the API, libs/common explore-stay.ts). */
+export const DO_GAME_BOARDS: readonly string[] = ['rock-paper-scissors', 'beat-the-clock', 'pick-a-card', 'scratch-and-do', 'spin-and-play', 'date-slots', 'act-it-out', 'draw-it'];
+/**
+ * The default when the item has no setting (the API's rule): Play games and Do games on a game board
+ * always stay; quizzes, Cook together, at-home ideas, outings and venues move to Past plans after done.
+ */
+export function exploreStayDefault(i: { pillar?: string | null; kind?: string | null; screen?: unknown; deckType?: unknown }): ExploreStay {
+  if (i.pillar === 'play' || i.kind?.startsWith('play')) return 'always';
+  return [i.screen, i.deckType].some((x) => typeof x === 'string' && DO_GAME_BOARDS.includes(x)) ? 'always' : 'untilDone';
+}
+
 export const HOW_IT_WORKS = { lines: 3, line: 60 } as const;
 export const HOW_IT_WORKS_HELP =
   'Optional. Up to 3 short steps, one line each, shown as the 3 How it works lines on the detail page. Empty: the app shows the template’s own steps.';
@@ -170,6 +184,11 @@ export const catalogFormSchema = z.object({
       },
       { message: 'Each line only once.' },
     ),
+  /**
+   * Owner D11 (9 Dec): `always` = stays in Explore after Add to Plans and once done ("Always show in
+   * Explore"); `untilDone` = moves to Plans and Past plans. null = the default for its type (exploreStayDefault).
+   */
+  explore: z.enum(EXPLORE_STAYS).nullable(),
   /** `light`: a game with no Spicy version that sits in the Spicy world plays its light board (owner, 2 Dec). */
   skin: z.enum(['light']).nullable(),
   time: z.enum(RANK_TAGS.time).nullable(),
@@ -377,6 +396,7 @@ const CATALOG_KEYS = [
   'interests',
   'categories',
   'howItWorks',
+  'explore',
   'skin',
   'time',
   'audience',
@@ -513,6 +533,7 @@ export function snapshotToForm(
       interests: strs(c.interests),
       categories: strs(c.categories),
       howItWorks: strs(c.howItWorks),
+      explore: c.explore === 'always' || c.explore === 'untilDone' ? c.explore : null,
       skin: c.skin === 'light' ? 'light' : null,
       time: (RANK_TAGS.time as readonly string[]).includes(str(c.time)) ? (c.time as CatalogForm['time']) : null,
       audience: (AUDIENCE_VALUES as readonly string[]).includes(str(c.audience))
@@ -576,6 +597,7 @@ export function formToSnapshot(
   put(catalog, bc, 'categories', cats, cats.length === 0);
   const how = (c.howItWorks ?? []).map((x) => x.trim()).filter(Boolean);
   put(catalog, bc, 'howItWorks', how, how.length === 0);
+  put(catalog, bc, 'explore', c.explore, !c.explore);
   put(catalog, bc, 'skin', c.skin, !c.skin);
   put(catalog, bc, 'time', c.time, !c.time);
   put(catalog, bc, 'audience', c.audience, !c.audience);

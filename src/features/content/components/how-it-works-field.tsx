@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import { HOW_IT_WORKS, HOW_IT_WORKS_HELP, type EditorValues } from '../schemas/editor';
 
 /**
- * How it works on every item (owner, 2 Dec): up to 3 short steps, one line each, saved as
+ * How it works on every item (owner, 2 Dec; owner D10, 9 Dec: this is the item's own "How to play",
+ * so a game whose template steps don't match it gets its own lines here): up to 3 short steps, one line each, saved as
  * `catalog.howItWorks`. The app shows them as the detail page's 3 lines; empty lines are left out.
  */
 export function HowItWorksField({ className }: { className?: string }) {
@@ -20,7 +21,7 @@ export function HowItWorksField({ className }: { className?: string }) {
   };
   return (
     <fieldset className={cn('flex flex-col gap-2', className)} aria-describedby="how-it-works-help">
-      <legend className="text-sm font-medium">How it works</legend>
+      <legend className="text-sm font-medium">How to play (How it works)</legend>
       <p id="how-it-works-help" className="text-xs text-muted-foreground">
         {HOW_IT_WORKS_HELP}
       </p>
