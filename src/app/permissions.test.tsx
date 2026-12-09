@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { uid } from '@/mocks/data/users';
 import { db } from '@/mocks/db';
+import { server } from '@/mocks/node';
 import { renderRoute } from '@/test/utils';
 
 const NAV_BY_ROLE: Record<string, string[]> = {
@@ -135,6 +136,21 @@ describe('route guard per built-in role', () => {
     });
     const { router } = renderRoute('/', { roles: ['flags_only'] });
     await waitFor(() => expect(router.state.location.pathname).toBe('/safety'));
+  });
+
+  it('without dashboard.read the sidebar never asks admin/stats (it would answer 403); reports.read still gets its badge', async () => {
+    db().staff.customRoles.push({ key: 'reports_reader', name: 'Reports reader', description: '', permissions: ['reports.read'] });
+    const asked: string[] = [];
+    const seen = ({ request }: { request: Request }) => asked.push(new URL(request.url).pathname);
+    server.events.on('request:start', seen);
+    try {
+      const { router } = renderRoute('/', { roles: ['reports_reader'] });
+      await waitFor(() => expect(router.state.location.pathname).toBe('/reports'));
+      await waitFor(() => expect(asked.some((p) => p.endsWith('/admin/reports/summary'))).toBe(true));
+      expect(asked.some((p) => p.endsWith('/admin/stats'))).toBe(false);
+    } finally {
+      server.events.removeListener('request:start', seen);
+    }
   });
 });
 
