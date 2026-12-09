@@ -2,6 +2,7 @@ import {
   BookOpenCheckIcon,
   BotIcon,
   FileJsonIcon,
+  FlagIcon,
   GlobeIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
@@ -27,7 +28,7 @@ export interface NavItem {
   /** Who sees the item: holders of any of these permissions (the session's `permissions`). */
   permission: Permission | Permission[];
   /** Key into the badge counts the layout passes in. */
-  badge?: 'review' | 'safety' | 'support';
+  badge?: 'review' | 'safety' | 'reports' | 'support';
   /** Match only the exact path (for parents of other items). */
   exact?: boolean;
 }
@@ -60,6 +61,7 @@ export const NAV: NavGroup[] = [
     items: [
       { title: 'Users', to: '/users', icon: UsersIcon, permission: 'users.read' },
       { title: 'Safety', to: '/safety', icon: ShieldAlertIcon, badge: 'safety', permission: 'safety.read' },
+      { title: 'Reports', to: '/reports', icon: FlagIcon, badge: 'reports', permission: 'reports.read' },
       { title: 'Support inbox', to: '/support', icon: LifeBuoyIcon, badge: 'support', permission: 'support.read' },
     ],
   },

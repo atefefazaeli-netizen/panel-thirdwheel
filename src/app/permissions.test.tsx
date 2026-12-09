@@ -17,6 +17,7 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Import',
     'Users',
     'Safety',
+    'Reports',
     'Support inbox',
     'Remote Config',
     'Website',
@@ -31,8 +32,8 @@ const NAV_BY_ROLE: Record<string, string[]> = {
   content_editor: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Import', 'Date ideas', 'Experiences'],
   content_reviewer: ['Dashboard', 'Content', 'Review queue', 'Categories'],
   support_agent: ['Dashboard', 'Support inbox'],
-  safety_reviewer: ['Dashboard', 'Safety'],
-  user_moderator: ['Dashboard', 'Users'],
+  safety_reviewer: ['Dashboard', 'Safety', 'Reports'],
+  user_moderator: ['Dashboard', 'Users', 'Reports'],
   analyst: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Remote Config', 'AI engine'],
 };
 
@@ -51,9 +52,20 @@ const FORBIDDEN_BY_ROLE: Record<string, string[]> = {
     '/settings/integrations',
     '/website',
     '/website/home',
+    '/reports',
   ],
   content_reviewer: ['/content/import', '/users', '/support', '/catalog', '/staff', '/website', '/website/home'],
-  support_agent: ['/content', '/users', '/safety', '/app-config', '/staff', '/audit', '/website', '/website/home'],
+  support_agent: [
+    '/content',
+    '/users',
+    '/safety',
+    '/reports',
+    '/app-config',
+    '/staff',
+    '/audit',
+    '/website',
+    '/website/home',
+  ],
   safety_reviewer: ['/content', '/users', '/support', '/ai-engine', '/website', '/website/home'],
   user_moderator: ['/content', '/safety', '/support', '/staff/roles', '/website', '/website/home'],
   analyst: [
@@ -66,6 +78,7 @@ const FORBIDDEN_BY_ROLE: Record<string, string[]> = {
     '/catalog',
     '/website',
     '/website/home',
+    '/reports',
   ],
 };
 

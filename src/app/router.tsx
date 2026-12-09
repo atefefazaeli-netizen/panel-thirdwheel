@@ -23,6 +23,7 @@ import {
 import { LoginPage } from '@/features/auth/routes/login-page';
 import { loginSearchSchema } from '@/features/auth/schemas/search';
 import { searchValidator } from '@/lib/search';
+import { reportsSearchSchema } from '@/features/reports/schemas/reports';
 import { safetySearchSchema } from '@/features/safety/schemas/safety';
 import { supportSearchSchema } from '@/features/support/schemas/support';
 import { usersSearchSchema } from '@/features/users/schemas/users';
@@ -192,6 +193,24 @@ const flagRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/safety/routes/flag-page'), 'FlagPage'),
 });
 
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'reports',
+  staticData: { crumb: 'Reports', permission: 'reports.read' },
+});
+const reportsListRoute = createRoute({
+  getParentRoute: () => reportsRoute,
+  path: '/',
+  validateSearch: searchValidator(reportsSearchSchema),
+  component: lazyRouteComponent(() => import('@/features/reports/routes/reports-page'), 'ReportsPage'),
+});
+const reportRoute = createRoute({
+  getParentRoute: () => reportsRoute,
+  path: '$id',
+  staticData: { crumb: 'Report' },
+  component: lazyRouteComponent(() => import('@/features/reports/routes/report-page'), 'ReportPage'),
+});
+
 const supportRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'support',
@@ -322,6 +341,7 @@ export const routeTree = rootRoute.addChildren([
     reviewRoute,
     usersRoute.addChildren([usersListRoute, userDetailRoute]),
     safetyRoute.addChildren([safetyListRoute, flagRoute]),
+    reportsRoute.addChildren([reportsListRoute, reportRoute]),
     supportRoute.addChildren([supportListRoute, ticketRoute]),
     appConfigRoute,
     websiteRoute.addChildren([websiteListRoute, websiteDocumentRoute]),

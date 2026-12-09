@@ -138,6 +138,11 @@ const CODE_COPY: Record<string, string> = {
   INVALID_NOTE: 'The note is too long.',
   TICKET_NOT_FOUND: 'This ticket no longer exists. It may have been deleted with the account.',
   SCREENSHOT_NOT_FOUND: 'This ticket has no screenshot.',
+  // User reports (SAFE-02).
+  REPORT_STALE: 'Someone changed this report. Reload it and try again.',
+  INVALID_TRANSITION: 'This report cannot move to that status any more. The latest is loaded.',
+  OUTCOME_REQUIRED: 'Choose what was done before you mark the report actioned.',
+  REPORT_NOT_FOUND: 'This report no longer exists. Its record may have passed its retention date.',
   FLAG_NOT_FOUND: 'This safety flag no longer exists. It may have expired or been deleted with the account.',
   CATALOG_ITEM_EXISTS: 'An idea with this id exists already. Retired ideas keep their id.',
   CATALOG_ITEM_NOT_FOUND: 'This idea no longer exists. It may have been retired.',
