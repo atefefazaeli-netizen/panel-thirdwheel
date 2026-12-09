@@ -19,6 +19,9 @@ const KNOWN: Record<string, { tone: StatusTone; label: string }> = {
   high: { tone: 'danger', label: 'High' },
   medium: { tone: 'warning', label: 'Medium' },
   low: { tone: 'neutral', label: 'Low' },
+  // user reports
+  actioned: { tone: 'success', label: 'Actioned' },
+  dismissed: { tone: 'muted', label: 'Dismissed' },
   // support
   closed: { tone: 'muted', label: 'Closed' },
   in_progress: { tone: 'info', label: 'In progress' },

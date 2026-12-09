@@ -5,6 +5,7 @@ import { authHandlers } from './auth';
 import { contentHandlers } from './content';
 import { integrationsHandlers } from './integrations';
 import { legacyHandlers } from './legacy';
+import { reportsHandlers } from './reports';
 import { safetyHandlers } from './safety';
 import { staffHandlers } from './staff';
 import { supportHandlers } from './support';
@@ -20,6 +21,7 @@ export const handlers = [
   ...contentHandlers,
   ...usersHandlers,
   ...safetyHandlers,
+  ...reportsHandlers,
   ...supportHandlers,
   ...aiHandlers,
   ...integrationsHandlers,

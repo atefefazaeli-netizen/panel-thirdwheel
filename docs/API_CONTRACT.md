@@ -279,6 +279,17 @@ Panel (`safety.read` for reads, `safety.handle` for review, notes and escalate; 
 - `GET admin/safety/summary` → `{ open, openHigh, openMedium, openLow, last24h, last7d }`
 SafetyFlag: `{ id, userId, userEmail, kind, level, surface, helplineShown, count, status, firstAt, lastAt, notes: [{ id, by, byName, byEmail, text, at }], reviewedBy, reviewedByName, reviewedAt, escalations: [{ by, byName, at, note }] }` (`by` = `staff:<id>`; `byEmail` only for notes written before Nov 6)
 
+## Reports (SAFE-02, user reports; API on the app repo's `release/1.0.1-rc-integration`, not deployed yet)
+Source of truth: the app repo's `backend/apps/api/src/modules/reports/` and `docs/release-readiness/PANEL_HANDOFF_SAFE-02.md`. Today's production API answers 404 on these routes; the panel shows its error state.
+Permissions: `reports.read` (list, summary, detail), `reports.act` (status moves, notes). Built-in: Owner, `safety_reviewer` and `user_moderator` hold both. Missing: 403 `INSUFFICIENT_PERMISSION`.
+- `GET admin/reports?status=open|in_review|actioned|dismissed|closed&target=&reason=&ai=true|false&reportedUserId=&reporterId=&from=&to=&page=&limit=` → page of ReportListItem. With a status: oldest first (a queue); without: newest first. Never carries reported text or the reporter's note. Audited `reports.view`.
+- `GET admin/reports/summary` → `{ open, in_review, actioned, dismissed, closed }` (queue tabs and the nav badge; admin/stats has no report counts).
+- `GET admin/reports/:id` → ReportDetail (list item + `reporterEmail`, `reportedEmail`, `snapshot: { text, context, note } | null`, `snapshotPurged`, `aiMeta`, `history`, `staffNotes`, `retention: { snapshotPurgesAt, recordDeletedAt }`). 404 `REPORT_NOT_FOUND`. Audited `reports.view`.
+- `POST admin/reports/:id/status` `{ status, outcome?, note? ≤2000, expectedVersion }` → ReportDetail. Moves: open → in_review | actioned | dismissed; in_review → actioned | dismissed; actioned | dismissed → closed. `outcome` required with actioned (`content_removed`, `account_warned`, `account_suspended`, `couple_unlinked`, `ai_review`, `other`). 409 `INVALID_TRANSITION`, 409 `REPORT_STALE` (panel reloads and says "Someone changed this report. Reload it and try again."), 400 `OUTCOME_REQUIRED`. The outcome is a record only: suspend, unlink or delete from the user page.
+- `POST admin/reports/:id/notes` `{ text: 1..2000 }` → ReportDetail. 400 `INVALID_NOTE`. Staff only.
+Retention (owner decision SAFE-02): snapshot purged 90 days after the first resolve (actioned or dismissed), record 365 days after; unresolved = "Kept until resolved".
+Not built (no API): a duplicate-subscription indicator, an AI re-consent warning, an SLA. Never notify the reported person or tell the reporter the outcome.
+
 ## Content (Release 1 quizzes, games, Do cards; clinician gate)
 Item (admin/clinician view):
 ```

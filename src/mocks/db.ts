@@ -6,6 +6,7 @@ import { seedContent, type ContentState } from './data/content';
 import { seedIntegrations, type IntegrationsState } from './data/integrations';
 import { seedLegacy, type LegacyState } from './data/legacy';
 import { seedAppConfig, type AppConfigState } from './data/app-config';
+import { seedReports, type ReportsState } from './data/reports';
 import { seedSafety, type SafetyState } from './data/safety';
 import { seedStaff, type StaffState } from './data/staff';
 import { seedSupport, type SupportState } from './data/support';
@@ -24,6 +25,7 @@ function createDb() {
     content: seedContent() as ContentState,
     users: users as Map<string, MockUser>,
     safety: seedSafety(emailOf) as SafetyState,
+    reports: seedReports(emailOf) as ReportsState,
     support: seedSupport() as SupportState,
     ai: seedAi() as AiState,
     integrations: seedIntegrations() as IntegrationsState,

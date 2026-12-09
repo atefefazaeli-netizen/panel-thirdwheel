@@ -9,6 +9,7 @@ export type PermissionGroup =
   | 'Users'
   | 'Support'
   | 'Safety'
+  | 'Reports'
   | 'App config'
   | 'AI'
   | 'Integrations'
@@ -52,6 +53,9 @@ export const PERMISSION_CATALOG = {
 
   'safety.read': { group: 'Safety', label: 'Read safety flags (metadata only; every view is audited)' },
   'safety.handle': { group: 'Safety', label: 'Review, add notes and escalate safety flags' },
+
+  'reports.read': { group: 'Reports', label: 'Read user reports and the reported item (every view is audited)' },
+  'reports.act': { group: 'Reports', label: 'Move reports through review, record the outcome and add notes' },
 
   'config.read': { group: 'App config', label: 'Read Remote Config, drafts and history' },
   'config.edit': { group: 'App config', label: 'Edit the Remote Config draft' },
@@ -162,14 +166,23 @@ export const BUILTIN_ROLES = [
   {
     key: 'safety_reviewer',
     name: 'Safety reviewer',
-    description: 'Reads and handles safety flags (metadata only).',
-    permissions: ['dashboard.read', 'safety.read', 'safety.handle'],
+    description: 'Reads and handles safety flags (metadata only) and user reports.',
+    permissions: ['dashboard.read', 'safety.read', 'safety.handle', 'reports.read', 'reports.act'],
   },
   {
     key: 'user_moderator',
     name: 'User moderator',
-    description: 'Reads accounts; signs out, suspends, tags and unlinks. No deletion or Plus grants.',
-    permissions: ['dashboard.read', 'users.read', 'users.signout', 'users.suspend', 'users.tags', 'users.unlink'],
+    description: 'Reads accounts and user reports; signs out, suspends, tags and unlinks. No deletion or Plus grants.',
+    permissions: [
+      'dashboard.read',
+      'users.read',
+      'users.signout',
+      'users.suspend',
+      'users.tags',
+      'users.unlink',
+      'reports.read',
+      'reports.act',
+    ],
   },
   {
     key: 'analyst',
