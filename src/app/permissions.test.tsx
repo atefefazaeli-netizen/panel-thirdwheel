@@ -15,6 +15,7 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Content',
     'Review queue',
     'Categories',
+    'Weekly questions',
     'Import',
     'Users',
     'Safety',
@@ -30,12 +31,21 @@ const NAV_BY_ROLE: Record<string, string[]> = {
     'Date ideas',
     'Experiences',
   ],
-  content_editor: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Import', 'Date ideas', 'Experiences'],
-  content_reviewer: ['Dashboard', 'Content', 'Review queue', 'Categories'],
+  content_editor: [
+    'Dashboard',
+    'Content',
+    'Review queue',
+    'Categories',
+    'Weekly questions',
+    'Import',
+    'Date ideas',
+    'Experiences',
+  ],
+  content_reviewer: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Weekly questions'],
   support_agent: ['Dashboard', 'Support inbox'],
   safety_reviewer: ['Dashboard', 'Safety', 'Reports'],
   user_moderator: ['Dashboard', 'Users', 'Reports'],
-  analyst: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Remote Config', 'AI engine'],
+  analyst: ['Dashboard', 'Content', 'Review queue', 'Categories', 'Weekly questions', 'Remote Config', 'AI engine'],
 };
 
 /** Paths each role may NOT open (a deep link shows the role state instead of the page). */
@@ -139,7 +149,12 @@ describe('route guard per built-in role', () => {
   });
 
   it('without dashboard.read the sidebar never asks admin/stats (it would answer 403); reports.read still gets its badge', async () => {
-    db().staff.customRoles.push({ key: 'reports_reader', name: 'Reports reader', description: '', permissions: ['reports.read'] });
+    db().staff.customRoles.push({
+      key: 'reports_reader',
+      name: 'Reports reader',
+      description: '',
+      permissions: ['reports.read'],
+    });
     const asked: string[] = [];
     const seen = ({ request }: { request: Request }) => asked.push(new URL(request.url).pathname);
     server.events.on('request:start', seen);

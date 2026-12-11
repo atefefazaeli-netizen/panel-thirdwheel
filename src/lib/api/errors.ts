@@ -122,6 +122,11 @@ const CODE_COPY: Record<string, string> = {
   CONFIG_VERSION_NOT_FOUND: 'There is no published version with that number.',
   FEATURE_DISABLED: 'This feature is switched off in Remote Config.',
   CONTENT_EXISTS: 'An item with this id already exists.',
+  // Weekly questions (server 327345d3).
+  QUESTION_TAKEN: 'This question is already in the list.',
+  QUESTION_LIVE: 'This question is on. Turn it off first, then edit or delete it.',
+  BUILT_IN_QUESTION: 'Built-in questions can only be turned on or off.',
+  QUESTION_NOT_FOUND: 'This question no longer exists. It may have been deleted.',
   NOT_IN_REVIEW: 'This item is not in review any more.',
   INVALID_CONTENT: 'The content did not pass validation.',
   CONTENT_CONFLICT: 'Someone else changed this item since you opened it.',
@@ -186,8 +191,13 @@ export function errorMessage(e: unknown): string {
   if (e instanceof ApiError && (e.code === 'ACCOUNT_LOCKED' || e.status === 423)) return lockedMessage(e);
   if (e instanceof ApiError && (e.code === 'RATE_LIMITED' || e.status === 429)) return rateLimitMessage(e);
   if (e instanceof ApiError && e.code === 'WEBHOOK_URL_INVALID') return `${CODE_COPY.WEBHOOK_URL_INVALID} ${e.message}`;
-  // Explore categories (server 1c203545): 400 INVALID_CATEGORY says what in `details`.
-  if (e instanceof ApiError && e.code === 'INVALID_CATEGORY' && Array.isArray(e.details) && e.details.length)
+  // Explore categories (server 1c203545) and weekly questions: the 400 says what in `details`.
+  if (
+    e instanceof ApiError &&
+    (e.code === 'INVALID_CATEGORY' || e.code === 'INVALID_QUESTION') &&
+    Array.isArray(e.details) &&
+    e.details.length
+  )
     return `${e.message} ${e.details.map(String).join('; ')}.`;
   if (e instanceof ApiError) return (e.code && CODE_COPY[e.code]) || e.message;
   if (e instanceof Error) return e.message;

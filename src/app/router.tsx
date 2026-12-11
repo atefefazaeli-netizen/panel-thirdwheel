@@ -30,6 +30,7 @@ import { usersSearchSchema } from '@/features/users/schemas/users';
 import { catalogSearchSchema, experienceSearchSchema } from '@/features/legacy-catalog/schemas/legacy';
 import { appConfigSearchSchema } from '@/features/app-config/schemas/search';
 import { websiteDocumentSearchSchema } from '@/features/website/schemas/search';
+import { weeklyQuestionsSearchSchema } from '@/features/weekly-questions/schemas/search';
 import { staffSearchSchema } from '@/features/staff/schemas/staff';
 import { NAV } from '@/components/shared/app-shell/nav';
 import type { Permission } from '@/lib/permissions';
@@ -128,6 +129,16 @@ const contentCategoriesRoute = createRoute({
   staticData: { crumb: 'Categories', permission: 'content.read' },
   validateSearch: searchValidator(categoriesSearchSchema),
   component: lazyRouteComponent(() => import('@/features/content/routes/categories-page'), 'CategoriesPage'),
+});
+const contentWeeklyQuestionsRoute = createRoute({
+  getParentRoute: () => contentRoute,
+  path: 'weekly-questions',
+  staticData: { crumb: 'Weekly questions', permission: 'content.read' },
+  validateSearch: searchValidator(weeklyQuestionsSearchSchema),
+  component: lazyRouteComponent(
+    () => import('@/features/weekly-questions/routes/weekly-questions-page'),
+    'WeeklyQuestionsPage',
+  ),
 });
 const contentNewRoute = createRoute({
   getParentRoute: () => contentRoute,
@@ -334,6 +345,7 @@ export const routeTree = rootRoute.addChildren([
       contentListRoute,
       contentImportRoute,
       contentCategoriesRoute,
+      contentWeeklyQuestionsRoute,
       contentNewRoute,
       contentLimitsRoute,
       contentItemRoute,

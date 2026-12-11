@@ -12,6 +12,7 @@ import { seedStaff, type StaffState } from './data/staff';
 import { seedSupport, type SupportState } from './data/support';
 import { seedUsers, type MockUser } from './data/users';
 import { seedWebsite, type WebsiteState } from './data/website';
+import { seedWeeklyQuestions, type WeeklyQuestionsState } from './data/weekly-questions';
 import { mockId, nowIso } from './utils';
 
 function createDb() {
@@ -23,6 +24,7 @@ function createDb() {
     website: seedWebsite() as WebsiteState,
     audit: seedAudit() as AuditEntry[],
     content: seedContent() as ContentState,
+    weeklyQuestions: seedWeeklyQuestions() as WeeklyQuestionsState,
     users: users as Map<string, MockUser>,
     safety: seedSafety(emailOf) as SafetyState,
     reports: seedReports(emailOf) as ReportsState,

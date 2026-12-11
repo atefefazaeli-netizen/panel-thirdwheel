@@ -11,6 +11,7 @@ import { staffHandlers } from './staff';
 import { supportHandlers } from './support';
 import { usersHandlers } from './users';
 import { websiteHandlers } from './website';
+import { weeklyQuestionsHandlers } from './weekly-questions';
 
 export const handlers = [
   ...authHandlers,
@@ -19,6 +20,7 @@ export const handlers = [
   ...appConfigHandlers,
   ...websiteHandlers,
   ...contentHandlers,
+  ...weeklyQuestionsHandlers,
   ...usersHandlers,
   ...safetyHandlers,
   ...reportsHandlers,
