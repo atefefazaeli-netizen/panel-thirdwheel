@@ -52,6 +52,7 @@ import {
   kindFor,
   OUT_TIMES,
   onlyFor,
+  ONLY_SEEN_BY,
   placementCatalog,
   placementLines,
   placementProblems,
@@ -246,7 +247,7 @@ function EntryForm({
     form.setValue('catalog.audience', audienceValue(audience), opts);
     form.setValue('catalog.stages', stagesValue(stages), opts);
     form.setValue('catalog.where', where, opts);
-    form.setValue('catalog.only', onlyFor(skin, placement, et, who) as EditorValues['catalog']['only'], opts);
+    form.setValue('catalog.only', onlyFor(skin, placement, et, who), opts);
     form.setValue('catalog.skin', cat.skin === 'light' ? 'light' : null, opts);
   }, [et, skin, placement, where, who, audience, stages, form]);
 
@@ -539,15 +540,7 @@ function ReviewAndSave({
         <b>{name}</b>
         {t.skins.length > 1 || et.n === 4 ? `, ${skin === 'spicy' ? 'Spicy' : 'Normal'}` : ''}.{' '}
         {lines.length ? `Shows on ${lines.join(' · ')}.` : 'Not placed yet.'} Seen by{' '}
-        {only === 'spicy'
-          ? 'adults with Spicy on'
-          : only === 'kids'
-            ? 'families with kids only'
-            : only === 'ld'
-              ? 'long-distance couples only'
-              : only === 'opt-in'
-                ? 'couples who turned on Someday Talks'
-                : 'everyone'}
+        {only.length ? only.map((o) => ONLY_SEEN_BY[o]).join(', and ') : 'everyone'}
         {audience !== 'all' ? ` (${AUDIENCE_LABEL[audience].toLowerCase()} only)` : ''}
         {stageList.length ? `, together ${stageList.map((x) => STAGE_LABEL[x]).join(' or ')}` : ''}.
       </p>

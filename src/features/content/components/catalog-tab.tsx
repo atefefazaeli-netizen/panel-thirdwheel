@@ -159,13 +159,13 @@ export function CatalogTab({
             options={PLAY_VALUES.map((v) => ({ value: v, label: v === 'one-phone' ? 'One phone' : 'Two phones' }))}
             className="md:col-span-3"
           />
-          <FormFieldSelect
+          <FormFieldMultiSelect
             control={control}
             name="catalog.only"
             label="Shows only when"
-            noneLabel="Everyone"
+            description="None = everyone. Several: all must apply (Spicy and Long distance = long-distance couples with Spicy on)."
             options={ONLY_VALUES.map((o) => ({ value: o, label: ONLY_LABEL[o]! }))}
-            className="md:col-span-3"
+            className="md:col-span-6"
           />
           <FormFieldSwitch
             control={control}

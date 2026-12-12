@@ -6,6 +6,7 @@
 
 import { GUIDE_TEMPLATES, type GuideTemplate } from './guide';
 import { templateOf, type ContentLimitsSpec } from './limits';
+import { onlyList, type OnlyValue } from '../api/types';
 
 export type Tab = 'quiz' | 'play' | 'do';
 export type Skin = 'light' | 'spicy';
@@ -483,6 +484,14 @@ export const WHO_LABEL: Record<Who, string> = {
   ld: 'Long-distance couples only',
 };
 
+/** "Seen by …" in the review step, one line per `catalog.only` value (all must apply). */
+export const ONLY_SEEN_BY: Record<OnlyValue, string> = {
+  spicy: 'adults with Spicy on',
+  kids: 'families with kids only',
+  ld: 'long-distance couples only',
+  'opt-in': 'couples who turned on Someday Talks',
+};
+
 /** When the skin or a ticked category already decides who sees it: the stored value and why. */
 export function forcedWho(skin: Skin, p: PlacementChoice, t: EntryTemplate): { only: string; why: string } | null {
   if (skin === 'spicy')
@@ -500,8 +509,17 @@ export function forcedWho(skin: Skin, p: PlacementChoice, t: EntryTemplate): { o
   return null;
 }
 
-export const onlyFor = (skin: Skin, p: PlacementChoice, t: EntryTemplate, who: Who): string | null =>
-  forcedWho(skin, p, t)?.only ?? (who === 'everyone' ? null : who);
+/** A Spicy item can still be for long-distance couples or families only: every value must apply (QC 24 panel A2). */
+export const whoBesideForced = (skin: Skin, p: PlacementChoice, t: EntryTemplate) =>
+  forcedWho(skin, p, t)?.only === 'spicy';
+
+/** The stored `catalog.only` values: what the skin or category decides, and the Who choice when it can go beside it. */
+export const onlyFor = (skin: Skin, p: PlacementChoice, t: EntryTemplate, who: Who | readonly Who[]): OnlyValue[] => {
+  const forced = forcedWho(skin, p, t)?.only as OnlyValue | undefined;
+  const chosen = onlyList(typeof who === 'string' ? [who] : who);
+  if (!forced) return chosen;
+  return onlyList(whoBesideForced(skin, p, t) ? [forced, ...chosen] : [forced]);
+};
 
 /* ---------- Audience (owner, 30 Nov) ---------- */
 

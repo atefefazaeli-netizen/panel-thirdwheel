@@ -8,6 +8,7 @@ import type {
   ContentSummary,
   ContentVersion,
 } from '@/features/content/api/types';
+import { onlyList, type OnlyValue } from '@/features/content/api/types';
 import type { Permission } from '@/lib/permissions';
 import {
   approveDraft,
@@ -71,7 +72,8 @@ function summary(i: StoredItem): ContentSummary {
     title: str(c?.title) ?? i.id,
     category: str(c?.category),
     type: str(c?.type),
-    only: str(c?.only),
+    only: onlyList(c?.only)[0] ?? null,
+    onlyAll: onlyList(c?.only),
     sub: str(c?.sub),
     order: typeof c?.order === 'number' ? c.order : null,
     liveVersion: i.liveVersion,
@@ -249,7 +251,7 @@ export const contentHandlers = [
           if (q.get('pillar') && i.pillar !== q.get('pillar')) return false;
           if (q.get('category') && s.category !== q.get('category')) return false;
           if (q.get('type') && s.type !== q.get('type')) return false;
-          if (q.get('only') && s.only !== q.get('only')) return false;
+          if (q.get('only') && !(s.onlyAll ?? []).includes(q.get('only') as OnlyValue)) return false;
           if (q.get('sub') && s.sub !== q.get('sub')) return false;
           if (q.get('categoryId') && !s.categories?.includes(q.get('categoryId')!)) return false;
           if (q.get('needsReview') && String(s.needsReview) !== q.get('needsReview')) return false;

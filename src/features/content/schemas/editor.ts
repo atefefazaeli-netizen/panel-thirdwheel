@@ -9,7 +9,15 @@ import { parseJson } from '@/lib/json';
 import { isSpicy, recipeCatalog, type CreateRecipe } from '../lib/limits';
 import { parseStructuredDeck, structuredIssues } from '../lib/deck';
 import { durationOfMinutes } from '../lib/listing';
-import { WHERES, type ContentCard, type ContentSnapshot, type DoPlanStep } from '../api/types';
+import {
+  ONLY_VALUES,
+  onlyList,
+  onlyStored,
+  WHERES,
+  type ContentCard,
+  type ContentSnapshot,
+  type DoPlanStep,
+} from '../api/types';
 
 export const LIMITS = {
   title: 120,
@@ -137,7 +145,8 @@ export const catalogFormSchema = z.object({
   duration: text(),
   vibes: z.array(z.string()),
   play: z.string().nullable(),
-  only: z.enum(['spicy', 'kids', 'ld', 'opt-in']).nullable(),
+  /** Shows only when: none, one or several; every value must apply (QC 24 panel A2). */
+  only: z.array(z.enum(ONLY_VALUES)),
   price: z.number().min(0, 'Not below 0.').nullable(),
   /** Every item (owner, 1 Dec; ADMIN_API.md › Content order): the content team's order, empty = none. */
   order: z
@@ -503,7 +512,7 @@ export function snapshotToForm(
       duration: str(c.duration),
       vibes: strs(c.vibes),
       play: typeof c.play === 'string' ? c.play : null,
-      only: c.only === 'spicy' || c.only === 'kids' || c.only === 'ld' || c.only === 'opt-in' ? c.only : null,
+      only: onlyList(c.only),
       price: num(c.price),
       order: num(c.order),
       sensitive: c.sensitive === true,
@@ -566,7 +575,7 @@ export function formToSnapshot(
   catalog.duration = c.duration?.trim() ? c.duration : durationOfMinutes(c.minutes);
   catalog.vibes = c.vibes;
   put(catalog, bc, 'play', c.play, !c.play);
-  put(catalog, bc, 'only', c.only, !c.only);
+  put(catalog, bc, 'only', onlyStored(c.only), !c.only.length);
   put(catalog, bc, 'price', c.price, c.price == null);
   put(catalog, bc, 'order', c.order, c.order == null);
   put(catalog, bc, 'sensitive', true, !c.sensitive);

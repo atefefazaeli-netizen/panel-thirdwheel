@@ -55,7 +55,19 @@ export const contentColumns = h.columns([
   h.accessor('only', {
     header: 'Only',
     meta: { label: 'Shows only when' },
-    cell: (c) => (c.getValue() ? <Badge variant="secondary">{ONLY_LABEL[c.getValue()!] ?? c.getValue()}</Badge> : null),
+    // Every value (QC 24 panel A2); the live server sends the first one only.
+    cell: (c) => {
+      const all = c.row.original.onlyAll ?? (c.getValue() ? [c.getValue()!] : []);
+      return all.length ? (
+        <span className="flex flex-wrap gap-1">
+          {all.map((o) => (
+            <Badge key={o} variant="secondary">
+              {ONLY_LABEL[o] ?? o}
+            </Badge>
+          ))}
+        </span>
+      ) : null;
+    },
   }),
   h.display({
     id: 'state',

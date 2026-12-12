@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { ContentSnapshot } from '../api/types';
+import { onlyList, type ContentSnapshot } from '../api/types';
 import {
   concrete,
   countHint,
@@ -638,11 +638,16 @@ function SkinControl({
   const opts = { shouldDirty: true, shouldValidate: true } as const;
   const setSpicy = (on: boolean) => {
     if (game && inSpicyWorld) {
-      setValue('catalog.only', 'spicy', opts);
+      setValue('catalog.only', onlyList([...catalog.only, 'spicy']), opts);
       setValue('catalog.skin', on ? null : 'light', opts);
       return;
     }
-    setValue('catalog.only', on ? 'spicy' : catalog.only === 'spicy' ? null : catalog.only, opts);
+    // Only the Spicy value changes: Long distance or Kids set beside it stay (QC 24 panel A2).
+    setValue(
+      'catalog.only',
+      on ? onlyList([...catalog.only, 'spicy']) : catalog.only.filter((o) => o !== 'spicy'),
+      opts,
+    );
   };
   // A game turns Spicy only from the Spicy world (it would show in a light world to Spicy users only).
   const gameOutside = game && !inSpicyWorld && !spicy;

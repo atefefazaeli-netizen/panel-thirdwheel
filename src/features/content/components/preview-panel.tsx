@@ -111,11 +111,11 @@ export function PreviewPanel({
               {catalog.meta || `${catalog.duration || `${catalog.minutes} min`}`}
             </p>
             <div className="flex flex-wrap gap-1">
-              {catalog.only && (
-                <span className="rounded-full bg-[#FFC9DA] px-1.5 text-[10px] font-semibold text-[#8A2F5A]">
-                  {catalog.only === 'spicy' ? 'Spicy' : catalog.only}
+              {catalog.only.map((o) => (
+                <span key={o} className="rounded-full bg-[#FFC9DA] px-1.5 text-[10px] font-semibold text-[#8A2F5A]">
+                  {o === 'spicy' ? 'Spicy' : o}
                 </span>
-              )}
+              ))}
               {catalog.price != null && catalog.price > 0 && (
                 <span className="rounded-full bg-[#C9EAD6] px-1.5 text-[10px] font-semibold text-[#2B6A47]">
                   ${catalog.price}

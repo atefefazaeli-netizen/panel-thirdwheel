@@ -5,6 +5,8 @@
 // template's fields. The checking functions mirror the backend's (resolve, checkField, checkLimits,
 // gateLimits) so the panel shows, while typing, what approve will answer.
 
+import { hasOnly } from '../api/types';
+
 /* ---------- Types (backend content-limits.ts) ---------- */
 
 export type TemplateRow = 'quiz' | 'games' | 'play' | 'do';
@@ -178,8 +180,8 @@ export const templateOf = (spec: ContentLimitsSpec | undefined, key: string | nu
 export const boardTemplates = (spec: ContentLimitsSpec | undefined) =>
   (spec?.templates ?? []).filter((t) => t.kind === 'board');
 
-/** Spicy = `catalog.only: 'spicy'` or the Spicy category. */
-export const isSpicy = (catalog: unknown) => obj(catalog).only === 'spicy' || obj(catalog).category === 'spicy';
+/** Spicy = `catalog.only` is or includes 'spicy', or the Spicy category. */
+export const isSpicy = (catalog: unknown) => hasOnly(obj(catalog).only, 'spicy') || obj(catalog).category === 'spicy';
 
 /** `catalog.skin: 'light'`: the item plays its light board, even in the Spicy world (owner, 2 Dec). */
 export const playsLight = (catalog: unknown) => obj(catalog).skin === 'light';
