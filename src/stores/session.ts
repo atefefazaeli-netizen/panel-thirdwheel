@@ -30,6 +30,11 @@ interface SessionState {
   restricted: Restriction | null;
   /** Why the last session ended, for the sign-in screen. */
   endedReason: EndedReason | null;
+  /** QC 24 panel A3: the session ended under a write, which was not saved (the sign-in screen says so). */
+  lostWrite: boolean;
+  /** QC 24 panel A3: the session's absolute end and idle limit, when the server says (SessionKeeper). */
+  expiresAt: string | null;
+  idleMinutes: number | null;
   setSession: (staff: StaffMe, restricted?: Restriction | null) => void;
   signOut: (reason?: EndedReason | null) => void;
 }
@@ -39,9 +44,20 @@ export const useSession = create<SessionState>((set) => ({
   staff: null,
   restricted: null,
   endedReason: null,
+  lostWrite: false,
+  expiresAt: null,
+  idleMinutes: null,
   setSession: (staff, restricted = null) =>
-    set({ status: restricted ? 'restricted' : 'signedIn', staff, restricted, endedReason: null }),
-  signOut: (reason = 'signed_out') => set({ status: 'signedOut', staff: null, restricted: null, endedReason: reason }),
+    set({ status: restricted ? 'restricted' : 'signedIn', staff, restricted, endedReason: null, lostWrite: false }),
+  signOut: (reason = 'signed_out') =>
+    set({
+      status: 'signedOut',
+      staff: null,
+      restricted: null,
+      endedReason: reason,
+      expiresAt: null,
+      idleMinutes: null,
+    }),
 }));
 
 /** True when the signed-in staff member holds the permission (from the server's session). */

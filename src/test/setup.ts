@@ -41,7 +41,15 @@ afterEach(() => {
   resetDb();
   __resetClientForTests();
   __resetSessionForTests();
-  useSession.setState({ status: 'unknown', staff: null, restricted: null, endedReason: null });
+  useSession.setState({
+    status: 'unknown',
+    staff: null,
+    restricted: null,
+    endedReason: null,
+    lostWrite: false,
+    expiresAt: null,
+    idleMinutes: null,
+  });
   if (hasDom) {
     sessionStorage.clear();
     localStorage.clear();

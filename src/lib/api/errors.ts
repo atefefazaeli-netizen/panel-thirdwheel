@@ -19,6 +19,8 @@ export class ApiError extends Error {
   readonly requestId: string | null;
   readonly retryAt: string | number | null;
   readonly details: unknown;
+  /** QC 24 panel A3: a write refused because the session ended: nothing was saved. */
+  readonly unsaved: boolean;
 
   constructor(
     kind: ApiErrorKind,
@@ -29,6 +31,7 @@ export class ApiError extends Error {
       requestId?: string | null;
       /** `Retry-After` in seconds, used when the body has no `retryAt`. */
       retryAfterSeconds?: number | null;
+      unsaved?: boolean;
     } = {},
   ) {
     const body = init.body ?? null;
@@ -45,6 +48,7 @@ export class ApiError extends Error {
         ? Date.now() + init.retryAfterSeconds * 1000
         : null);
     this.details = body?.details ?? null;
+    this.unsaved = !!init.unsaved;
   }
 
   /** 4xx: the request itself is wrong, retrying will not help. */
@@ -177,7 +181,12 @@ function lockedMessage(e: ApiError): string {
   return `Too many failed attempts. This account is locked until ${time}.`;
 }
 
+/** QC 24 panel A3: the session ended under a write. */
+export const SESSION_ENDED_UNSAVED_COPY =
+  'Your session ended before this was saved, so it was not saved. Sign in again, then do it once more.';
+
 export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError && e.kind === 'unauthorized' && e.unsaved) return SESSION_ENDED_UNSAVED_COPY;
   if (e instanceof ApiError && (e.code === 'ACCOUNT_LOCKED' || e.status === 423)) return lockedMessage(e);
   if (e instanceof ApiError && (e.code === 'RATE_LIMITED' || e.status === 429)) return rateLimitMessage(e);
   if (e instanceof ApiError && e.code === 'WEBHOOK_URL_INVALID') return `${CODE_COPY.WEBHOOK_URL_INVALID} ${e.message}`;

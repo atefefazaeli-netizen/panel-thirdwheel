@@ -59,6 +59,9 @@ export interface SessionInfo {
   staff: StaffMe;
   csrfToken: string;
   restricted: Restriction | null;
+  /** QC 24 panel A3 (servers after 12 Dec): the absolute end of this session, and the idle limit in minutes. */
+  expiresAt?: string;
+  idleMinutes?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -251,6 +254,50 @@ async function doRecheck(): Promise<SessionInfo | null> {
 
 /* ---------- Requests ---------- */
 
+/** QC 24 panel A3: the API could not confirm the session (busy or unreachable); nothing was ended. */
+export const UNCONFIRMED_COPY =
+  'The server could not confirm your session, so this was not done. Try again in a moment.';
+
+const unsavedWriteListeners = new Set<() => void>();
+/** Called when a write was refused because the session ended: it was not saved (the sign-in screen says so). */
+export function onUnsavedWrite(fn: () => void): () => void {
+  unsavedWriteListeners.add(fn);
+  return () => void unsavedWriteListeners.delete(fn);
+}
+
+/** The session ended under a call: a write is reported as not saved. */
+function sessionGone(r: RawResult, write: boolean): ApiError {
+  if (write) notify(unsavedWriteListeners);
+  return new ApiError('unauthorized', {
+    status: 401,
+    body: r.body as ApiErrorBody,
+    requestId: r.requestId,
+    unsaved: write,
+  });
+}
+
+/**
+ * After a 401: the session (re-read for every caller at once), null when none is left, undefined
+ * when the API could not say (busy or unreachable twice). One more try after a short wait (a 429's
+ * own wait, at most 10 s), so a burst that hit the rate limit does not read as signed out.
+ */
+async function sessionAfter401(): Promise<SessionInfo | null | undefined> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await recheckSession();
+    } catch (e) {
+      if (attempt === 0) await sleep(recheckWait(e));
+    }
+  }
+  return undefined;
+}
+
+function recheckWait(e: unknown): number {
+  const retryAt = e instanceof ApiError ? e.retryAt : null;
+  const at = typeof retryAt === 'number' ? retryAt : retryAt ? Date.parse(retryAt) : NaN;
+  return Number.isFinite(at) ? Math.min(10_000, Math.max(500, at - Date.now())) : 1500;
+}
+
 export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
   const auth = opts.auth !== false;
   const idemKey =
@@ -264,14 +311,18 @@ export async function request<T>(method: Method, path: string, opts: RequestOpti
 
   if (auth && r.status === 401) {
     // The cookie expired or was revoked, or another tab signed out: ask the API once for all callers.
-    const info = await recheckSession().catch(() => null);
-    if (!info)
-      throw new ApiError('unauthorized', { status: 401, body: r.body as ApiErrorBody, requestId: r.requestId });
+    // QC 24 panel A3: a busy (429) or briefly unreachable API is asked once more after a short wait;
+    // the session is never ended on a guess, and a write that could not be sent says so.
+    const write = MUTATING.has(method);
+    const info = await sessionAfter401();
+    if (info === undefined)
+      throw new ApiError('unauthorized', { status: 401, requestId: r.requestId, message: UNCONFIRMED_COPY });
+    if (!info) throw sessionGone(r, write);
     // Same Idempotency-Key: the server never applies the retried write twice.
     r = await send(method, path, opts, idemKey);
     if (r.status === 401) {
       endSession('expired');
-      throw new ApiError('unauthorized', { status: 401, body: r.body as ApiErrorBody, requestId: r.requestId });
+      throw sessionGone(r, write);
     }
   }
 

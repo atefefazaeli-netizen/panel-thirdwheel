@@ -22,6 +22,7 @@ type Step = { kind: 'credentials' } | { kind: 'mfa'; challenge: string };
 const ENDED_COPY: Record<string, string> = {
   expired: 'Your session ended. Sign in again.',
 };
+const LOST_WRITE_COPY = 'What you were saving when it ended was not saved: after you sign in, do it once more.';
 
 export function LoginPage() {
   const { redirect } = route.useSearch();
@@ -30,6 +31,7 @@ export function LoginPage() {
   const restricted = useSession((s) => s.restricted);
   const staff = useSession((s) => s.staff);
   const endedReason = useSession((s) => s.endedReason);
+  const lostWrite = useSession((s) => s.lostWrite);
   const [step, setStep] = React.useState<Step>({ kind: 'credentials' });
   const [notice, setNotice] = React.useState<string | null>(null);
   // The password typed in this tab, kept only in memory for the setup steps that ask for it
@@ -109,7 +111,11 @@ export function LoginPage() {
     );
   }
 
-  const ended = endedReason ? ENDED_COPY[endedReason] : null;
+  // QC 24 panel A3: a change the ended session refused is not silently dropped: say it was not saved.
+  const ended = endedReason
+    ? `${ENDED_COPY[endedReason] ?? ''}${endedReason === 'expired' && lostWrite ? ` ${LOST_WRITE_COPY}` : ''}`.trim() ||
+      null
+    : null;
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 p-4">

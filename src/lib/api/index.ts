@@ -7,6 +7,8 @@ export {
   onPermissionRefused,
   onSession,
   onSessionEnd,
+  onUnsavedWrite,
+  UNCONFIRMED_COPY,
   recheckSession,
   request,
   SESSION_PATH,
@@ -19,6 +21,7 @@ export { clearCsrfToken, getCsrfToken, setCsrfToken } from './csrf';
 export {
   ApiError,
   errorMessage,
+  SESSION_ENDED_UNSAVED_COPY,
   isApiError,
   isPermissionRefusal,
   isPermissionRefusalCode,
