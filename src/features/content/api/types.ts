@@ -269,6 +269,12 @@ export interface ContentImportItem {
   kind: string;
   catalog: Record<string, unknown>;
   body?: Record<string, unknown>;
+  /**
+   * QC 24 B7 (server qc24/admin-bulk): a LIVE record may take this file's other tab or type, keeping
+   * its id and code. The server unpublishes it first (content.unpublish) and the file lands as its
+   * draft in review. Older servers ignore it (the row stays PILLAR_MISMATCH).
+   */
+  replace?: boolean;
 }
 
 export interface ContentImportItemResult {
@@ -290,6 +296,10 @@ export interface ContentImportItemResult {
    * tab and type; these are the ones it had. A live record still answers 409 PILLAR_MISMATCH.
    */
   movedFrom?: { pillar: ContentPillar; kind: string };
+  /** Rejected rows: the server's error code (PILLAR_MISMATCH: a live record of another tab or type). */
+  code?: string;
+  /** QC 24 B7: with `replace`, the live version the import unpublishes (dry run: would unpublish). */
+  replacedLive?: number;
 }
 
 export interface ContentImportResult {
@@ -298,6 +308,27 @@ export interface ContentImportResult {
   rejected: { id: string; reason: string }[];
   results: ContentImportItemResult[];
   dryRun: boolean;
+}
+
+/** QC 24 B4: one row of POST admin/content/bulk-submit or bulk-approve, in the order sent. */
+export interface ContentBulkRow {
+  id: string;
+  ok: boolean;
+  /** Done: the item's new rev, draft state and live version. */
+  rev?: number;
+  draftState?: DraftState | null;
+  liveVersion?: number;
+  /** Refused: what the single-item route would answer. */
+  status?: number;
+  code?: string;
+  message?: string;
+  details?: string[];
+}
+
+export interface ContentBulkResult {
+  results: ContentBulkRow[];
+  done: number;
+  refused: number;
 }
 
 export interface ContentListQuery {

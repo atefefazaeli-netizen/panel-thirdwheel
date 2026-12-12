@@ -22,13 +22,14 @@ import {
   useDiscardDraft,
   useRequestChanges,
   useDeleteContent,
+  usePublishContent,
   useRestoreContent,
   useRollbackContent,
   useSaveDraft,
   useSubmitContent,
   useUnpublishContent,
 } from '../api/queries';
-import type { ContentItem } from '../api/types';
+import type { ContentItem, ContentSnapshot } from '../api/types';
 import { CardsTab } from '../components/cards-tab';
 import { CatalogTab } from '../components/catalog-tab';
 import { ConflictBanner } from '../components/conflict-banner';
@@ -52,6 +53,7 @@ import type { ContentLimitsSpec } from '../lib/limits';
 import { useUnsavedGuard } from '../hooks/use-unsaved-guard';
 import { contentState, KIND_LABEL, PILLAR_LABEL, playsField } from '../lib/labels';
 import { approveRefusal, detailsToFieldErrors, isConflict, type ApproveRefusal } from '../lib/review';
+import { publishActionFor } from '../lib/bulk';
 import { workflowFor } from '../lib/workflow';
 import { formToSnapshot, snapshotBytes, LIMITS, type EditorValues } from '../schemas/editor';
 
@@ -106,10 +108,14 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
   const restore = useRestoreContent(item.id);
   const remove = useDeleteContent();
   const rollback = useRollbackContent(item.id);
-  const busy = [save, discard, submit, approve, changes, unpublish, restore, rollback, remove].some((m) => m.isPending);
+  const publishNow = usePublishContent(item.id);
+  const busy = [save, discard, submit, approve, changes, unpublish, restore, rollback, remove, publishNow].some(
+    (m) => m.isPending,
+  );
 
   const readOnly = !canEdit;
   const wf = workflowFor(item, [...permissions], { dirty: isDirty, valid: isValid, busy, stale });
+  const publishState = publishActionFor(item, [...permissions], { dirty: isDirty, valid: isValid, busy, stale });
   const blocker = useUnsavedGuard(isDirty && !readOnly);
   const plays = playsField(item.kind);
   const tabValue =
@@ -215,6 +221,30 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
     () => toast.error('Some fields need attention before saving.'),
   );
 
+  /** QC 24 B6: the form's edits (if any) saved, submitted and approved in one call. */
+  const onPublish = async (note?: string) => {
+    let snapshot: ContentSnapshot | undefined;
+    if (isDirty) {
+      if (!(await form.trigger())) {
+        toast.error('Some fields need attention before publishing.');
+        return;
+      }
+      snapshot = formToSnapshot(form.getValues());
+      if (snapshotBytes(snapshot) > LIMITS.snapshotBytes) {
+        setProblems(['snapshot: at most 256 KB']);
+        return;
+      }
+    }
+    setProblems(null);
+    try {
+      await act((rev) => publishNow.mutateAsync({ rev, snapshot, note }), 'Saved and published');
+    } catch (e) {
+      const details = serverProblems(e);
+      if (details) setProblems(details);
+      throw e;
+    }
+  };
+
   const localJson = isDirty ? JSON.stringify(formToSnapshot(form.getValues()), null, 2) : null;
 
   return (
@@ -250,6 +280,8 @@ function Editor({ item, spec, specError }: { item: ContentItem; spec?: ContentLi
         onUnpublish={() => act((rev) => unpublish.mutateAsync({ rev }), 'Unpublished')}
         onRestore={() => act((rev) => restore.mutateAsync({ rev }), 'Restored')}
         onDelete={onDelete}
+        publish={publishState}
+        onPublish={onPublish}
       />
       {stale && <ConflictBanner localJson={localJson} onReload={() => void reload()} reloading={reloading} />}
       {item.heldMatch && <HeldBanner match={item.heldMatch} />}

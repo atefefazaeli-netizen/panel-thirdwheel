@@ -7,12 +7,15 @@ import { Can, EmptyState, ErrorState, FormDialog, FormFieldTextarea, PageHeader 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { useSession } from '@/stores/session';
+import { useCan, useSession } from '@/stores/session';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  contentKeys,
   useApproveContent,
   useContentItem,
   useContentItems,
@@ -22,6 +25,7 @@ import {
 } from '../api/queries';
 import type { ContentItem } from '../api/types';
 import { ApproveDialog } from '../components/approve-dialog';
+import { BulkApprovePanel } from '../components/bulk-approve';
 import { ConflictBanner } from '../components/conflict-banner';
 import { DiffView } from '../components/diff-view';
 import {
@@ -62,6 +66,23 @@ export function ReviewQueuePage() {
   }
   const items = source ? all.filter((i) => sourceOfItem(detailOf.get(i.id)) === source) : all;
   const selected = id && items.some((i) => i.id === id) ? id : items[0]?.id;
+  // QC 24 B4: drafts picked for one bulk approval (reviewers only).
+  const canApprove = useCan('content.approve');
+  const qc = useQueryClient();
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  // Stays open after a run (its per-item results show) until cleared.
+  const [bulkOpen, setBulkOpen] = React.useState(false);
+  const pickedRows = all.filter((i) => picked.has(i.id));
+  const pickAll = (ids: string[]) => {
+    setPicked(new Set(ids));
+    setBulkOpen(ids.length > 0);
+  };
+  const pick = (rowId: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) next.add(rowId);
+    else next.delete(rowId);
+    pickAll([...next]);
+  };
 
   return (
     <>
@@ -98,6 +119,30 @@ export function ReviewQueuePage() {
             </div>
             {loadingSources && <p className="text-xs text-muted-foreground">Loading source filters gradually…</p>}
             {failedSources && <p className="text-xs text-destructive">Some sources could not be loaded. Refresh to retry; source filters may be incomplete.</p>}
+            {canApprove && items.length > 0 && (
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => pickAll([...new Set([...picked, ...items.map((i) => i.id)])])}
+                >
+                  Select all {items.length}
+                </Button>
+                {bulkOpen && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => pickAll([])}
+                  >
+                    Clear{picked.size ? ` (${picked.size})` : ''}
+                  </Button>
+                )}
+              </div>
+            )}
             {(queue.data?.meta.total ?? 0) > all.length && (
               <p className="text-xs text-muted-foreground">
                 Showing the first {all.length} of {queue.data?.meta.total}. The source filter covers these.
@@ -122,7 +167,16 @@ export function ReviewQueuePage() {
             ) : (
               <ul className="flex flex-col" aria-label="Drafts in review">
                 {items.map((i) => (
-                  <li key={i.id}>
+                  <li key={i.id} className="flex items-stretch">
+                    {canApprove && (
+                      <span className="flex items-start border-b py-3.5 pl-3">
+                        <Checkbox
+                          checked={picked.has(i.id)}
+                          onCheckedChange={(c) => pick(i.id, c === true)}
+                          aria-label={`Select ${i.code ?? i.id} for bulk approval`}
+                        />
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => void navigate({ search: { id: i.id }, replace: true })}
@@ -145,7 +199,19 @@ export function ReviewQueuePage() {
             )}
           </CardContent>
         </Card>
-        {selected ? <ReviewDetail key={selected} id={selected} /> : !queue.isPending && null}
+        <div className="flex min-w-0 flex-col gap-4">
+          {canApprove && bulkOpen && (
+            <BulkApprovePanel
+              rows={pickedRows}
+              onClear={() => pickAll([])}
+              onDone={(approved) => {
+                setPicked(new Set([...picked].filter((x) => !approved.includes(x))));
+                void qc.invalidateQueries({ queryKey: contentKeys.all });
+              }}
+            />
+          )}
+          {selected ? <ReviewDetail key={selected} id={selected} /> : !queue.isPending && null}
+        </div>
       </div>
     </>
   );

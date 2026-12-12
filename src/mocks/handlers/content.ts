@@ -194,40 +194,112 @@ const note = (b: Record<string, unknown>) => (typeof b.note === 'string' ? b.not
 const contentMedia = new Map<string, { bytes: Uint8Array; contentType: string }>();
 const CONTENT_MEDIA_BASE = p('content/media').replace(/\/$/, '');
 
+/** Checks and keeps one uploaded picture (the server's rules, by the bytes): the image, or why not. */
+async function storeImage(
+  file: FormDataEntryValue | null,
+): Promise<
+  | { message: string }
+  | { id: string; path: string; url: string; contentType: string; size: number; width: number; height: number }
+> {
+  if (!file || typeof file === 'string' || typeof (file as Blob).arrayBuffer !== 'function')
+    return { message: 'Choose an image file to upload.' };
+  const bytes = new Uint8Array(await (file as Blob).arrayBuffer());
+  const ext =
+    bytes[0] === 0x89 && bytes[1] === 0x50
+      ? 'png'
+      : bytes[0] === 0xff && bytes[1] === 0xd8
+        ? 'jpg'
+        : bytes[0] === 0x52 && bytes[8] === 0x57
+          ? 'webp'
+          : null;
+  if (!ext) return { message: 'Only PNG, JPEG and WebP images can be uploaded.' };
+  if (bytes.length > 5 * 1024 * 1024) return { message: 'That image is over 5 MB.' };
+  const id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  const contentType = ext === 'png' ? 'image/png' : ext === 'jpg' ? 'image/jpeg' : 'image/webp';
+  contentMedia.set(`${id}.${ext}`, { bytes, contentType });
+  return {
+    id,
+    path: `content/media/${id}.${ext}`,
+    url: `${CONTENT_MEDIA_BASE}/${id}.${ext}`,
+    contentType,
+    size: bytes.length,
+    width: 1400,
+    height: 1000,
+  };
+}
+
+/**
+ * QC 24 B4 (server qc24/admin-bulk): one bulk row per item, each through the single-item rules and
+ * its own audit entry; a refused item never stops the rest.
+ */
+function bulkRows(
+  me: MockActor,
+  items: unknown,
+  action: string,
+  fn: (item: StoredItem, row: Record<string, unknown>) => Transition,
+) {
+  if (!Array.isArray(items) || items.length < 1 || items.length > 100)
+    return apiError(400, 'items: 1 to 100 { id, expectedRev }', 'VALIDATION_FAILED');
+  const seen = new Set<string>();
+  const results = (items as Record<string, unknown>[]).map((row) => {
+    const id = String(row.id ?? '');
+    if (seen.has(id))
+      return {
+        id,
+        ok: false,
+        status: 400,
+        code: 'DUPLICATE_ITEM',
+        message: 'Listed twice: only the first one counts.',
+      };
+    seen.add(id);
+    const item = find(id);
+    if (!item) return { id, ok: false, status: 404, code: 'CONTENT_NOT_FOUND', message: 'No such content item.' };
+    try {
+      checkRev(item, row.expectedRev as number);
+      const t = fn(item, row);
+      const m = t.change.meta;
+      commit(me, action, t, {
+        ...(m?.selfApproved ? { selfApproved: true } : {}),
+        ...(m?.acknowledgedHeld ? { acknowledgedHeld: true } : {}),
+      });
+      const saved = find(id)!;
+      return { id, ok: true, rev: saved.rev, draftState: saved.draft?.state ?? null, liveVersion: saved.liveVersion };
+    } catch (e) {
+      if (!(e instanceof ContentRuleError)) throw e;
+      return {
+        id,
+        ok: false,
+        status: e.status,
+        code: e.code,
+        message: e.message,
+        ...(e.details ? { details: e.details } : {}),
+      };
+    }
+  });
+  const done = results.filter((r) => r.ok).length;
+  return HttpResponse.json({ results, done, refused: results.length - done });
+}
+
 export const contentHandlers = [
   http.post(p('admin/content/media'), ({ request }) =>
     guard(request, 'content.edit', async () => {
       const form = await request.formData().catch(() => null);
-      const file = form?.get('file');
-      const refuse = (message: string) => apiError(422, message, 'CONTENT_IMAGE_REFUSED');
-      if (!file || typeof file === 'string' || typeof (file as Blob).arrayBuffer !== 'function')
-        return refuse('Choose an image file to upload.');
-      const bytes = new Uint8Array(await (file as Blob).arrayBuffer());
-      const ext =
-        bytes[0] === 0x89 && bytes[1] === 0x50
-          ? 'png'
-          : bytes[0] === 0xff && bytes[1] === 0xd8
-            ? 'jpg'
-            : bytes[0] === 0x52 && bytes[8] === 0x57
-              ? 'webp'
-              : null;
-      if (!ext) return refuse('Only PNG, JPEG and WebP images can be uploaded.');
-      if (bytes.length > 5 * 1024 * 1024) return refuse('That image is over 5 MB.');
-      const id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      const contentType = ext === 'png' ? 'image/png' : ext === 'jpg' ? 'image/jpeg' : 'image/webp';
-      contentMedia.set(`${id}.${ext}`, { bytes, contentType });
-      return HttpResponse.json(
-        {
-          id,
-          path: `content/media/${id}.${ext}`,
-          url: `${CONTENT_MEDIA_BASE}/${id}.${ext}`,
-          contentType,
-          size: bytes.length,
-          width: 1400,
-          height: 1000,
-        },
-        { status: 201 },
-      );
+      // QC 24 B5 (server qc24/admin-bulk): up to 10 as `files`, one row each, a refused one never stops the rest.
+      const many = form?.getAll('files') ?? [];
+      if (many.length) {
+        if (many.length > 10) return apiError(400, 'Too many files', 'LIMIT_FILE_COUNT');
+        const items = [];
+        for (const f of many) {
+          const name = typeof f === 'string' ? '' : (f as File).name;
+          const one = await storeImage(f);
+          if ('message' in one) items.push({ name, ok: false, code: 'CONTENT_IMAGE_REFUSED', message: one.message });
+          else items.push({ name, ok: true, ...one });
+        }
+        return HttpResponse.json({ items }, { status: 201 });
+      }
+      const one = await storeImage(form?.get('file') ?? null);
+      if ('message' in one) return apiError(422, one.message, 'CONTENT_IMAGE_REFUSED');
+      return HttpResponse.json(one, { status: 201 });
     }),
   ),
   http.get(p('admin/content/media/:file'), ({ request, params }) =>
@@ -424,9 +496,15 @@ export const contentHandlers = [
       const dryRun = body.dryRun === true;
       const out: ContentImportResult = { created: [], updated: [], rejected: [], results: [], dryRun };
       const results: ContentImportItemResult[] = [];
-      const reject = (id: string, reason: string, details?: string[]) => {
+      const reject = (id: string, reason: string, details?: string[], code?: string) => {
         out.rejected.push({ id, reason: details?.length ? `${reason} ${details.join('; ')}` : reason });
-        results.push({ id, status: 'rejected', reason, ...(details?.length ? { details } : {}) });
+        results.push({
+          id,
+          status: 'rejected',
+          reason,
+          ...(details?.length ? { details } : {}),
+          ...(code ? { code } : {}),
+        });
       };
       const seen = new Set<string>();
       const c = db().content;
@@ -453,8 +531,21 @@ export const contentHandlers = [
         try {
           const existing = c.items.get(id) ?? null;
           if (byCode) input.id = id;
+          // QC 24 B7 (server qc24/admin-bulk): `replace` unpublishes a live item of another tab or type first.
+          const moves = !!existing && (existing.pillar !== input.pillar || existing.kind !== input.kind);
+          const live = !!existing && !!existing.live && existing.liveVersion > 0 && !existing.retired;
+          let unpublished: Transition | null = null;
+          if (input.replace === true && moves && live) {
+            if (!me.permissions.includes('content.unpublish'))
+              throw new ContentRuleError(
+                'PILLAR_MISMATCH',
+                `Replacing ${existing.id} unpublishes the live ${existing.pillar} ${existing.kind}: that needs the content.unpublish permission.`,
+                409,
+              );
+            unpublished = unpublishItem(existing, actorOf(me), nowIso());
+          }
           const t = importDraft(
-            existing,
+            unpublished?.item ?? existing,
             input as Parameters<typeof importDraft>[1],
             body.note,
             actorOf(me),
@@ -468,7 +559,19 @@ export const contentHandlers = [
             (r) => `${r.field} matches held ${r.held.type} "${r.held.item}" (${r.held.why})`,
           );
           if (!dryRun) {
-            c.items.set(id, { ...t.item, rev: existing ? existing.rev + 1 : 0 });
+            if (unpublished) {
+              c.revision += 1;
+              c.changes.push({ ...unpublished.change, itemId: id });
+              recordAudit(me, 'content.unpublish', `content:${id}`, {
+                version: existing!.liveVersion,
+                replacedOnImport: true,
+              });
+            }
+            c.items.set(id, {
+              ...t.item,
+              rev: existing ? existing.rev + 1 : 0,
+              ...(unpublished ? { liveRevision: c.revision } : {}),
+            });
             c.changes.push({ ...t.change, itemId: id });
           }
           (existing ? out.updated : out.created).push(id);
@@ -478,12 +581,13 @@ export const contentHandlers = [
             ...(existing ? { replacedDraft: existing.draft?.state ?? null } : {}),
             ...(byCode ? { matchedCode: code!, askedId } : {}),
             ...(t.movedFrom ? { movedFrom: t.movedFrom } : {}),
+            ...(unpublished ? { replacedLive: existing!.liveVersion } : {}),
             ...(held ? { held } : {}),
             ...(limits.length ? { limits } : {}),
           });
         } catch (e) {
           if (!(e instanceof ContentRuleError)) throw e;
-          reject(id, e.message, e.details);
+          reject(id, e.message, e.details, e.code);
         }
       }
       out.results = results;
@@ -495,6 +599,60 @@ export const contentHandlers = [
           source: 'panel',
         });
       return HttpResponse.json(out);
+    }),
+  ),
+
+  http.post(p('admin/content/bulk-submit'), ({ request }) =>
+    guard(request, 'content.submit', async (me) => {
+      const body = await readJson<{ items?: unknown; note?: string }>(request);
+      return bulkRows(me, body.items, 'content.submit', (i) =>
+        submitDraft(i, body.note ?? null, actorOf(me), nowIso()),
+      );
+    }),
+  ),
+  http.post(p('admin/content/bulk-approve'), ({ request }) =>
+    guard(request, 'content.approve', async (me) => {
+      const body = await readJson<{ items?: unknown; note?: string }>(request);
+      return bulkRows(me, body.items, 'content.approve', (i, row) =>
+        approveDraft(i, body.note ?? null, actorOf(me), nowIso(), row.acknowledgeHeld === true),
+      );
+    }),
+  ),
+  // QC 24 B6: save (with a snapshot), submit and approve in one call; held content is refused.
+  http.post(p('admin/content/:id/publish'), ({ request, params }) =>
+    guard(request, 'content.approve', async (me) => {
+      if (!['content.edit', 'content.submit'].every((x) => me.permissions.includes(x as Permission)))
+        return apiError(403, 'Missing permission', 'PERMISSION_REQUIRED');
+      const item = find(params.id);
+      if (!item) return apiError(404, 'Content not found', 'CONTENT_NOT_FOUND');
+      const body = await readJson<{ snapshot?: unknown; expectedRev?: number; note?: string }>(request);
+      try {
+        checkRev(item, body.expectedRev);
+        const a = actorOf(me);
+        const steps: [string, Transition][] = [];
+        let cur = item;
+        const push = (action: string, t: Transition) => {
+          steps.push([action, t]);
+          cur = { ...t.item, rev: cur.rev + 1 };
+        };
+        if (body.snapshot !== undefined) push('content.draft.save', saveDraft(cur, body.snapshot, a, nowIso()));
+        if (!cur.draft) throw new ContentRuleError('NO_DRAFT', 'There is no draft to publish.', 409);
+        if (cur.draft.state !== 'in_review') push('content.submit', submitDraft(cur, null, a, nowIso()));
+        const held = heldMatchOf(cur.draft?.snapshot.catalog);
+        if (held)
+          throw new ContentRuleError(
+            'HELD_CONTENT',
+            'This draft matches content the workbook holds back, so it can’t be published in one step. Submit it, then approve it with the held-content confirmation.',
+            409,
+          );
+        push('content.approve', approveDraft(cur, body.note ?? null, a, nowIso(), false));
+        let res: Response | null = null;
+        for (const [action, t] of steps)
+          res = commit(me, action, { ...t, item: { ...t.item, rev: find(item.id)!.rev } });
+        return res!;
+      } catch (e) {
+        return ruleError(e);
+      }
     }),
   ),
 
