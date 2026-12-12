@@ -197,7 +197,10 @@ describe('content entry flow (owner, 27 Nov)', () => {
 
     await pick(user, 'Spicy', 'Quiz', /Hold the heart/);
     expect(screen.getByText('Adults with Spicy on. Never in Family mode, Out or notifications.')).toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'Who sees it' })).toBeNull();
+    // QC 24 panel A2: Spicy can also be for long-distance couples or families only (Everyone = Spicy alone).
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Who sees it' })).getByRole('radio', { name: 'Everyone' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('button', { name: 'Just Imagine' }));
     await user.type(screen.getByLabelText(/^Title/), 'Late ideas');
     await user.type(screen.getByLabelText(/^Time it takes/), '10–15 min');

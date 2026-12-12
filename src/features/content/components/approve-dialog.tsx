@@ -1,11 +1,12 @@
-import { AlertTriangleIcon, StethoscopeIcon } from 'lucide-react';
+import { AlertTriangleIcon, CircleXIcon, StethoscopeIcon } from 'lucide-react';
+import * as React from 'react';
 import { z } from 'zod';
 import { FormDialog, FormFieldTextarea } from '@/components/shared';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import type { ContentItem } from '../api/types';
-import { isSelfApproval, partLabel } from '../lib/review';
+import { approveFailure, isSelfApproval, partLabel, type ApproveFailure } from '../lib/review';
 import { HeldBanner } from './review-status';
 
 export interface ApproveValues {
@@ -17,6 +18,9 @@ export interface ApproveValues {
  * Approve and publish, with what the clinician must know first: approving their own draft (allowed,
  * recorded), a held-list match (needs the acknowledgement), and which review flags the approval clears.
  * The approval carries the revision on screen, so a draft changed meanwhile is refused (409).
+ * QC 24 panel A1: a failed approve keeps the dialog open and says why, in the dialog (a session that
+ * ended, a busy server, held content, a server error…): it never reads as approved. A change by
+ * someone else (409 CONTENT_CONFLICT) closes it and shows the "Changed by someone else" banner.
  */
 export function ApproveDialog({
   item,
@@ -31,10 +35,19 @@ export function ApproveDialog({
   onOpenChange: (open: boolean) => void;
   onApprove: (v: { note?: string; acknowledgeHeld: boolean }) => Promise<unknown>;
 }) {
+  const [failure, setFailure] = React.useState<ApproveFailure | null>(null);
+  // Opened again: last time's failure is gone (reset while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setFailure(null);
+  }
   const held = item.heldMatch;
+  // The server found a held-list match the screen did not show: offer the confirmation too.
+  const askHeld = !!held || !!failure?.held;
   const schema = z
     .object({ note: z.string().trim().max(2000), acknowledgeHeld: z.boolean() })
-    .refine((v) => !held || v.acknowledgeHeld, {
+    .refine((v) => !askHeld || v.acknowledgeHeld, {
       path: ['acknowledgeHeld'],
       message: 'Confirm you checked the held content before approving.',
     });
@@ -48,7 +61,15 @@ export function ApproveDialog({
       schema={schema}
       defaultValues={{ note: '', acknowledgeHeld: false }}
       submitLabel="Approve and publish"
-      onSubmit={(v) => onApprove({ note: v.note || undefined, acknowledgeHeld: v.acknowledgeHeld })}
+      onSubmit={async (v) => {
+        setFailure(null);
+        try {
+          return await onApprove({ note: v.note || undefined, acknowledgeHeld: v.acknowledgeHeld });
+        } catch (e) {
+          setFailure(approveFailure(e));
+          throw e;
+        }
+      }}
     >
       {(f) => (
         <>
@@ -72,9 +93,26 @@ export function ApproveDialog({
               </AlertDescription>
             </Alert>
           )}
-          {held && (
+          {failure && (
+            <Alert variant="destructive" role="alert" aria-label="Approve failed">
+              <CircleXIcon />
+              <AlertTitle>{failure.title}</AlertTitle>
+              <AlertDescription>
+                <p>{failure.message}</p>
+                {failure.details.length > 0 && (
+                  <ul className="list-disc pl-4 text-xs">
+                    {failure.details.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+                {failure.requestId && <p className="font-mono text-xs">Request {failure.requestId}</p>}
+              </AlertDescription>
+            </Alert>
+          )}
+          {askHeld && (
             <>
-              <HeldBanner match={held} />
+              {held && <HeldBanner match={held} />}
               <FormField
                 control={f.control}
                 name="acknowledgeHeld"

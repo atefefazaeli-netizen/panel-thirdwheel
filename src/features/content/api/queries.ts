@@ -196,6 +196,13 @@ export const useApproveContent = (id: string) =>
       contentApi.approve(id, v.rev, { note: v.note, acknowledgeHeld: v.acknowledgeHeld }),
     { silent: true },
   );
+/** QC 24 B6: save (with a snapshot), submit and approve in one call. */
+export const usePublishContent = (id: string) =>
+  useItemWrite(
+    (v: { rev: number; snapshot?: ContentSnapshot; note?: string }) =>
+      contentApi.publish(id, v.rev, { snapshot: v.snapshot, note: v.note }),
+    { silent: true },
+  );
 export const useRequestChanges = (id: string) =>
   useItemWrite((v: { rev: number; note: string }) => contentApi.requestChanges(id, v.rev, v.note), { silent: true });
 export const useUnpublishContent = (id: string) =>

@@ -3,6 +3,7 @@ import type { Tab } from '../lib/entry';
 import type { ContentLimitsSpec, LimitReport } from '../lib/limits';
 import { api, normalizePage, type Paginated } from '@/lib/api';
 import type {
+  ContentBulkResult,
   ContentChange,
   ContentFacets,
   InterestCatalog,
@@ -31,6 +32,15 @@ export interface ContentImage {
   height: number;
 }
 
+/** QC 24 B5: one row of a several-picture upload (`files`), named by the file name sent. */
+export type ContentImageRow =
+  ({ name: string; ok: true } & ContentImage) | { name: string; ok: false; code: string; message: string };
+
+/** QC 24 B4: the most items one bulk call takes (the server's MAX_BULK). */
+export const BULK_MAX = 100;
+/** QC 24 B5: the most pictures one upload takes (the server's MAX_MEDIA_FILES). */
+export const UPLOAD_MAX_FILES = 10;
+
 export const contentApi = {
   /** An item's picture: PNG, JPEG or WebP; the server checks it by its bytes and strips metadata. */
   uploadImage: (file: File) => {
@@ -38,6 +48,18 @@ export const contentApi = {
     form.append('file', file);
     // 30 uploads a minute on the server: a busy minute waits instead of failing.
     return api.upload<ContentImage>('admin/content/media', form, { timeoutMs: 60_000, waitOnRateLimit: true });
+  },
+  /**
+   * QC 24 B5: up to UPLOAD_MAX_FILES pictures in one request (`files`), one row per file in order;
+   * a refused picture never stops the others. An older server answers 400 (unexpected field).
+   */
+  uploadImages: (files: readonly File[]) => {
+    const form = new FormData();
+    for (const f of files) form.append('files', f, f.name);
+    return api.upload<{ items: ContentImageRow[] }>('admin/content/media', form, {
+      timeoutMs: 120_000,
+      waitOnRateLimit: true,
+    });
   },
   /** An uploaded image, live or not, for the panel's own preview. */
   image: (file: string) => api.blob(`admin/content/media/${file}`),
@@ -66,6 +88,30 @@ export const contentApi = {
       ...(opts.note ? { note: opts.note } : {}),
       ...(opts.acknowledgeHeld ? { acknowledgeHeld: true } : {}),
     }),
+  /**
+   * QC 24 B6: save (when `snapshot` is sent), submit and approve in one call, for staff with edit,
+   * submit and approve. Held content is refused (409 HELD_CONTENT): it keeps its review.
+   */
+  publish: (id: string, expectedRev: number, opts: { snapshot?: ContentSnapshot; note?: string } = {}) =>
+    api.post<ContentItem>(`admin/content/${enc(id)}/publish`, {
+      expectedRev,
+      ...(opts.snapshot ? { snapshot: opts.snapshot } : {}),
+      ...(opts.note ? { note: opts.note } : {}),
+    }),
+  /** QC 24 B4: send up to BULK_MAX drafts for review in one request; one row per item. */
+  bulkSubmit: (items: readonly { id: string; expectedRev: number }[], note?: string) =>
+    api.post<ContentBulkResult>(
+      'admin/content/bulk-submit',
+      { items, ...(note ? { note } : {}) },
+      { waitOnRateLimit: true },
+    ),
+  /** QC 24 B4: approve up to BULK_MAX drafts in review; a held one needs its own `acknowledgeHeld`. */
+  bulkApprove: (items: readonly { id: string; expectedRev: number; acknowledgeHeld?: boolean }[], note?: string) =>
+    api.post<ContentBulkResult>(
+      'admin/content/bulk-approve',
+      { items, ...(note ? { note } : {}) },
+      { waitOnRateLimit: true },
+    ),
   requestChanges: (id: string, expectedRev: number, note: string) =>
     api.post<ContentItem>(`admin/content/${enc(id)}/request-changes`, { note, expectedRev }),
   unpublish: (id: string, expectedRev: number) =>

@@ -7,6 +7,7 @@ import {
   SendIcon,
   Trash2Icon,
   Undo2Icon,
+  ZapIcon,
 } from 'lucide-react';
 import * as React from 'react';
 import { z } from 'zod';
@@ -20,7 +21,7 @@ import { ApproveDialog } from './approve-dialog';
 const optionalNote = z.object({ note: z.string().trim().max(2000) });
 const requiredNote = z.object({ note: z.string().trim().min(1, 'Say what needs to change.').max(2000) });
 
-type Dialog = null | 'submit' | 'approve' | 'changes' | 'discard' | 'unpublish' | 'restore' | 'delete';
+type Dialog = null | 'submit' | 'approve' | 'changes' | 'discard' | 'unpublish' | 'restore' | 'delete' | 'publish';
 
 export interface WorkflowBarProps {
   item: ContentItem;
@@ -37,6 +38,9 @@ export interface WorkflowBarProps {
   onUnpublish: () => Promise<unknown>;
   onRestore: () => Promise<unknown>;
   onDelete: () => Promise<unknown>;
+  /** QC 24 B6: save and publish in one step (staff who edit, submit and approve; never held content). */
+  publish?: ActionState;
+  onPublish?: (note?: string) => Promise<unknown>;
 }
 
 function Action({ state, children, ...props }: { state: ActionState } & React.ComponentProps<typeof Button>) {
@@ -74,6 +78,8 @@ export function WorkflowBar({
   onUnpublish,
   onRestore,
   onDelete,
+  publish,
+  onPublish,
 }: WorkflowBarProps) {
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const close = (open: boolean) => !open && setDialog(null);
@@ -129,6 +135,16 @@ export function WorkflowBar({
           <CheckCircle2Icon />
           Approve and publish
         </Action>
+        {publish && onPublish && (
+          <Action
+            state={publish}
+            className="bg-success text-success-foreground hover:bg-success/90"
+            onClick={() => setDialog('publish')}
+          >
+            <ZapIcon />
+            Save and publish
+          </Action>
+        )}
       </div>
 
       <FormDialog
@@ -151,6 +167,28 @@ export function WorkflowBar({
           />
         )}
       </FormDialog>
+      {onPublish && (
+        <FormDialog
+          open={dialog === 'publish'}
+          onOpenChange={close}
+          title="Save and publish"
+          description={`${dirty ? 'Your edits are saved, then the' : 'The'} draft is submitted and approved at once: it goes live as version ${item.liveVersion + 1}${item.retired ? ', but stays hidden while the item is unpublished' : ''}. The change log records each step and your approval (self-approved when the edits are yours). Held content can’t be published this way.`}
+          schema={optionalNote}
+          defaultValues={{ note: '' }}
+          submitLabel="Save and publish"
+          onSubmit={(v) => onPublish(v.note || undefined)}
+        >
+          {(f) => (
+            <FormFieldTextarea
+              control={f.control}
+              name="note"
+              label="Note for the version (optional)"
+              rows={3}
+              maxLength={2000}
+            />
+          )}
+        </FormDialog>
+      )}
       <ApproveDialog
         item={item}
         userId={userId}

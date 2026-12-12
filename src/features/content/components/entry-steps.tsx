@@ -11,6 +11,7 @@ import {
   extraTabs,
   extraWorlds,
   forcedWho,
+  whoBesideForced,
   homeWorlds,
   lightInSpicy,
   lockedWhere,
@@ -733,9 +734,8 @@ export function WhoStep({
   const forced = forcedWho(skin, placement, et);
   return (
     <Step n={4} title="Who sees it">
-      {forced ? (
-        <Fixed>{forced.why}</Fixed>
-      ) : (
+      {forced && <Fixed>{forced.why}</Fixed>}
+      {(!forced || whoBesideForced(skin, placement, et)) && (
         <div role="radiogroup" aria-label="Who sees it" className="flex flex-wrap gap-2">
           {(Object.keys(WHO_LABEL) as Who[]).map((w) => (
             <Button

@@ -1,16 +1,21 @@
 // Session lifecycle: restore on load (`GET staff/auth/session`), keep the store in step with every
 // session answer, re-read permissions after a refusal, and sign out. Nothing about the session is
 // stored in the browser: the cookie is HttpOnly and the CSRF token stays in module memory.
-import { ApiError, onSession, onSessionEnd, recheckSession } from '@/lib/api';
+import { ApiError, onSession, onSessionEnd, onUnsavedWrite, recheckSession } from '@/lib/api';
 import { useSession } from '@/stores/session';
 import { authApi } from './auth-api';
 
 // Every session answer (sign-in, reload, re-check) updates the store; an ended session clears it.
-onSession((info) => useSession.getState().setSession(info.staff, info.restricted));
+onSession((info) => {
+  useSession.getState().setSession(info.staff, info.restricted);
+  useSession.setState({ expiresAt: info.expiresAt ?? null, idleMinutes: info.idleMinutes ?? null });
+});
 onSessionEnd((reason) => {
   const s = useSession.getState();
   if (s.status === 'signedIn' || s.status === 'restricted') s.signOut(reason);
 });
+// QC 24 panel A3: a write the ended session refused is named on the sign-in screen.
+onUnsavedWrite(() => useSession.setState({ lostWrite: true }));
 
 let restoring: Promise<void> | null = null;
 

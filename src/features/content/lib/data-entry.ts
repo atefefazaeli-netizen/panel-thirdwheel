@@ -21,7 +21,7 @@ import {
   type ExploreCategory,
 } from './categories';
 import { sentenceProblem, sentenceToStored } from './slots';
-import type { ContentImportItem, InterestCatalog } from '../api/types';
+import { onlyStored, type ContentImportItem, type InterestCatalog } from '../api/types';
 import {
   defaultWhere,
   ENTRY_TEMPLATES,
@@ -29,6 +29,7 @@ import {
   metaLine,
   minutesOf,
   onlyFor,
+  type Who,
   homeFor,
   kindFor,
   picksGameTabs,
@@ -371,7 +372,7 @@ function audienceOf(
   show: Json,
   lost: string[],
   problems: string[],
-): { audience: string | null; only: string | null; stages: CoupleStage[] } {
+): { audience: string | null; only: Who[]; stages: CoupleStage[] } {
   const couples = strList(show.couple_types);
   let audience: string | null = null;
   if (couples.length && !COUPLES.every((x) => couples.includes(x))) {
@@ -390,9 +391,8 @@ function audienceOf(
     lost.push('show_to.living_together_only (no such setting yet; it would show to every couple)');
   const ld = show.long_distance_only === true;
   const kids = show.parents_only === true;
-  if (ld && kids)
-    problems.push('show_to: long-distance only and parents only can’t both be on (one “shows only when” each)');
-  return { audience, only: ld ? 'ld' : kids ? 'kids' : null, stages };
+  // Both on = long-distance couples with kids: every value must apply (QC 24 panel A2).
+  return { audience, only: [...(kids ? (['kids'] as const) : []), ...(ld ? (['ld'] as const) : [])], stages };
 }
 
 /* ---------- One entry ---------- */
@@ -578,7 +578,7 @@ export function convertEntry(raw: unknown, ctx: DataEntryContext = {}): DataEntr
 
   const show = isObj(e.show_to) ? e.show_to : {};
   const who = audienceOf(show, lost, problems);
-  const only = onlyFor(skin!, placement, et, who.only === 'ld' ? 'ld' : who.only === 'kids' ? 'kids' : 'everyone');
+  const only = onlyStored(onlyFor(skin!, placement, et, who.only));
 
   const interests = strList(e.interests);
   if (ctx.interests) {

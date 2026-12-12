@@ -23,7 +23,8 @@ import { Form } from '@/components/ui/form';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { errorMessage } from '@/lib/api';
 import { parseJson } from '@/lib/json';
-import { contentApi } from '../api/content-api';
+import { useCan } from '@/stores/session';
+import { contentApi, UPLOAD_MAX_FILES } from '../api/content-api';
 import {
   contentKeys,
   useCategories,
@@ -38,6 +39,7 @@ import type { ContentImportItem, ContentImportItemResult, ContentImportResult } 
 import { findCategory, lineOf, type ExploreCategory } from '../lib/categories';
 import { CONTENT_IMAGE, photoPath } from '../lib/content-image';
 import { decide, DECISION_LABEL, isUnchanged, type ImportDecision } from '../lib/import-plan';
+import { uploadFiles } from '../lib/bulk';
 import { KIND_LABEL, PILLAR_LABEL, STATE_LABEL } from '../lib/labels';
 import { isDroppedAdviceLine } from '../lib/limits';
 import { SAMPLE_TEST_ITEMS } from '../samples/test-items';
@@ -95,6 +97,9 @@ function ImportScreen() {
   const [images, setImages] = React.useState<Map<string, File>>(new Map());
   /** Rows whose existing draft the person chose to replace. */
   const [overwrite, setOverwrite] = React.useState<Set<number>>(new Set());
+  /** QC 24 B7: rows whose live item (of another tab or type) the person chose to replace. */
+  const [replaceLive, setReplaceLive] = React.useState<Set<number>>(new Set());
+  const canUnpublish = useCan('content.unpublish');
   const [busy, setBusy] = React.useState(false);
   /**
    * The server's dry run for the current text (validation, existing ids, held list), plus which
@@ -158,13 +163,19 @@ function ImportScreen() {
   const server = checked && checked.text === text ? checked.byIndex : null;
   const decisionOf = (r: ImportRow): ImportDecision => {
     const at = valid.indexOf(r);
-    return decide(server?.[at], { unchanged: !!checked?.unchanged.has(at), overwrite: overwrite.has(r.index) });
+    return decide(server?.[at], {
+      unchanged: !!checked?.unchanged.has(at),
+      overwrite: overwrite.has(r.index),
+      replace: replaceLive.has(r.index),
+    });
   };
   const going = server ? valid.filter((r) => decisionOf(r).send) : [];
 
   const runCheck = async () => {
     try {
-      const items = valid.map((r) => outgoing(r));
+      // QC 24 B7: the check asks with `replace`, so a live item of another type says what replacing
+      // it would do (`replacedLive`); the import sends `replace` only for the rows ticked.
+      const items = valid.map((r) => ({ ...outgoing(r), ...(canUnpublish ? { replace: true } : {}) }));
       const r = await check.mutateAsync(items);
       // An existing item the entry wouldn't change is skipped (the same file twice changes nothing).
       const unchanged = new Set<number>();
@@ -182,6 +193,7 @@ function ImportScreen() {
       );
       setChecked({ text, byIndex: r.results, unchanged });
       setOverwrite(new Set());
+      setReplaceLive(new Set());
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -214,27 +226,30 @@ function ImportScreen() {
     setBusy(true);
     try {
       const list = await loadCategories();
-      // Pictures go up only now, for the items that are imported, one at a time: the server takes
-      // 30 a minute, so a long file waits its turn instead of losing pictures.
+      // Pictures go up only now, for the items that are imported. QC 24 B5: up to 10 in one request
+      // (the server takes 30 requests a minute); an older server takes them one at a time.
       const noImage: string[] = [];
       const items: ContentImportItem[] = [];
-      const withFile = going.filter((r) => imageFor(r)).length;
-      let sent = 0;
+      const files = going.map(imageFor).filter((f): f is File => !!f);
+      if (files.length) setProgress(`Uploading pictures: 0 of ${new Set(files).size}…`);
+      const uploaded = await uploadFiles(files, {
+        max: UPLOAD_MAX_FILES,
+        many: (part) => contentApi.uploadImages(part),
+        one: (f) => upload.mutateAsync(f),
+        onProgress: (done, total) => setProgress(`Uploading pictures: ${done} of ${total}…`),
+      });
       for (const r of going) {
-        const item = outgoing(r, list);
+        const out = outgoing(r, list);
+        const item = replaceLive.has(r.index) ? { ...out, replace: true } : out;
         const file = imageFor(r);
         if (!file) {
           items.push(item);
           continue;
         }
-        setProgress(`Uploading pictures: ${++sent} of ${withFile}…`);
-        try {
-          const photo = photoPath(await upload.mutateAsync(file));
-          items.push(photo ? { ...item, catalog: { ...item.catalog, photo } } : item);
-        } catch {
-          noImage.push(r.code ?? r.id);
-          items.push(item);
-        }
+        const image = uploaded.get(file);
+        const photo = image ? photoPath(image) : '';
+        if (!photo) noImage.push(r.code ?? r.id);
+        items.push(photo ? { ...item, catalog: { ...item.catalog, photo } } : item);
       }
       setProgress('Importing…');
       setNoPicture(noImage);
@@ -437,6 +452,13 @@ function ImportScreen() {
                                 else next.delete(r.index);
                                 setOverwrite(next);
                               }}
+                              replaceOn={replaceLive.has(r.index)}
+                              onReplace={(on) => {
+                                const next = new Set(replaceLive);
+                                if (on) next.add(r.index);
+                                else next.delete(r.index);
+                                setReplaceLive(next);
+                              }}
                             />
                           )}
                         </TableCell>
@@ -546,17 +568,32 @@ function PlanCell({
   label,
   on,
   onChange,
+  replaceOn,
+  onReplace,
 }: {
   decision: ImportDecision;
   result: ContentImportItemResult | undefined;
   label: string;
   on: boolean;
   onChange: (on: boolean) => void;
+  replaceOn: boolean;
+  onReplace: (on: boolean) => void;
 }) {
-  const replaces = result?.status === 'updated' && !!result.replacedDraft && decision.why !== 'unchanged';
+  const live = result?.status === 'updated' && result.replacedLive != null;
+  const replaces = result?.status === 'updated' && !!result.replacedDraft && decision.why !== 'unchanged' && !live;
   return (
     <span className="flex flex-col gap-1 text-xs">
       <span className={decision.send ? 'text-success' : 'text-muted-foreground'}>{DECISION_LABEL[decision.why]}</span>
+      {live && (
+        <label className="flex items-center gap-1.5">
+          <Checkbox
+            checked={replaceOn}
+            onCheckedChange={(v) => onReplace(v === true)}
+            aria-label={`Replace the live item ${label}`}
+          />
+          Replace the live item
+        </label>
+      )}
       {replaces && (
         <label className="flex items-center gap-1.5">
           <Checkbox
@@ -617,10 +654,17 @@ function ServerCell({
           Found by its code {result.matchedCode} (sent as {result.askedId})
         </span>
       )}
-      {result.movedFrom && (
+      {result.movedFrom && result.replacedLive == null && (
         <span className="text-xs text-warning" aria-label="Moved">
           {done ? 'Moved' : 'Moves'} from {placeLabel(result.movedFrom)}
           {to ? ` to ${placeLabel(to)}` : ''}: the old record isn’t live, so it takes this file’s tab and type
+        </span>
+      )}
+      {result.movedFrom && result.replacedLive != null && (
+        <span className="text-xs text-warning" aria-label="Replaces the live item">
+          {done ? 'Replaced' : 'Live'} v{result.replacedLive} in {placeLabel(result.movedFrom)}
+          {to ? `, ${done ? 'now' : 'can become'} ${placeLabel(to)}` : ''}: replacing keeps its id and code, unpublishes
+          it, and the new type waits for approval (then restore it)
         </span>
       )}
       {held}

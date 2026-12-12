@@ -5,6 +5,8 @@
 // template's fields. The checking functions mirror the backend's (resolve, checkField, checkLimits,
 // gateLimits) so the panel shows, while typing, what approve will answer.
 
+import { hasOnly } from '../api/types';
+
 /* ---------- Types (backend content-limits.ts) ---------- */
 
 export type TemplateRow = 'quiz' | 'games' | 'play' | 'do';
@@ -86,10 +88,21 @@ export interface ContentLimitsSpec {
 /**
  * Owner, 2 Dec: no advice on how many questions or statements a deck has (Figma's ideal 8 to 15).
  * The hard limits (5 to 20) still apply. Dropped from the spec, the server's item check and import lines.
+ * QC 24 panel B8 (12 Dec): no "8 dares" advice on Scratch either: the content spec writes 5, the
+ * hard minimum. The server drops it from 2026-12-12.1; this keeps it off until that is deployed.
  */
-export const isDroppedAdvice = (r: { severity: LimitSeverity; rule: LimitRule; min?: number; max?: number }) =>
-  r.severity === 'advice' && r.rule === 'count' && r.min === 8 && r.max === 15;
-export const isDroppedAdviceLine = (line: string) => /\b8 to 15 (questions|statements|cards)\b/.test(line);
+export const isDroppedAdvice = (r: {
+  field?: string;
+  severity: LimitSeverity;
+  rule: LimitRule;
+  min?: number;
+  max?: number;
+}) =>
+  r.severity === 'advice' &&
+  r.rule === 'count' &&
+  ((r.min === 8 && r.max === 15) || (r.field === 'body.deck.dares' && r.min === 8 && r.max === undefined));
+export const isDroppedAdviceLine = (line: string) =>
+  /\b8 to 15 (questions|statements|cards)\b/.test(line) || line.startsWith('body.deck.dares: at least 8 dares');
 export function withoutDroppedAdvice(spec: ContentLimitsSpec): ContentLimitsSpec {
   return {
     ...spec,
@@ -167,8 +180,8 @@ export const templateOf = (spec: ContentLimitsSpec | undefined, key: string | nu
 export const boardTemplates = (spec: ContentLimitsSpec | undefined) =>
   (spec?.templates ?? []).filter((t) => t.kind === 'board');
 
-/** Spicy = `catalog.only: 'spicy'` or the Spicy category. */
-export const isSpicy = (catalog: unknown) => obj(catalog).only === 'spicy' || obj(catalog).category === 'spicy';
+/** Spicy = `catalog.only` is or includes 'spicy', or the Spicy category. */
+export const isSpicy = (catalog: unknown) => hasOnly(obj(catalog).only, 'spicy') || obj(catalog).category === 'spicy';
 
 /** `catalog.skin: 'light'`: the item plays its light board, even in the Spicy world (owner, 2 Dec). */
 export const playsLight = (catalog: unknown) => obj(catalog).skin === 'light';

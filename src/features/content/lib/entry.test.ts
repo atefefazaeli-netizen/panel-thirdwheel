@@ -11,6 +11,7 @@ import {
   emptyPlacement,
   forcedWho,
   onlyFor,
+  whoBesideForced,
   pasteLines,
   placementCatalog,
   placementLines,
@@ -213,8 +214,19 @@ describe('content entry flow: who sees it', () => {
     expect(forcedWho('light', { ...e, cats: ['Someday Talks'] }, byN(1))?.only).toBe('opt-in');
     expect(forcedWho('light', { ...e, worlds: ['send'] }, byN(16))?.only).toBe('ld');
     expect(forcedWho('light', { ...e, worlds: ['family'] }, byN(16))?.only).toBe('kids');
-    expect(onlyFor('light', e, byN(1), 'everyone')).toBeNull();
-    expect(onlyFor('light', e, byN(1), 'kids')).toBe('kids');
+    expect(onlyFor('light', e, byN(1), 'everyone')).toEqual([]);
+    expect(onlyFor('light', e, byN(1), 'kids')).toEqual(['kids']);
+  });
+
+  it('QC 24 panel A2: a Spicy item can also be for long-distance couples (both must apply)', () => {
+    const e = emptyPlacement();
+    expect(whoBesideForced('spicy', e, byN(3))).toBe(true);
+    expect(onlyFor('spicy', e, byN(3), 'ld')).toEqual(['spicy', 'ld']);
+    expect(onlyFor('spicy', e, byN(3), 'everyone')).toEqual(['spicy']);
+    // A world that decides it alone keeps its one value.
+    expect(whoBesideForced('light', { ...e, worlds: ['send'] }, byN(16))).toBe(false);
+    expect(onlyFor('light', { ...e, worlds: ['send'] }, byN(16), 'kids')).toEqual(['ld']);
+    expect(onlyFor('light', e, byN(1), ['kids', 'ld'])).toEqual(['kids', 'ld']);
   });
 });
 

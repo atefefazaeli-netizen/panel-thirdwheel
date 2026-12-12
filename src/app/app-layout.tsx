@@ -3,6 +3,7 @@ import * as React from 'react';
 import { AppShell, ForbiddenState } from '@/components/shared';
 import { devUi } from '@/config/dev-ui';
 import { signOut } from '@/features/auth/api/session';
+import { SessionKeeper } from '@/features/auth/components/session-keeper';
 import type { Permission } from '@/lib/permissions';
 import { hasPermissions, useSession } from '@/stores/session';
 import { useNavBadges } from './nav-badges';
@@ -42,7 +43,13 @@ export function AppLayout() {
     <AppShell
       staff={staff}
       badges={badges}
-      banner={Banner ? <Banner /> : undefined}
+      banner={
+        <>
+          {Banner && <Banner />}
+          {/* QC 24 panel A3: keeps the session alive while in use; warns before its absolute end. */}
+          <SessionKeeper />
+        </>
+      }
       onSignOut={async () => {
         await signOut();
         await navigate({ to: '/login' });
