@@ -28,7 +28,8 @@ describe('template-first content (GET admin/content/limits)', () => {
       await user.type(within(dare).getByLabelText(/^Dare/), `Dare number ${n}`);
     }
     expect(screen.queryByText(/at least 5 dares/)).toBeNull();
-    expect(screen.getByTestId('issues-body.deck.dares')).toHaveTextContent('at least 8 dares, has 5. (advice)');
+    // QC 24 panel B8: 5 dares is what the content spec writes; no "8 dares" advice any more.
+    expect(screen.queryByText(/at least 8 dares/)).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Fits the template');
 
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -62,7 +63,8 @@ describe('template-first content (GET admin/content/limits)', () => {
     };
     server.use(http.get(p('admin/content/limits'), () => HttpResponse.json(changed)));
     renderRoute('/content/scratch-and-do?tab=content', { roles: ['content_editor'] });
-    expect(await screen.findByText('at least 2 to go live · at least 8 recommended')).toBeInTheDocument();
+    // QC 24 panel B8: no "8 recommended" next to it any more.
+    expect(await screen.findByText('at least 2 to go live')).toBeInTheDocument();
     expect(screen.queryByText(/at least 5 dares/)).toBeNull();
   });
 

@@ -86,10 +86,21 @@ export interface ContentLimitsSpec {
 /**
  * Owner, 2 Dec: no advice on how many questions or statements a deck has (Figma's ideal 8 to 15).
  * The hard limits (5 to 20) still apply. Dropped from the spec, the server's item check and import lines.
+ * QC 24 panel B8 (12 Dec): no "8 dares" advice on Scratch either: the content spec writes 5, the
+ * hard minimum. The server drops it from 2026-12-12.1; this keeps it off until that is deployed.
  */
-export const isDroppedAdvice = (r: { severity: LimitSeverity; rule: LimitRule; min?: number; max?: number }) =>
-  r.severity === 'advice' && r.rule === 'count' && r.min === 8 && r.max === 15;
-export const isDroppedAdviceLine = (line: string) => /\b8 to 15 (questions|statements|cards)\b/.test(line);
+export const isDroppedAdvice = (r: {
+  field?: string;
+  severity: LimitSeverity;
+  rule: LimitRule;
+  min?: number;
+  max?: number;
+}) =>
+  r.severity === 'advice' &&
+  r.rule === 'count' &&
+  ((r.min === 8 && r.max === 15) || (r.field === 'body.deck.dares' && r.min === 8 && r.max === undefined));
+export const isDroppedAdviceLine = (line: string) =>
+  /\b8 to 15 (questions|statements|cards)\b/.test(line) || line.startsWith('body.deck.dares: at least 8 dares');
 export function withoutDroppedAdvice(spec: ContentLimitsSpec): ContentLimitsSpec {
   return {
     ...spec,

@@ -867,14 +867,6 @@
      "severity": "error"
     },
     {
-     "field": "body.deck.dares",
-     "label": "dares",
-     "rule": "count",
-     "min": 8,
-     "figma": "8 dares per session",
-     "severity": "advice"
-    },
-    {
      "field": "body.deck.dares[].tag",
      "label": "Badge",
      "rule": "required",
