@@ -1,5 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { FileJsonIcon, PlusIcon, SendIcon } from 'lucide-react';
+import * as React from 'react';
 import { toast } from 'sonner';
 import { Can, DataTable, PageHeader, type FacetedFilterConfig } from '@/components/shared';
 import { Button } from '@/components/ui/button';
@@ -7,10 +8,18 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { errorMessage } from '@/lib/api';
 import { cleanSearch } from '@/lib/search';
 import { useQueryClient } from '@tanstack/react-query';
-import { contentApi } from '../api/content-api';
+import { BULK_MAX, contentApi } from '../api/content-api';
 import { contentKeys, useCategories, useContentFacets, useContentList } from '../api/queries';
 import { lineOf } from '../lib/categories';
-import { LIST_STATES, ONLY_VALUES, type ContentPillar, type ContentSummary } from '../api/types';
+import {
+  LIST_STATES,
+  ONLY_VALUES,
+  type ContentBulkResult,
+  type ContentPillar,
+  type ContentSummary,
+} from '../api/types';
+import { BulkResultsDialog } from '../components/bulk-results';
+import { runBulk, submittable } from '../lib/bulk';
 import { contentColumns } from '../components/content-columns';
 import { DeleteItems } from '../components/delete-items';
 import { RecipeOrderDialog } from '../components/recipe-order-dialog';
@@ -90,21 +99,30 @@ export function ContentListPage() {
     },
   ];
 
+  // QC 24 B4: one bulk request (the rate limit refused one call per item); each row's answer shows.
+  const [submitted, setSubmitted] = React.useState<{ result: ContentBulkResult; rows: ContentSummary[] } | null>(null);
   const submitMany = async (rows: ContentSummary[], clear: () => void) => {
-    const ready = rows.filter((r) => r.draftState === 'editing' || r.draftState === 'changes_requested');
+    const ready = submittable(rows);
     if (ready.length === 0) {
       toast.info('None of the selected items has a draft to submit.');
       return;
     }
-    const results = await Promise.allSettled(ready.map((r) => contentApi.submit(r.id, r.rev)));
-    const failed = results.filter((r) => r.status === 'rejected');
-    void qc.invalidateQueries({ queryKey: contentKeys.all });
-    clear();
-    if (failed.length)
-      toast.error(
-        `${failed.length} could not be submitted: ${errorMessage((failed[0] as PromiseRejectedResult).reason)}`,
+    try {
+      const result = await runBulk(
+        ready.map((r) => ({ id: r.id, expectedRev: r.rev })),
+        BULK_MAX,
+        (part) => contentApi.bulkSubmit(part),
+        (i) => contentApi.submit(i.id, i.expectedRev),
       );
-    toast.success(`${ready.length - failed.length} sent for review`);
+      clear();
+      setSubmitted({ result, rows: ready });
+      if (result.refused) toast.error(`${result.refused} could not be submitted`);
+      if (result.done) toast.success(`${result.done} sent for review`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      void qc.invalidateQueries({ queryKey: contentKeys.all });
+    }
   };
 
   return (
@@ -200,6 +218,16 @@ export function ContentListPage() {
             navigate({ search: (prev) => cleanSearch({ pillar: prev.pillar, limit: prev.limit }), replace: true }),
         }}
         empty={{ title: 'No content matches', description: 'Try another search, pillar or filter.' }}
+      />
+      <BulkResultsDialog
+        title="Submitted for review"
+        result={submitted?.result ?? null}
+        label={(id) => {
+          const r = submitted?.rows.find((x) => x.id === id);
+          return r ? `${r.code ?? r.id} · ${r.title}` : id;
+        }}
+        done="Sent for review"
+        onClose={() => setSubmitted(null)}
       />
     </>
   );

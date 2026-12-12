@@ -33,17 +33,22 @@ export function isUnchanged(item: ContentImportItem, existing: ContentItem, with
 }
 
 export type ImportDecision =
-  | { send: true; why: 'new' | 'update' | 'overwrite' }
-  | { send: false; why: 'rejected' | 'unchanged' | 'draft-kept' | 'not-checked' };
+  | { send: true; why: 'new' | 'update' | 'overwrite' | 'replace' }
+  | { send: false; why: 'rejected' | 'unchanged' | 'draft-kept' | 'live-kept' | 'not-checked' };
 
-/** Whether a checked row goes into the import. */
+/**
+ * Whether a checked row goes into the import. QC 24 B7: a live item of another tab or type (the
+ * check says `replacedLive`) goes in only when someone ticks "Replace the live item" (`replace`).
+ */
 export function decide(
   result: ContentImportItemResult | undefined,
-  opts: { unchanged: boolean; overwrite: boolean },
+  opts: { unchanged: boolean; overwrite: boolean; replace?: boolean },
 ): ImportDecision {
   if (!result) return { send: false, why: 'not-checked' };
   if (result.status === 'rejected') return { send: false, why: 'rejected' };
   if (result.status === 'created') return { send: true, why: 'new' };
+  if (result.replacedLive != null)
+    return opts.replace ? { send: true, why: 'replace' } : { send: false, why: 'live-kept' };
   if (opts.unchanged) return { send: false, why: 'unchanged' };
   if (result.replacedDraft)
     return opts.overwrite ? { send: true, why: 'overwrite' } : { send: false, why: 'draft-kept' };
@@ -54,6 +59,8 @@ export const DECISION_LABEL: Record<ImportDecision['why'], string> = {
   new: 'Imports as a new item',
   update: 'Imports as a new draft of the live item',
   overwrite: 'Imports and replaces its draft',
+  replace: 'Replaces the live item: unpublished until its new type is approved',
+  'live-kept': 'Skipped: live in another type (tick Replace the live item to change it)',
   rejected: 'Skipped: the server rejects it',
   unchanged: 'Skipped: nothing new',
   'draft-kept': 'Skipped: keeps its current draft',
