@@ -1,5 +1,5 @@
 // Clinical review helpers: provenance labels, self-approval, conflicts and server field errors.
-import { ApiError } from '@/lib/api';
+import { ApiError, errorMessage } from '@/lib/api';
 import type { ContentItem } from '../api/types';
 
 /** What the panel says about seeded approval (the server's `liveApprovalLabel`). */
@@ -46,6 +46,45 @@ export function approveRefusal(e: unknown): ApproveRefusal | null {
   if (!(e instanceof ApiError) || (e.code !== 'DECK_TOO_SHORT' && e.code !== 'CONTENT_LIMIT')) return null;
   const details = Array.isArray(e.details) ? e.details.filter((d): d is string => typeof d === 'string') : [];
   return { code: e.code, message: e.message, details };
+}
+
+/**
+ * QC 24 panel A1: why an approve did not go through, for the approve dialog. Every failure is named
+ * there (the dialog stays open): nothing reads as approved unless the server said so.
+ */
+export interface ApproveFailure {
+  title: string;
+  message: string;
+  /** The server's problem lines (held-list matches, invalid fields). */
+  details: string[];
+  /** 409 HELD_CONTENT: the draft matches held content; the dialog shows the confirmation. */
+  held: boolean;
+  requestId: string | null;
+}
+
+export function approveFailure(e: unknown): ApproveFailure {
+  const api = e instanceof ApiError ? e : null;
+  const details =
+    api && Array.isArray(api.details) ? api.details.filter((d): d is string => typeof d === 'string') : [];
+  const title =
+    api?.kind === 'unauthorized'
+      ? 'Not approved: your session ended'
+      : api?.status === 429
+        ? 'Not approved yet: the server is busy'
+        : api?.code === 'HELD_CONTENT'
+          ? 'Not approved: confirm the held content'
+          : api?.code === 'CONTENT_CONFLICT'
+            ? 'Not approved: someone else changed this item'
+            : api?.code === 'NOT_IN_REVIEW'
+              ? 'Not approved: this draft is not in review any more'
+              : api && (api.kind === 'network' || api.kind === 'timeout' || (api.status ?? 0) >= 500)
+                ? 'Not approved: the server did not answer'
+                : 'Not approved';
+  const message =
+    api?.code === 'HELD_CONTENT'
+      ? 'This draft matches content the workbook holds back. Tick the confirmation below, then approve again.'
+      : `${errorMessage(e)}${api && api.isTransient ? ' Nothing changed; try again.' : ''}`;
+  return { title, message, details, held: api?.code === 'HELD_CONTENT', requestId: api?.requestId ?? null };
 }
 
 /** Who approved, in words: the seed is not a sign-off. */
